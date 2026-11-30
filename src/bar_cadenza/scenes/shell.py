@@ -38,6 +38,7 @@ from bar_cadenza.ui.bar_view import (
 from bar_cadenza.ui.buttons import ButtonList
 from bar_cadenza.ui.input_router import InputRouter
 from bar_cadenza.ui.palette import BALSAMICO, BURNT_COFFEE, CHAMPAGNE, HONEY_GARLIC, WHISKEY_SOUR
+from bar_cadenza.ui.shaker_swing import Swing
 from bar_cadenza.ui.text_input import TextField, draw_field, wrap_spans
 
 if TYPE_CHECKING:
@@ -72,10 +73,10 @@ RECIPE_RECT = pygame.Rect(924, 44, 340, 332)
 FIELD_RECT = pygame.Rect(16, 604, 1248, 108)
 STAGE = pygame.Rect(TRANSCRIPT_RECT.right, 0, RECIPE_RECT.left - TRANSCRIPT_RECT.right, 720)
 ROOM_DIM = (200, 200, 200)  # multiply the room by ~78% so the guest and tools read first
-# Shaking (T015, B016): picked up, the shaker comes up to the middle of SHAKE_AREA and follows
-# the pointer's movement anywhere in it; set down, it goes back over the tin.
-SHAKE_AREA = pygame.Rect(372, 150, 520, 420)  # between the panels, clear of the meter
-SHAKE_NS = 250_000_000  # to come up, or to go back down
+# Shaking (T015, B016): picked up, the point the shaker was grabbed by stays under the pointer,
+# anywhere in SHAKE_AREA; set down, it goes back over the tin.
+SHAKE_AREA = pygame.Rect(372, 150, 520, 430)  # between the panels, down to the counter
+SHAKE_NS = 250_000_000  # to go back down
 SHAKE_METER = pygame.Rect(900, 470, 10, 108)  # how hard, past the shaker's reach (code-drawn UI)
 GLASS_AT = (692, 580)  # the recipe's glass stands on the counter in front of the guest
 GAUGE = pygame.Rect(636, 510, 10, 70)  # the jigger's fill level, beside it (code-drawn UI)
@@ -246,11 +247,12 @@ class Bar:
     pour zooms out and puts the bottle back. A full jigger is picked up and clicked onto a
     vessel to tip it in.
 
-    Shaking (T015, B016): the shaker stands open on the counter (the tin, its top beside it),
-    so pours go into the tin. With nothing picked, hold the tin and move the pointer: the
-    whole shaker comes up to the middle of the bar and follows, a meter beside it shows how
-    hard, and every pointer position is measured (systems/shaking.py). Holding the glass
-    stirs it, timed only, until T016."""
+    Shaking (T015, B016): the shaker stands open on the counter (the tin, its strainer and
+    cap beside it), so pours go into the tin; Close shaker puts the strainer on, then the cap
+    (D029). With nothing picked, hold the closed shaker and move the pointer: the point it was
+    grabbed by stays under the pointer and it hangs from there as on a free hinge
+    (ui/shaker_swing.py, visual only), a meter beside it shows how hard, and every pointer
+    position is measured (systems/shaking.py). Holding the glass stirs it, timed only, until T016."""
 
     def __init__(self, app: App) -> None:
         self.app = app
@@ -294,8 +296,9 @@ class Bar:
         self.spilled_ul = 0  # the last pour's overflow, for its notice
         self.shaken = ("", "")  # the last shake's seconds and style, for its notice
         self.pointer: tuple[int, int] = (0, 0)  # the last pointer point (logical)
-        self._shake_from = (0, 0)  # where the pointer picked the shaker up
+        self.grip = pygame.Rect(shaker.hit).center  # where the shaker in hand is held (image)
         self._shaker_back: tuple[int, tuple[int, int]] | None = None  # set down: when, from
+        self.swing: Swing | None = None  # the shaker in hand, swinging about its grip
         self.show_state = False
         # The pour view's motion, each 0..1 in game time: zoom, bottle brought over, tilt.
         self.zoom = self.reach = self.tilt = 0.0
@@ -411,8 +414,14 @@ class Bar:
         elif vessel == "jigger":
             self.notice = "bar.jigger_picked" if visit.pick_jigger() else "bar.pick_bottle"
         elif vessel == "shaker":
-            if visit.start_shake(now, self.pointer):
-                self._shake_from = self.pointer
+            if visit.start_shake(now, self.pointer):  # held by the point pressed on it
+                body, home, (x, y) = self.shaker_rect, self.shaker_home, self.pointer
+                x, y = min(max(x, body.left), body.right), min(max(y, body.top), body.bottom)
+                self.grip = (x - home.x, y - home.y)
+                grip = (x - body.centerx, self.grip[1])  # from its centre line
+                contents_g = visit.vessels["shaker"].total_ul / 1000  # 1 g per ml
+                _, top, width, length = self._body()
+                self.swing = Swing(top, top + length, width, grip, contents_g)
             elif not moving:
                 empty = not visit.vessels["shaker"].total_ul
                 self.notice = "bar.shaker_empty" if empty else "bar.close_first"
@@ -483,6 +492,8 @@ class Bar:
             if ul > self._overflow.get(vessel, (0, 0))[0]:
                 self._overflow[vessel] = (ul, now)
         self._animate(now - self._last_ns)
+        if self.swing and self.here and self.visit.shake:
+            self.swing.advance(self.shaker_pose(now)[0], now - self._last_ns)
         self._last_ns = now
         self._sync_field()
         self._sync_holds()
@@ -720,9 +731,10 @@ class Bar:
             return
         surface = self._draw_glass(dst, cam, now)
         self._draw_gauge(dst, cam)
-        if lifted:  # in hand, over the counter and its tools
-            at = self.shaker_home.move(lifted).topleft
-            dst.blit(app.assets.image(SHAKER, s), cam.point(at, s))
+        if pose := self.shaker_pose(now):  # in hand, over the counter and its tools
+            (gx, gy), angle = self.grip, pose[1]
+            image = app.assets.image(SHAKER, s)
+            blit_tilted(dst, image, (gx * s, gy * s), cam.point(pose[0], s), -math.degrees(angle))
         self._draw_shake_meter(dst, cam, now)
         covered = lifted or visit.shaker_top.strainer.progress(now) > 0
         self._draw_brim(dst, cam, covered)
@@ -808,23 +820,50 @@ class Bar:
         pygame.draw.rect(dst, HONEY_GARLIC, rect, s)
 
     def shaker_offset(self, now: int) -> tuple[int, int] | None:
-        """Where the whole shaker is, from its place over the tin. In hand it comes up to the
-        middle of SHAKE_AREA and follows the pointer's movement anywhere in it; set down, it
-        goes back. None: it stands open on the counter, the tin with its top beside it."""
+        """How far the shaker is from its place over the tin. In hand, the point it was grabbed
+        by stays under the pointer, anywhere in SHAKE_AREA; set down, it goes back. None: it
+        stands on the counter."""
         visit = self.visit
         if visit and visit.shake:
-            (x, y), (x0, y0) = self.pointer, self._shake_from
-            up, hit = ease(_part(now, visit.shake.start_ns, SHAKE_NS)), self.shaker_rect
-            dx = (SHAKE_AREA.centerx - hit.centerx) * up + x - x0
-            dy = (SHAKE_AREA.centery - hit.centery) * up + y - y0
-            moved = hit.move(round(dx), round(dy)).clamp(SHAKE_AREA)
-            return moved.x - hit.x, moved.y - hit.y
+            (x, y), area = self.pointer, SHAKE_AREA
+            x, y = min(max(x, area.left), area.right), min(max(y, area.top), area.bottom)
+            return x - self.shaker_home.x - self.grip[0], y - self.shaker_home.y - self.grip[1]
         if self._shaker_back:
             start, (dx, dy) = self._shaker_back
             down = 1 - ease(_part(now, start, SHAKE_NS))
             if down > 0:
                 return round(dx * down), round(dy * down)
         return None
+
+    def shaker_pose(self, now: int) -> tuple[tuple[float, float], float] | None:
+        """The shaker out of its place: the scene point it is held by and its tilt (radians,
+        clockwise). In hand it swings about that point; set down, it lands upright. None: it
+        stands on the counter."""
+        lifted = self.shaker_offset(now)
+        if lifted is None:
+            return None
+        angle = self.swing.angle if self.swing else 0.0
+        if not self.visit.shake:  # going back down
+            down = 1 - ease(_part(now, self._shaker_back[0], SHAKE_NS))
+            angle = math.remainder(angle, math.tau) * down
+        (x, y), (gx, gy) = self.shaker_home.topleft, self.grip
+        return (x + lifted[0] + gx, y + lifted[1] + gy), angle
+
+    def held_shaker_rect(self, now: int) -> pygame.Rect:
+        """Around the shaker in hand, as tilted."""
+        (grip, angle), home = self.shaker_pose(now), self.shaker_home
+        r, pivot = self.shaker_rect, pygame.Vector2(home.topleft) + self.grip
+        corners = [
+            (pygame.Vector2(c) - pivot).rotate(math.degrees(angle)) + grip
+            for c in (r.topleft, r.topright, r.bottomleft, r.bottomright)
+        ]
+        xs, ys = [c.x for c in corners], [c.y for c in corners]
+        left, top = math.floor(min(xs)), math.floor(min(ys))
+        return pygame.Rect(left, top, math.ceil(max(xs)) - left, math.ceil(max(ys)) - top)
+
+    def _body(self) -> tuple[int, int, int, int]:
+        """The whole shaker's body in its image: x, y, width, height (its hit region)."""
+        return tuple(self.app.assets.manifest.by_id[SHAKER].hit)
 
     def _draw_shake_meter(self, dst, cam: Camera, now: int) -> None:
         """While shaking: how hard, over the last second."""
@@ -907,7 +946,7 @@ class Bar:
             return
         rect = cam.rect(self.vessel_rects().get(target) or self.bottle_rects[target])
         if target == "shaker" and visit.shake:  # in hand
-            rect = cam.rect(self.shaker_rect.move(self.shaker_offset(now)))
+            rect = cam.rect(self.held_shaker_rect(now))
         pygame.draw.rect(screen, WHISKEY_SOUR, rect.inflate(8, 8), 4 if held else 2, 6)
         _tag(screen, small, self.tool_label(target, now), (rect.centerx, rect.top - 8))
 

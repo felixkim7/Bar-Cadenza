@@ -251,11 +251,15 @@ def test_a_click_tips_the_jigger_over_the_vessel_and_puts_it_back(new_app):
     assert bar.visit.vessels["glass"].total_ul == 30_000  # in the record at once
     assert bar.glass_shown_ul(start) == 0  # on screen it is still in the jigger
     assert bar.pour_label().endswith("Pick the next bottle, or Finish pour")
+    emptied = bar.app.t("bar.transferred")
+    assert emptied not in bar.status_lines(start)  # the notice waits for the pour...
     app.frame([], REACH_NS + TILT_NS)
     rim, angle = bar.jigger_pose(app.sim.sim_ns)
     assert angle == -130 and glass.left < rim[0] < glass.right and rim[1] < glass.top
+    assert emptied not in bar.status_lines(app.sim.sim_ns)
     app.frame([], TIP_HOLD_NS)
     assert bar.glass_shown_ul(app.sim.sim_ns) == 30_000
+    assert emptied in bar.status_lines(app.sim.sim_ns)  # ...and shows once it has
     app.frame([], TIP_NS - REACH_NS - TILT_NS - TIP_HOLD_NS)
     assert bar.tip is None and bar.jigger_pose(app.sim.sim_ns) is None  # back in its place
     assert bar.visit.target == "glass" and bar.camera().zoom == ZOOM  # ready for the next bottle
@@ -347,9 +351,11 @@ def test_a_jigger_tipped_into_a_full_glass_overflows_as_it_pours(new_app):
     start = app.sim.sim_ns
     assert bar.visit.spills("glass") == {"gin": 10_000} and bar.notice == "bar.spilled"
     assert bar.spilled_shown_ul("glass", start) == 0  # ...shown as the jigger pours
+    assert "Spilled 10.0 ml." not in bar.status_lines(start)  # its notice too
     app.frame([], REACH_NS + TILT_NS + TIP_HOLD_NS)
     now = app.sim.sim_ns
     assert bar.spilled_shown_ul("glass", now) == 10_000 and bar.overflow_running("glass", now) == 1
+    assert "Spilled 10.0 ml." in bar.status_lines(now)
 
 
 def test_losing_focus_mid_pour_stops_it(new_app):

@@ -50,7 +50,7 @@ SCENE = "bar"  # assets/manifest.json
 SHAKER = "prop_shaker_idle"
 JIGGER = "prop_jigger_idle"
 TOOLS = {  # interactable props and their name keys; only these get hover feedback
-    "prop_bottle_gin_idle": "bar.prop_gin",
+    "prop_bottle_tanqueray_no_ten_idle": "bar.prop_gin",
     JIGGER: "bar.prop_jigger",
     SHAKER: "bar.prop_shaker",
 }
@@ -101,14 +101,15 @@ def tip_motion(t: int) -> tuple[float, float, float]:
 
 class Tip(NamedTuple):
     """A jigger being tipped into `vessel`: when it started (game time), the colour of what
-    it held, how much of that landed and how much overflowed. The visit records the transfer
-    at the click; this only draws it."""
+    it held, how much of that landed and how much overflowed, and the notice it set (shown
+    once it pours). The visit records the transfer at the click; this only draws it."""
 
     start_ns: int
     vessel: str
     color: tuple[int, int, int]
     landed_ul: int
     spilled_ul: int
+    notice: str
 
 
 _liquid_rows = lru_cache(maxsize=16)(liquid_rows)
@@ -344,11 +345,10 @@ class Bar:
             held = visit.vessels["jigger"].contents
             total, color = sum(held.values()), mixed_color(held, self._colors())
             landed = visit.tip(vessel, now)
-            self.tip = Tip(now, vessel, color, landed, total - landed)
+            self.notice = "bar.spilled" if total > landed else "bar.transferred"
+            self.tip = Tip(now, vessel, color, landed, total - landed, self.notice)
             if total > landed:
-                self.notice, self.spilled_ul = "bar.spilled", total - landed
-            else:
-                self.notice = "bar.transferred"
+                self.spilled_ul = total - landed
         elif vessel == "jigger":
             self.notice = "bar.jigger_picked" if visit.pick_jigger() else "bar.pick_bottle"
         elif vessel == "shaker":
@@ -833,8 +833,10 @@ class Bar:
         # An expression without a portrait is said in words.
         if self.here and visit.expression not in ("neutral", *visit.guest.expressions):
             lines.append(app.t(f"bar.mood.{visit.expression}", name=name))
-        values = {"name": name, "ml": _ml(self.spilled_ul)}
-        return lines + [app.t(key, **values) for key in (self.notice, self.save_notice) if key]
+        values, notice = {"name": name, "ml": _ml(self.spilled_ul)}, self.notice
+        if self.tip and notice == self.tip.notice and not tip_motion(now - self.tip.start_ns)[2]:
+            notice = None  # a tip's notice waits until the jigger pours
+        return lines + [app.t(key, **values) for key in (notice, self.save_notice) if key]
 
     def _draw_transcript(self, screen) -> None:
         """Newest lines at the bottom; older ones scroll off the top."""

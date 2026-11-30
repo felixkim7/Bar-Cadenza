@@ -2,6 +2,7 @@
 after serving, departure), saved once as a safe checkpoint, in ko and en, offline. The drink
 is poured through the jigger since T014."""
 
+import math
 import socket
 
 import pygame
@@ -21,6 +22,7 @@ from bar_cadenza.domain.encounter import (
 from bar_cadenza.persistence.saves import load_save
 from bar_cadenza.scenes.shell import Bar, MainMenu, PreShift, Results
 from bar_cadenza.systems.pouring import JIGGER_UL, POUR_RATE_UL_PER_S
+from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
 from bar_cadenza.systems.visit import MIN_MIX_MS, REPLY_DELAY_NS, Visit, script_for_shift
 
 MS = 1_000_000
@@ -43,7 +45,7 @@ def pour(visit, ingredient_id, amount_ul, now=0) -> int:
     while amount_ul > 0:
         part = min(amount_ul, JIGGER_UL)
         visit.pick_bottle(ingredient_id)
-        visit.aim("jigger")
+        visit.aim("jigger", now)
         visit.start_pour(now)
         now += part * S // POUR_RATE_UL_PER_S
         visit.end_pour(now)
@@ -54,17 +56,34 @@ def pour(visit, ingredient_id, amount_ul, now=0) -> int:
     return now
 
 
-def make(visit, recipe_id, now=0, ingredients=None, mix_ms=MIN_MIX_MS) -> Outcome:
+def shake(visit, now, seconds, at=(790, 500), serve=False) -> int:
+    """Close the shaker if it is open (strainer, then cap: D029), hold it at `at` and shake
+    it up and down, 3 strokes each way a second, at 60 fps; set it down (or serve). Returns
+    the time after. Shaking time runs from the first turn to the last, so it is about
+    0.17 s less than `seconds`."""
+    if not visit.shaker_top.is_closed(now):
+        assert visit.close_shaker(now)
+        now += STRAINER_NS + CAP_NS
+    assert visit.start_shake(now, at)
+    frames = round(seconds * 60)
+    for k in range(1, frames + 1):
+        y = at[1] + 50 * math.sin(2 * math.pi * 3 * k / 60)
+        visit.shake_move((at[0], y), now + k * S // 60)
+    now += frames * S // 60
+    if not serve:
+        visit.end_shake(now)
+    return now
+
+
+def make(visit, recipe_id, now=0, ingredients=None, shake_s=3.5) -> Outcome:
     """Choose `recipe_id`, pour its first `ingredients` (default all) at their recipe
-    volumes, mix, then serve."""
+    volumes into the shaker, shake for `shake_s` seconds, then serve."""
     while visit.recipe_id != recipe_id:
         visit.next_recipe()
     for item in visit.recipe.ingredients[:ingredients]:
         now = pour(visit, item.ingredient_id, item.volume_ul, now)
-    if mix_ms:
-        visit.start_mix(now)
-        now += mix_ms * MS
-        visit.end_mix(now)
+    if shake_s:
+        now = shake(visit, now, shake_s)
     return visit.serve(now)
 
 
@@ -108,18 +127,20 @@ def test_a_full_visit_plays_in_each_language(catalogue, lang):
 
 
 @pytest.mark.parametrize(
-    ("recipe_id", "ingredients", "mix_ms", "outcome"),
+    ("recipe_id", "ingredients", "shake_s", "outcome"),
     [
         ("gin_rickey", None, 0, Outcome.PLEASED),  # built, not stirred: a second right answer
-        ("daiquiri", None, MIN_MIX_MS, Outcome.POOR_FIT),  # she asked for gin
-        ("old_fashioned", None, MIN_MIX_MS, Outcome.POOR_FIT),
-        ("bees_knees", 2, MIN_MIX_MS, Outcome.UNFINISHED),  # the honey is missing
-        ("bees_knees", None, MIN_MIX_MS - 1, Outcome.UNFINISHED),  # barely shaken
+        ("daiquiri", None, 3.5, Outcome.POOR_FIT),  # she asked for gin
+        ("old_fashioned", None, 3.5, Outcome.POOR_FIT),
+        ("bees_knees", 2, 3.5, Outcome.UNFINISHED),  # the honey is missing
+        ("bees_knees", None, 3, Outcome.UNFINISHED),  # barely shaken: 2.83 s of strokes
     ],
 )
-def test_her_reaction_follows_the_drink(catalogue, recipe_id, ingredients, mix_ms, outcome):
+def test_her_reaction_follows_the_drink(catalogue, recipe_id, ingredients, shake_s, outcome):
     v = new_visit(catalogue)
-    assert make(v, recipe_id, ingredients=ingredients, mix_ms=mix_ms) is outcome
+    assert make(v, recipe_id, ingredients=ingredients, shake_s=shake_s) is outcome
+    mixed = v.mixed_ms(0)
+    assert mixed >= MIN_MIX_MS if shake_s > 3 else mixed < MIN_MIX_MS
     assert v.lines[-1].text == getattr(v.script.reactions, outcome.value).en
     assert v.expression == ("pleased" if outcome is Outcome.PLEASED else "disappointed")
 
@@ -135,13 +156,45 @@ def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalo
     pour(v, "gin", 1_000)
     with pytest.raises(InvalidTransition):
         v.next_recipe()  # the drink is started (discard comes with T020)
-    v.start_mix(0)
-    v.serve(4 * S)  # serving ends the mixing
-    assert v.drink.state is DrinkState.SERVED and v.mixed_ms(4 * S) == 4_000
-    after = [v.start_pour, v.start_mix, v.serve, v.pick_bottle, v.aim, lambda now: v.pick_jigger()]
+    now = shake(v, 0, 4, serve=True)
+    v.serve(now)  # serving sets the shaker down and records the shake
+    assert v.drink.state is DrinkState.SERVED and not v.mixing
+    shaken = v.drink.events[-2].shake
+    assert v.mixed_ms(now) == shaken.active_ms > MIN_MIX_MS
+    assert v.shaker_top.strainer.on and not v.shaker_top.cap.on  # only the cap came off
+    after = [
+        v.start_pour,
+        lambda now: v.start_shake(now, (0, 0)),
+        v.start_stir,
+        v.serve,
+        v.pick_bottle,
+        lambda now: v.aim("glass", now),
+        v.close_shaker,
+        v.open_shaker,
+        lambda now: v.pick_jigger(),
+    ]
     for action in after:
         with pytest.raises(InvalidTransition):
             action(5 * S)
+
+
+def test_the_jigger_is_not_tipped_into_the_shaker_while_its_top_is_on(catalogue):
+    v = new_visit(catalogue)
+    now = pour(v, "gin", 30_000)
+    v.pick_bottle("gin")
+    v.aim("jigger", now)
+    v.start_pour(now)
+    now += S
+    v.end_pour(now)
+    v.finish_pour(now)
+    v.pick_jigger()
+    assert v.close_shaker(now)
+    closed = now + STRAINER_NS + CAP_NS
+    for t in (now, closed):  # closing, then closed (D029)
+        with pytest.raises(InvalidTransition):
+            v.tip("shaker", t)
+    assert v.open_shaker(closed)
+    assert v.tip("shaker", closed + CAP_NS + STRAINER_NS) == POUR_RATE_UL_PER_S
 
 
 def test_she_waits_for_her_drink_and_a_reply_after_she_left_is_dropped(catalogue):
@@ -184,6 +237,19 @@ def hold(app, pos, seconds, step=S):
 
 def press(app, name):
     hold(app, app.scene.router.holds[name].center, 0)
+
+
+def shake_in_game(app, seconds, fps=60):
+    """Close the shaker (strainer, then cap), hold it and move the pointer up and down, 3
+    strokes each way a second."""
+    click(app, "shaker")
+    app.frame([], STRAINER_NS + CAP_NS)
+    center = app.scene.mix_rect.center
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=center, button=1)], 0)
+    for k in range(1, round(seconds * fps) + 1):
+        y = center[1] + 50 * math.sin(2 * math.pi * 3 * k / fps)
+        app.frame([E(pygame.MOUSEMOTION, pos=(center[0], round(y)))], S // fps)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=center, button=1)], 0)
 
 
 def pour_in_game(app, ingredient_id, seconds):
@@ -232,7 +298,8 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
         "lemon_juice": 22_500,
         "honey_syrup": 22_500,
     }
-    hold(app, bar.mix_rect.center, 3)
+    shake_in_game(app, 3.5)
+    assert bar.notice == "bar.shaken"
     click(app, "serve")
     assert bar.visit.outcome is Outcome.PLEASED and bar.notice == "bar.served"
     app.frame([], 0)  # draws the served glass label and her mood

@@ -70,7 +70,41 @@
       "display": [64, 160],
       "anchor": [0.5, 0.936],
       "hit": [4, 15, 56, 135],
-      "liquid": [[7, 70], [57, 70], [55, 100], [46, 146], [18, 146], [9, 100]],
+      "state": "idle",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_shaker_tin_idle",
+      "file": "props/tools/shaker_tin_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [61, 104],
+      "anchor": [0.5, 0.95],
+      "hit": [4, 6, 54, 93],
+      "surface": [5, 8, 51, 5],
+      "state": "idle",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_shaker_strainer_idle",
+      "file": "props/tools/shaker_strainer_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [71, 55],
+      "anchor": [0.5, 0.96],
+      "state": "idle",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_shaker_cap_idle",
+      "file": "props/tools/shaker_cap_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [53, 49],
+      "anchor": [0.5, 0.74],
       "state": "idle",
       "source": "ChatGPT image, supplied by the user (D023)",
       "license": "temporary test art, not for release"
@@ -155,7 +189,9 @@
       {"asset": "bg_counter_front", "at": [640, 720]},
       {"asset": "prop_bottle_tanqueray_no_ten_idle", "at": [480, 574]},
       {"asset": "prop_jigger_idle", "at": [610, 580]},
-      {"asset": "prop_shaker_idle", "at": [790, 578]}
+      {"asset": "prop_shaker_tin_idle", "at": [790, 578]},
+      {"asset": "prop_shaker_strainer_idle", "at": [848, 578]},
+      {"asset": "prop_shaker_cap_idle", "at": [893, 578]}
     ]
   }
 }

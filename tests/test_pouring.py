@@ -12,9 +12,9 @@ from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
     POUR_ANCHOR,
     REACH_NS,
-    SHAKER,
     TAPER_NS,
     TILT_NS,
+    TIN,
     TIP_HOLD_NS,
     TIP_NS,
     ZOOM_NS,
@@ -112,7 +112,7 @@ def test_any_vessel_can_be_poured_into_and_the_jigger_tipped_into_any(catalogue)
     v.pick_bottle("gin")
     assert v.bottle is None  # picking it again puts it down
     v.pick_bottle("lemon_juice")
-    v.aim("glass")  # not what Bee's Knees says: allowed, recorded, judged later (D028)
+    v.aim("glass", 0)  # not what Bee's Knees says: allowed, recorded, judged later (D028)
     v.start_pour(0)
     v.end_pour(S)
     v.pick_bottle("gin")  # in the pour view a new bottle comes to the same vessel
@@ -120,10 +120,10 @@ def test_any_vessel_can_be_poured_into_and_the_jigger_tipped_into_any(catalogue)
     v.finish_pour(S)
     assert v.target is None and v.bottle is None
     assert v.vessels["glass"].contents == {"lemon_juice": 20_000}
-    assert v.start_mix(S)  # the drink is in the glass
-    v.end_mix(2 * S)
+    assert v.start_stir(S)  # the drink is in the glass: hold the glass to stir it (T015)
+    v.end_stir(2 * S)
     v.pick_bottle("gin")
-    v.aim("jigger")
+    v.aim("jigger", 0)
     v.start_pour(2 * S)
     v.update(3 * S)
     v.end_pour(3 * S)
@@ -279,11 +279,11 @@ def test_a_full_glass_fills_its_top_oval_too():
         assert dst.get_at((10, 11))[0] > 0
 
 
-def test_overflow_runs_from_the_opening_and_the_shaker_tin_under_its_strainer(new_app):
+def test_overflow_runs_from_the_opening_of_a_glass_or_the_open_shaker_tin(new_app):
     bar = bar_at(new_app)
     left, right, y, _ = bar.rim("shaker")
-    home = bar.homes[SHAKER]
-    assert (left - home.x, right - home.x, y - home.y) == pytest.approx((7, 57, 70), abs=0.1)
+    home = bar.homes[TIN]
+    assert (left - home.x, right - home.x, y - home.y) == pytest.approx((5, 56, 10.5), abs=0.1)
     asset, rect = bar.glass_place()
     x, top, w, h = asset.surface
     assert bar.rim("glass")[:3] == (rect.x + x, rect.x + x + w, rect.y + top + h / 2)
@@ -292,7 +292,7 @@ def test_overflow_runs_from_the_opening_and_the_shaker_tin_under_its_strainer(ne
 def test_the_visit_knows_what_overflowed_each_vessel(catalogue):
     v = new_visit(catalogue)
     v.pick_bottle("lemon_juice")
-    v.aim("jigger")
+    v.aim("jigger", 0)
     v.start_pour(0)
     v.update(4 * S)  # 80 ml into a 60 ml jigger, still pouring
     assert v.spills("jigger") == {"lemon_juice": 20_000} and v.spills("glass") == {}

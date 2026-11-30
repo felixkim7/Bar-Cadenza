@@ -113,10 +113,27 @@ def click(app, action):
     app.frame([down(pos), up(pos)], 0)
 
 
+def press(app, name):
+    pos = app.scene.router.holds[name].center
+    app.frame([down(pos), up(pos)], 0)
+
+
+def fill(app):
+    """Pick the gin bottle on the counter, then the shaker, pour for 100 ms and finish."""
+    press(app, "bottle:gin")
+    press(app, "vessel:shaker")
+    pos = app.scene.router.holds["pour"].center
+    app.frame([down(pos)], 0)
+    app.frame([], 100 * MS)
+    app.frame([up(pos)], 0)
+    click(app, "finish")
+    app.frame([], 300 * MS)  # the view zooms back out
+
+
 def test_time_runs_while_typing_mixing_and_waiting_and_talk_spans_mixing_and_serving(bar):
     scene = bar.scene
-    click(bar, "add")
-    assert scene.notice == "bar.added"  # the click shows a result even with F3 off
+    fill(bar)
+    assert scene.visit.drink_ul == 2_000 and scene.camera().zoom == 1
     bar.frame([down(scene.mix_rect.center)], 0)
     t0 = bar.sim.sim_ns
     for ch in "잔":
@@ -149,16 +166,16 @@ def test_draft_is_kept_while_a_reply_is_pending(bar):
 @pytest.mark.parametrize("kind", [pygame.WINDOWFOCUSLOST, pygame.WINDOWMINIMIZED])
 def test_unseen_window_pauses_time_until_resume(bar, kind):
     scene = bar.scene
-    click(bar, "add")
+    fill(bar)
+    t0 = bar.sim.sim_ns
     bar.frame([down(scene.mix_rect.center)], 0)
     bar.frame([E(kind)], 5 * NS_PER_S)
-    t0 = bar.sim.sim_ns
     bar.frame([], 5 * NS_PER_S)
-    assert scene.paused and bar.sim.sim_ns == t0 == 0
+    assert scene.paused and bar.sim.sim_ns == t0
     assert scene.router.captured is None and not scene.visit.mixing  # the mixing ended
     bar.frame([key(pygame.K_RETURN)], 0)  # "Resume" has focus
     bar.frame([], 300 * MS)
-    assert not scene.paused and bar.sim.sim_ns == 300 * MS
+    assert not scene.paused and bar.sim.sim_ns == t0 + 300 * MS
 
 
 def test_escape_pauses_and_resumes_and_pause_menu_can_leave(bar):

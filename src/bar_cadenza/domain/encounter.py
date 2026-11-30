@@ -74,6 +74,7 @@ TALK_MOVES = {
     T.CLOSED: set(),
 }
 TERMINAL_DRINK = {D.SERVED, D.DISCARDED}
+MEASURES = frozenset({"jigger"})  # what is poured into a measure is not in the drink yet
 
 
 class InvalidTransition(ValueError):
@@ -95,7 +96,9 @@ class PreparationEvent(Record):
     start_ms: int = Field(ge=0)
     end_ms: int = Field(ge=0)
     ingredient_id: ID | None = None
-    amount_ul: int | None = Field(default=None, ge=0)
+    amount_ul: int | None = Field(default=None, ge=0)  # what landed in the vessel
+    spilled_ul: int | None = Field(default=None, ge=0)  # poured past the brim (T014)
+    vessel_id: ID | None = None  # where it went: the jigger, the shaker or the glass
     rotations: float | None = Field(default=None, ge=0)  # stirring
     intensity: float | None = Field(default=None, ge=0, le=1)  # shaking
 
@@ -103,10 +106,11 @@ class PreparationEvent(Record):
     def _valid(self) -> "PreparationEvent":
         if self.end_ms < self.start_ms:
             raise ValueError("end_ms is before start_ms")
-        if self.action in (Technique.MEASURE, Technique.GARNISH) and self.ingredient_id is None:
+        poured = (Technique.MEASURE, Technique.TRANSFER)
+        if self.action in (*poured, Technique.GARNISH) and self.ingredient_id is None:
             raise ValueError(f"a {self.action} event needs ingredient_id")
-        if self.action is Technique.MEASURE and self.amount_ul is None:
-            raise ValueError("a measure event needs amount_ul")
+        if self.action in poured and self.amount_ul is None:
+            raise ValueError(f"a {self.action} event needs amount_ul")
         return self
 
 
@@ -127,11 +131,22 @@ class Drink:
 
     @property
     def additions(self) -> dict[str, int]:
-        """Measured µl per ingredient, summed from measure events."""
+        """µl per ingredient that went into the drink: poured from a bottle straight into the
+        shaker or glass, or tipped in from the jigger. What sits in the jigger is not in it."""
         totals: Counter[str] = Counter()
         for e in self.events:
-            if e.action is Technique.MEASURE:
+            poured_in = e.action is Technique.MEASURE and e.vessel_id not in MEASURES
+            if poured_in or e.action is Technique.TRANSFER:
                 totals[e.ingredient_id] += e.amount_ul
+        return dict(totals)
+
+    @property
+    def spills(self) -> dict[str, int]:
+        """µl per ingredient that overflowed a vessel, poured from a bottle or the jigger."""
+        totals: Counter[str] = Counter()
+        for e in self.events:
+            if e.spilled_ul:
+                totals[e.ingredient_id] += e.spilled_ul
         return dict(totals)
 
 

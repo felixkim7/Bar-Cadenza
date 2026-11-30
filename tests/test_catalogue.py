@@ -91,7 +91,7 @@ BAD = {
     ),
     "unsupported technique": (
         lambda d: recipe(d)["steps"].insert(0, "muddle"),
-        f"{DAIQUIRI}.steps[0]: Input should be 'measure', 'add_ice'",
+        f"{DAIQUIRI}.steps[0]: Input should be 'measure', 'transfer', 'add_ice'",
     ),
     "method without its step": (
         lambda d: recipe(d).update(method="stir"),
@@ -222,6 +222,8 @@ POUR |= {"ingredient_id": "white_rum", "amount_ul": 30_000}
         ({"amount_ul": -1}, "greater than or equal to 0"),
         ({"amount_ul": None}, "a measure event needs amount_ul"),
         ({"ingredient_id": None}, "a measure event needs ingredient_id"),
+        ({"action": "transfer", "amount_ul": None}, "a transfer event needs amount_ul"),
+        ({"spilled_ul": -1}, "greater than or equal to 0"),
         ({"action": "flambe"}, "Input should be 'measure'"),
         ({"intensity": 1.5}, "less than or equal to 1"),
     ],
@@ -231,14 +233,19 @@ def test_preparation_events_reject_negative_or_incomplete_observations(change, m
         PreparationEvent(**(POUR | change))
 
 
-def test_a_drink_appends_observations_and_sums_what_was_measured():
+def test_a_drink_appends_observations_and_sums_what_went_into_it():
     drink = Drink("shift1-guest1-d1", DrinkState.ASSEMBLING)
-    drink.record(PreparationEvent(**POUR))
-    drink.record(PreparationEvent(**(POUR | {"event_id": "p2", "amount_ul": 31_500})))
-    lime = {"event_id": "p3", "ingredient_id": "lime_juice", "amount_ul": 24_000}
-    drink.record(PreparationEvent(**(POUR | lime)))
+    tip = {"action": "transfer", "vessel_id": "shaker"}
+    overflow = {"vessel_id": "jigger", "spilled_ul": 5_000}
+    drink.record(PreparationEvent(**(POUR | overflow)))  # not in the drink yet
+    drink.record(PreparationEvent(**(POUR | tip | {"event_id": "t1"})))
+    drink.record(PreparationEvent(**(POUR | tip | {"event_id": "t2", "amount_ul": 31_500})))
+    lime = {"event_id": "t3", "ingredient_id": "lime_juice", "amount_ul": 24_000}
+    lime |= {"vessel_id": "shaker", "spilled_ul": 1_000}
+    drink.record(PreparationEvent(**(POUR | lime)))  # a free pour
     drink.record(PreparationEvent(event_id="s1", action="shake", start_ms=5_000, end_ms=17_000))
     assert drink.additions == {"white_rum": 61_500, "lime_juice": 24_000}
+    assert drink.spills == {"white_rum": 5_000, "lime_juice": 1_000}  # never in the drink
     with pytest.raises(ValueError, match="already has event 'p1'"):
         drink.record(PreparationEvent(**POUR))  # a repeated event never counts twice
     drink.state = DrinkState.SERVED

@@ -86,6 +86,17 @@ def load_catalogue(root: Path) -> Catalogue:
     return catalogue
 
 
+def check_art(catalogue: Catalogue, manifest: Manifest) -> None:
+    """Every asset the content names must be in the manifest. (A listed file that is missing
+    still shows a placeholder; an unknown ID would not.)"""
+    refs = [(f"ingredient {k}", d.asset_id) for k, d in catalogue.ingredients.items()]
+    refs += [(f"glass {k}", d.asset_id) for k, d in catalogue.glasses.items()]
+    for k, c in catalogue.characters.items():
+        refs += [(f"character {k}", a) for a in (c.portrait_id, *c.expressions.values())]
+    if missing := [f"{where}: {a}" for where, a in refs if a and a not in manifest.by_id]:
+        raise StartupError(f"Content names art missing from {MANIFEST}:\n" + "\n".join(missing))
+
+
 def open_window(title: str) -> pygame.Surface:
     """Logical 1280×720 canvas scaled to fill a resizable window, with bars only on the
     axis whose ratio differs (O007). Call after setting DISPLAY_HINTS and pygame.init()."""
@@ -211,6 +222,7 @@ def run(max_seconds: float | None = None) -> int:
         strings = load_strings(root)
         manifest = load_manifest(root / MANIFEST)
         catalogue = load_catalogue(root)
+        check_art(catalogue, manifest)
     except (StartupError, AssetError) as exc:
         _report_startup_error(str(exc))
         return 1
@@ -223,6 +235,7 @@ def run(max_seconds: float | None = None) -> int:
         app = App(screen, strings, root, manifest, catalogue, user_data_dir() / "saves")
         for asset in manifest.assets:  # load and scale once, before the clock starts
             app.assets.image(asset.asset_id)
+            app.assets.image(asset.asset_id, 2)  # the zoomed pour view (T014)
         limiter = pygame.time.Clock()
         start = last = time.perf_counter_ns()
         while app.running:

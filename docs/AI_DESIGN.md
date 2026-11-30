@@ -20,7 +20,7 @@ Send selected language, world rules, profile, stable facts, known boundaries, re
 Summaries retain unresolved topics and promises; confirmed facts include evidence pointers. Distinguish an AI inference from a fact the player actually said. Hidden profile facts remain hidden until revealed. Customer cannot know other private conversations unless the game world explicitly supplies that knowledge.
 
 ## Customer behavior
-Short replies when appropriate, longer thoughtful replies when invited, natural closure, varied voices, no forced confession. Customer can wait while the bartender is busy. Do not automatically treat disagreement, silence during shaking, or concise replies as poor service. Do not prescribe a single correct life choice. Guests' stories may be set in the present day (D027); each guest's own story stays consistent.
+Short replies when appropriate, longer thoughtful replies when invited, natural closure, varied voices, no forced confession. Customer can wait while the bartender is busy. Do not automatically treat disagreement, silence during shaking, or concise replies as poor service. Do not prescribe a single correct life choice. Guests are present-day people with present-day stories (D027); each guest's own story stays consistent.
 
 ## Request lifecycle
 Prepare immutable snapshot → enqueue bounded job → indicate pending state without freezing game → receive data → validate schema → verify encounter and revision → apply once. Permit cancellation on exit; discard late results. Implement explicit timeout, exponential/backoff policy with a small retry cap, and visible recovery. Keep provider response IDs for diagnostics without retaining secrets or raw prompts by default.

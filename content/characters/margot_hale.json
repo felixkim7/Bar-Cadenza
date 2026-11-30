@@ -5,15 +5,15 @@
       "character_id": "margot_hale",
       "name": {"en": "Margot Hale", "ko": "마고 헤일"},
       "age_years": 31,
-      "appearance": "Adult woman with dark wavy bobbed hair, a burgundy dress, a double pearl necklace, gold drop earrings and a beauty mark. Flat-color Western cartoon.",
+      "appearance": "Present-day adult woman who dresses vintage: dark wavy bobbed hair, a burgundy wrap dress she sewed herself, a double pearl necklace, gold drop earrings and a beauty mark. Flat-color Western cartoon.",
       "personality": ["warm but guarded", "quick wit", "notices small details"],
       "voice": "Light and teasing at first; careful and precise once the talk turns serious.",
       "stable_facts": [
-        "Works the switchboard at a downtown hotel.",
-        "Sews her own dresses."
+        "Team lead at a customer-service call center.",
+        "Sews her own vintage-style dresses and posts them online."
       ],
       "private_facts": [
-        "Has saved enough to rent a small dress shop but is afraid to leave a steady job."
+        "Has saved enough to rent a small studio for made-to-measure dresses but is afraid to leave a steady job."
       ],
       "initial_revealed_facts": [
         "Has just finished a double shift."
@@ -28,7 +28,11 @@
         "ko": "진으로 부탁해요. 상큼하게, 쓴맛은 빼고요. 오늘 하루가 길었거든요."
       },
       "portrait_id": "character_test_patron_neutral",
-      "provenance": "Provisional authored guest (T012), written to match the user's temporary patron art. Name, age and story are proposals for the user to review."
+      "expressions": {
+        "pleased": "character_margot_pleased",
+        "disappointed": "character_margot_disappointed"
+      },
+      "provenance": "Provisional authored guest (T012), rewritten as a present-day guest (D027, 2026-11-30) to match the user's patron art. Name, age and story are proposals for the user to review."
     }
   ],
   "visits": [
@@ -42,12 +46,12 @@
       },
       "before_serving": [
         {
-          "en": "Double shift on the switchboard. Eleven hours of \"Hold, please\" and \"Connecting you now.\"",
-          "ko": "교환대에서 두 교대를 연달아 했어요. 열한 시간 내내 \"잠시만요\", \"연결해 드릴게요\"만 했죠."
+          "en": "Double shift at the call center. Eleven hours of \"Your call is important to us\" and \"Let me transfer you.\"",
+          "ko": "콜센터에서 연달아 두 타임을 뛰었어요. 열한 시간 내내 \"고객님의 전화는 소중합니다\", \"담당 부서로 연결해 드릴게요\"만 했죠."
         },
         {
-          "en": "Everyone is in a hurry and nobody says thank you. You'd think I was part of the wiring.",
-          "ko": "다들 급하고, 고맙다는 사람은 없어요. 제가 배선의 일부인 줄 아나 봐요."
+          "en": "Everyone is in a hurry and nobody says thank you. Half of them think I'm a chatbot.",
+          "ko": "다들 급하고, 고맙다는 사람은 없어요. 절반은 제가 챗봇인 줄 알아요."
         },
         {
           "en": "I sewed this dress myself, you know. Three Sundays. It's the one thing I made this week that I'm proud of.",
@@ -74,8 +78,8 @@
       },
       "after_serving": [
         {
-          "en": "Sometimes I think about opening a little dress shop. Then I remember the rent, and I put the headset back on.",
-          "ko": "가끔 작은 양장점을 열면 어떨까 생각해요. 그러다 월세가 떠오르면, 다시 헤드셋을 쓰죠."
+          "en": "People keep asking where I buy my dresses. Sometimes I think about renting a little studio and making them to order. Then I look at the rent and log back into the queue.",
+          "ko": "사람들이 제 드레스를 어디서 샀냐고 자꾸 물어봐요. 가끔은 작은 작업실을 얻어서 맞춤 드레스를 만들까 싶어요. 그러다 월세를 보면 다시 상담 대기열에 로그인하죠."
         },
         {
           "en": "Thank you for listening. It's nice to talk to someone who doesn't put me on hold.",
@@ -83,10 +87,10 @@
         }
       ],
       "farewell": {
-        "en": "I should catch the last streetcar home. Good night, and thank you.",
+        "en": "I should catch the last train home. Good night, and thank you.",
         "ko": "막차 끊기기 전에 들어가 봐야겠어요. 좋은 밤 보내세요, 고마웠어요."
       },
-      "provenance": "Provisional offline script (T013) for the user to review. Replies follow in order, whatever the player types; live dialogue comes with T024-T026."
+      "provenance": "Provisional offline script (T013), rewritten for a present-day guest (D027), for the user to review. Replies follow in order, whatever the player types; live dialogue comes with T024-T026."
     }
   ]
 }

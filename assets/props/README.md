@@ -1,3 +1,9 @@
 # props
 
-Production asset slot. No production assets yet. Follow docs/ASSET_SPEC.md and record source/license/approval in the asset manifest introduced in T008.
+Manipulable props, by folder:
+
+- `glasses/`: glassware, `glass_<style>_<state>.png` (glass_coupe_empty.png).
+- `ingredients/`: bottles, `bottle_<brand>_<product>_idle.png` from the label, in lowercase ASCII (bottle_bombay_sapphire_idle.png, bottle_1800_reposado_tequila_idle.png). The game's gin is bottle_tanqueray_no_ten_idle.png for now.
+- `tools/`: bar tools (jigger_idle.png, shaker_idle.png).
+
+Follow docs/ASSET_SPEC.md. Every image the game uses has a record in assets/manifest.json (source, license, approval); a bottle needs one, with its mouth measured, before it can be poured.

@@ -188,14 +188,18 @@ def press(app, name):
 
 def pour_in_game(app, ingredient_id, seconds):
     """Pick the bottle on the recipe card and the jigger, hold to pour, finish, then pick up
-    the jigger and tip it into the shaker."""
+    the jigger and tip it into the shaker, and finish there too."""
     press(app, f"row:{ingredient_id}")
     press(app, "vessel:jigger")
     hold(app, app.scene.router.holds["pour"].center, seconds, step=S // 8)
     click(app, "finish")
     app.frame([], S // 2)  # the view zooms back out
     press(app, "vessel:jigger")
-    press(app, "vessel:shaker")
+    press(app, "vessel:shaker")  # the view zooms in on the shaker while the jigger tips
+    notice = app.scene.notice
+    click(app, "finish")
+    app.frame([], S // 2)
+    return notice
 
 
 @pytest.fixture
@@ -222,8 +226,7 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
     assert bar.visit.lines[-1].text == getattr(script.before_serving[0], lang)
     assert bar.visit.recipe_id == "bees_knees"
     for ingredient_id, seconds in [("gin", 3), ("lemon_juice", 1.125), ("honey_syrup", 1.125)]:
-        pour_in_game(app, ingredient_id, seconds)
-        assert bar.notice == "bar.transferred"
+        assert pour_in_game(app, ingredient_id, seconds) == "bar.transferred"
     assert bar.visit.drink.additions == {
         "gin": 60_000,
         "lemon_juice": 22_500,

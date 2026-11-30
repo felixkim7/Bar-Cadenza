@@ -42,6 +42,7 @@
       "display": [38, 70],
       "anchor": [0.5, 1.0],
       "hit": [0, 0, 38, 70],
+      "pivot": [19, 3],
       "state": "idle",
       "source": "ChatGPT image, supplied by the user (D023)",
       "license": "temporary test art, not for release"

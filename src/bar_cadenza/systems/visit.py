@@ -283,11 +283,12 @@ class Visit:
         return was_open
 
     def tip(self, vessel: str, now_ns: int) -> int:
-        """Tip the picked-up jigger into `vessel`; returns the µl that went in."""
+        """Tip the picked-up jigger into `vessel`, all at once; returns the µl that went in.
+        The pour view opens on that vessel, so the next bottle can be poured straight in."""
         self._check_open()
         if not self.tipping or vessel == "jigger":
             raise InvalidTransition("the jigger is not picked up")
-        self.tipping = False
+        self.tipping, self.target = False, vessel
         self._assemble(now_ns)
         ms, into, moved = now_ns // NS_PER_MS, self.vessels[vessel], 0
         for ingredient_id, amount in self.vessels["jigger"].empty().items():

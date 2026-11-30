@@ -64,6 +64,7 @@
   "bar.mood.disappointed": "{name} looks disappointed.",
   "bar.transferred": "Jigger emptied.",
   "bar.pick_bottle": "Pick a bottle, then where to pour it.",
+  "bar.pick_next": "Pick the next bottle, or Finish pour",
   "bar.spilled": "Spilled {ml} ml.",
   "bar.pour_report": "What went in",
   "bar.pour_total": "Total",

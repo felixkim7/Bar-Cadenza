@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from functools import lru_cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import pygame
 
@@ -69,12 +69,39 @@ POUR_ANGLE = 130  # degrees clockwise: the mouth points down at the rim
 POUR_LIFT = 26  # the mouth's height above the rim
 STREAM_FROM = 0.6  # the stream shows once the bottle is this far tilted
 DEFAULT_LIQUID = "#e8ecee"  # an ingredient without a colour (code-drawn liquid, D028)
+TIP_HOLD_NS = 150_000_000  # a tipped jigger empties while held over the rim
+TIP_NS = 2 * (REACH_NS + TILT_NS) + TIP_HOLD_NS  # comes over, tips, empties, goes back
 
 
 def _toward(value: float, on: bool, dt: int, duration: int) -> float:
     """Move a 0..1 motion toward 1 (on) or 0, landing exactly on the ends."""
     value += dt / duration if on else -dt / duration
     return 1.0 if value > 1 - 1e-9 else 0.0 if value < 1e-9 else value
+
+
+def _part(t: int, start: int, duration: int) -> float:
+    return min(max((t - start) / duration, 0.0), 1.0)
+
+
+def tip_motion(t: int) -> tuple[float, float, float]:
+    """A tipped jigger `t` ns into its tip, each 0..1: how far it has come over (reach), how
+    far it is tilted, and how much of it has poured out. One click plays it all (T014)."""
+    tilted = REACH_NS + TILT_NS
+    upright = tilted + TIP_HOLD_NS + TILT_NS
+    reach = _part(t, 0, REACH_NS) - _part(t, upright, REACH_NS)
+    tilt = _part(t, REACH_NS, TILT_NS) - _part(t, tilted + TIP_HOLD_NS, TILT_NS)
+    return reach, tilt, _part(t, tilted, TIP_HOLD_NS)
+
+
+class Tip(NamedTuple):
+    """A jigger being tipped into `vessel`: when it started (game time), the colour of what
+    it held and how much of that landed. The visit records the transfer at the click; this
+    only draws it."""
+
+    start_ns: int
+    vessel: str
+    color: tuple[int, int, int]
+    landed_ul: int
 
 
 _liquid_rows = lru_cache(maxsize=16)(liquid_rows)
@@ -219,6 +246,7 @@ class Bar:
         self.zoom = self.reach = self.tilt = 0.0
         self.focus: str | None = None  # the vessel the view zooms on
         self.shown: str | None = None  # the bottle out of its place
+        self.tip: Tip | None = None  # the jigger being tipped, while it is out of its place
         self._world: pygame.Surface | None = None  # the zoomed view's 2× canvas
         self._ime_rect = None
         self._transcript_bg = pygame.Surface(TRANSCRIPT_RECT.size, pygame.SRCALPHA)
@@ -304,9 +332,15 @@ class Bar:
             visit.aim(vessel)
         elif visit.tipping and vessel == "jigger":
             visit.put_down()
-        elif visit.tipping:
-            visit.tip(vessel, now)
-            self.notice = "bar.transferred"
+        elif visit.tipping:  # recorded now; the jigger comes over and tips on screen
+            held = visit.vessels["jigger"].contents
+            total, color = sum(held.values()), mixed_color(held, self._colors())
+            landed = visit.tip(vessel, now)
+            self.tip = Tip(now, vessel, color, landed)
+            if total > landed:
+                self.notice, self.spilled_ul = "bar.spilled", total - landed
+            else:
+                self.notice = "bar.transferred"
         elif vessel == "jigger":
             self.notice = "bar.jigger_picked" if visit.pick_jigger() else "bar.pick_bottle"
         elif vessel == "shaker":
@@ -355,6 +389,8 @@ class Bar:
             if self.visit.gone:  # goodbye said: the visit is a safe checkpoint
                 self.notice = "bar.guest_left"
                 self.save_notice = self.app.finish_visit(self.visit.record)
+        if self.tip and now - self.tip.start_ns >= TIP_NS:
+            self.tip = None  # the jigger is back in its place
         self._animate(now - self._last_ns)
         self._last_ns = now
         self._sync_field()
@@ -420,33 +456,51 @@ class Bar:
         return Camera(view_rect((rim.centerx, rim.top), self.zoom, POUR_ANCHOR))
 
     def bottle_pose(self) -> tuple[tuple[float, float], float] | None:
-        """The shown bottle's mouth (scene point) and tilt angle: from its place on the
-        counter, beside the vessel (brought over), then over the rim (tilted)."""
+        """The shown bottle's mouth (scene point) and tilt angle."""
         if self.shown is None or self.focus is None:
             return None
-        rim = self.vessel_rects()[self.focus]
-        asset = self._bottle_art(self.shown)
+        return self._pose(self._bottle_art(self.shown), self.focus, self.reach, self.tilt)
+
+    def jigger_pose(self, now: int) -> tuple[tuple[float, float], float] | None:
+        """The tipped jigger's rim (scene point) and tilt angle."""
+        if self.tip is None:
+            return None
+        reach, tilt, _ = tip_motion(now - self.tip.start_ns)
+        return self._pose(self._tilting(JIGGER), self.tip.vessel, reach, tilt)
+
+    def _pose(self, asset: Asset | None, vessel: str, reach: float, tilt: float):
+        """Mouth and tilt of something poured from: from its place on the counter, beside
+        `vessel` (brought over), then over its rim (tilted). Art without a pivot has no
+        place, so it starts beside the vessel."""
+        rim = self.vessel_rects()[vessel]
         h, ay, py = (asset.display[1], asset.anchor[1], asset.pivot[1]) if asset else (210, 1, 37)
         near = (rim.left - 36, COUNTER_Y - ay * h + py)  # upright on the counter beside it
         pour = (rim.centerx - 4, rim.top - POUR_LIFT)
-        home = self._mouth_home(self.shown) or near
-        r, t = ease(self.reach), ease(self.tilt)
+        home = near
+        if asset is not None and asset.asset_id in self.homes:
+            place = self.homes[asset.asset_id]
+            home = (place.x + asset.pivot[0], place.y + asset.pivot[1])
+        r, t = ease(reach), ease(tilt)
         mouth = [home[k] + (near[k] - home[k]) * r for k in (0, 1)]
         mouth = [mouth[k] + (pour[k] - mouth[k]) * t for k in (0, 1)]
         return (mouth[0], mouth[1]), -POUR_ANGLE * t
 
     def _bottle_art(self, ingredient_id: str) -> Asset | None:
-        """The bottle's image, if it has one that can tilt (a pivot at its mouth)."""
-        asset_id = self.app.catalogue.ingredients[ingredient_id].asset_id
+        return self._tilting(self.app.catalogue.ingredients[ingredient_id].asset_id)
+
+    def _tilting(self, asset_id: str | None) -> Asset | None:
+        """The image, if it can tilt (a pivot at its mouth or rim)."""
         asset = self.app.assets.manifest.by_id.get(asset_id) if asset_id else None
         return asset if asset is not None and asset.pivot is not None else None
 
-    def _mouth_home(self, ingredient_id: str) -> tuple[int, int] | None:
-        asset = self._bottle_art(ingredient_id)
-        if asset is None or asset.asset_id not in self.homes:
-            return None
-        rect = self.homes[asset.asset_id]
-        return (rect.x + asset.pivot[0], rect.y + asset.pivot[1])
+    def glass_shown_ul(self, now: int) -> int:
+        """The glass's level as drawn: what a tipped jigger is still carrying over is not in
+        it yet on screen (it is in the record)."""
+        level = self.visit.vessels["glass"].total_ul
+        if self.tip and self.tip.vessel == "glass":
+            _, _, poured = tip_motion(now - self.tip.start_ns)
+            level -= round(self.tip.landed_ul * (1 - poured))
+        return level
 
     # --- drawing ---
     def draw(self, screen) -> None:
@@ -502,7 +556,7 @@ class Bar:
                 if not self.here:
                     continue
                 image_id = visit.guest.expressions.get(visit.expression, visit.guest.portrait_id)
-            if image_id == away:
+            if image_id == away or (self.tip and image_id == JIGGER):
                 continue  # drawn where it is being poured
             if mixing and asset.asset_id == SHAKER and now // SHAKE_STEP_NS % 2:
                 rect = rect.move(0, -5)
@@ -511,17 +565,18 @@ class Bar:
                 dst.fill(ROOM_DIM, special_flags=pygame.BLEND_RGB_MULT)
         if visit is None:
             return
-        surface = self._draw_glass(dst, cam)
+        surface = self._draw_glass(dst, cam, now)
         self._draw_gauge(dst, cam)
         self._draw_bottle(dst, cam, surface)
+        self._draw_jigger(dst, cam, surface, now)
 
-    def _draw_glass(self, dst, cam: Camera) -> float:
+    def _draw_glass(self, dst, cam: Camera, now: int) -> float:
         """The recipe's glass with its contents drawn in code (D028); returns the liquid's
         surface y in scene coordinates (the glass bottom when empty)."""
         app, s, glass = self.app, cam.scale, self.visit.vessels["glass"]
         asset, rect = self.glass_place()
         rows = _liquid_rows(asset.liquid) if asset.liquid else []
-        filled = filled_rows(rows, glass.total_ul / glass.capacity_ul)
+        filled = filled_rows(rows, self.glass_shown_ul(now) / glass.capacity_ul)
         surface = rect.y + (filled[-1][0] if filled else rows[-1][0] + 1 if rows else rect.h)
         dst.blit(app.assets.image(asset.asset_id, s), cam.point(rect.topleft, s))
         if filled:  # over the glass: its tinted bowl would hide liquid drawn behind it
@@ -554,11 +609,28 @@ class Bar:
             image = app.assets.image(asset.asset_id, s)
             blit_tilted(dst, image, pivot, cam.point(mouth, s), angle)
         if self.visit.pouring and self.tilt > STREAM_FROM:
-            rim = self.vessel_rects()[self.focus]
-            end = glass_surface if self.focus == "glass" else rim.top + 4
             color = self._colors()[self.shown]
-            top, bottom = cam.point(mouth, s), cam.point((mouth[0], end), s)
-            pygame.draw.line(dst, color, top, bottom, 3 * s)
+            self._draw_stream(dst, cam, mouth, self.focus, glass_surface, color)
+
+    def _draw_jigger(self, dst, cam: Camera, glass_surface: float, now: int) -> None:
+        """The tipped jigger brought to its vessel, tilted about its rim, emptying."""
+        pose = self.jigger_pose(now)
+        if pose is None:
+            return
+        s, (rim, angle) = cam.scale, pose
+        if asset := self._tilting(JIGGER):
+            pivot = (asset.pivot[0] * s, asset.pivot[1] * s)
+            blit_tilted(dst, self.app.assets.image(JIGGER, s), pivot, cam.point(rim, s), angle)
+        _, tilt, poured = tip_motion(now - self.tip.start_ns)
+        if tilt > STREAM_FROM and poured < 1:
+            self._draw_stream(dst, cam, rim, self.tip.vessel, glass_surface, self.tip.color)
+
+    def _draw_stream(self, dst, cam: Camera, mouth, vessel: str, glass_surface: float, color):
+        """Liquid falling from `mouth` into `vessel`: to the glass's surface, or the rim."""
+        s = cam.scale
+        end = glass_surface if vessel == "glass" else self.vessel_rects()[vessel].top + 4
+        top, bottom = cam.point(mouth, s), cam.point((mouth[0], end), s)
+        pygame.draw.line(dst, color, top, bottom, 3 * s)
 
     def _colors(self) -> dict[str, tuple[int, int, int]]:
         return {
@@ -629,7 +701,7 @@ class Bar:
         or glass shows no amount (D028)."""
         app, visit = self.app, self.visit
         bottle = visit.bottle and self._name(app.catalogue.ingredients[visit.bottle])
-        action = app.t("bar.hold.pour", bottle=bottle) if bottle else app.t("bar.pick_bottle")
+        action = app.t("bar.hold.pour", bottle=bottle) if bottle else app.t("bar.pick_next")
         if visit.target == "jigger":
             return f"{app.t('bar.prop_jigger')} · {action} · {self.jigger_amount()}"
         if visit.target == "glass":

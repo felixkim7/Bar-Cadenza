@@ -9,7 +9,17 @@ from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.session import Session
-from bar_cadenza.scenes.shell import POUR_ANCHOR, TILT_NS, ZOOM_NS, Bar, recipe_lines
+from bar_cadenza.scenes.shell import (
+    POUR_ANCHOR,
+    REACH_NS,
+    TILT_NS,
+    TIP_HOLD_NS,
+    TIP_NS,
+    ZOOM_NS,
+    Bar,
+    recipe_lines,
+    tip_motion,
+)
 from bar_cadenza.systems.pouring import JIGGER_UL, POUR_RATE_UL_PER_S, Pour, Vessel
 from bar_cadenza.systems.visit import Visit, script_for_shift
 from bar_cadenza.ui.bar_view import ZOOM, Camera, filled_rows, liquid_rows, mixed_color, view_rect
@@ -109,6 +119,8 @@ def test_any_vessel_can_be_poured_into_and_the_jigger_tipped_into_any(catalogue)
     assert v.pick_jigger() and v.tipping
     v.tip("glass", 3 * S)
     assert not v.tipping and v.vessels["jigger"].total_ul == 0
+    assert v.target == "glass"  # the view stays on the glass for the next bottle
+    v.finish_pour(3 * S)
     assert v.drink.additions == {"lemon_juice": 20_000, "gin": 20_000}
     assert v.serve(4 * S) is not None
     assert v.vessels["glass"].contents == {"lemon_juice": 20_000, "gin": 20_000}
@@ -197,6 +209,46 @@ def test_a_held_pour_in_the_game_matches_at_every_frame_rate(new_app, fps):
     assert not bar.visit.pouring and bar.router.captured is None
 
 
+def test_a_tip_comes_over_tilts_empties_and_goes_back_in_that_order():
+    tilted = REACH_NS + TILT_NS
+    assert tip_motion(0) == (0, 0, 0)
+    assert tip_motion(REACH_NS) == (1, 0, 0)  # upright beside the vessel
+    assert tip_motion(tilted) == (1, 1, 0)  # over the rim
+    assert tip_motion(tilted + TIP_HOLD_NS) == (1, 1, 1)  # empty
+    assert tip_motion(tilted + TIP_HOLD_NS + TILT_NS) == (1, 0, 1)  # upright again
+    assert tip_motion(TIP_NS) == (0, 0, 1) == tip_motion(10 * TIP_NS)  # back in its place
+
+
+def test_a_click_tips_the_jigger_over_the_vessel_and_puts_it_back(new_app):
+    """Click to tip: the transfer is recorded at the click; on screen the jigger comes over,
+    tilts about its rim, empties into the glass and goes back, in game time."""
+    app = new_app
+    bar = bar_at(app)
+    click(app, "row:gin")
+    click(app, "vessel:jigger")
+    press(app, "pour")
+    for _ in range(3):
+        app.frame([], S // 2)
+    release(app)
+    click_button(app, "finish")
+    app.frame([], S)  # zoomed out, the bottle back in its place
+    glass = bar.vessel_rects()["glass"]
+    click(app, "vessel:jigger")
+    click(app, "vessel:glass")
+    start = app.sim.sim_ns
+    assert bar.visit.vessels["glass"].total_ul == 30_000  # in the record at once
+    assert bar.glass_shown_ul(start) == 0  # on screen it is still in the jigger
+    assert bar.pour_label().endswith("Pick the next bottle, or Finish pour")
+    app.frame([], REACH_NS + TILT_NS)
+    rim, angle = bar.jigger_pose(app.sim.sim_ns)
+    assert angle == -130 and glass.left < rim[0] < glass.right and rim[1] < glass.top
+    app.frame([], TIP_HOLD_NS)
+    assert bar.glass_shown_ul(app.sim.sim_ns) == 30_000
+    app.frame([], TIP_NS - REACH_NS - TILT_NS - TIP_HOLD_NS)
+    assert bar.tip is None and bar.jigger_pose(app.sim.sim_ns) is None  # back in its place
+    assert bar.visit.target == "glass" and bar.camera().zoom == ZOOM  # ready for the next bottle
+
+
 def test_losing_focus_mid_pour_stops_it(new_app):
     app = new_app
     bar = bar_at(app)
@@ -234,12 +286,14 @@ def test_the_recorded_amount_is_what_the_player_poured_not_the_recipe(new_app):
     assert bar.notice == "bar.jigger_picked"
     click(app, "vessel:shaker")
     assert bar.notice == "bar.transferred"
+    click_button(app, "finish")  # the view stayed on the shaker for the next bottle
 
     pour("lemon_juice", "jigger", 4)  # 80 ml into a 60 ml jigger
     assert bar.notice == "bar.spilled"
     click_button(app, "finish")
     click(app, "vessel:jigger")
     click(app, "vessel:glass")  # tipped into the glass instead of the shaker
+    click_button(app, "finish")
 
     pour("honey_syrup", "shaker", 1)  # free-poured: no amount on screen (D028)
     assert "ml" not in bar.pour_label()

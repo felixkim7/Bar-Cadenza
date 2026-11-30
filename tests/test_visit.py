@@ -22,6 +22,7 @@ from bar_cadenza.domain.encounter import (
 from bar_cadenza.persistence.saves import load_save
 from bar_cadenza.scenes.shell import Bar, MainMenu, PreShift, Results
 from bar_cadenza.systems.pouring import JIGGER_UL, POUR_RATE_UL_PER_S
+from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
 from bar_cadenza.systems.visit import MIN_MIX_MS, REPLY_DELAY_NS, Visit, script_for_shift
 
 MS = 1_000_000
@@ -44,7 +45,7 @@ def pour(visit, ingredient_id, amount_ul, now=0) -> int:
     while amount_ul > 0:
         part = min(amount_ul, JIGGER_UL)
         visit.pick_bottle(ingredient_id)
-        visit.aim("jigger")
+        visit.aim("jigger", now)
         visit.start_pour(now)
         now += part * S // POUR_RATE_UL_PER_S
         visit.end_pour(now)
@@ -56,9 +57,13 @@ def pour(visit, ingredient_id, amount_ul, now=0) -> int:
 
 
 def shake(visit, now, seconds, at=(790, 500), serve=False) -> int:
-    """Hold the shaker at `at` and shake it up and down, 3 strokes each way a second, at 60
-    fps; set it down (or serve). Returns the time after. Shaking time runs from the first
-    turn to the last, so it is about 0.17 s less than `seconds`."""
+    """Close the shaker if it is open (strainer, then cap: D029), hold it at `at` and shake
+    it up and down, 3 strokes each way a second, at 60 fps; set it down (or serve). Returns
+    the time after. Shaking time runs from the first turn to the last, so it is about
+    0.17 s less than `seconds`."""
+    if not visit.shaker_top.is_closed(now):
+        assert visit.close_shaker(now)
+        now += STRAINER_NS + CAP_NS
     assert visit.start_shake(now, at)
     frames = round(seconds * 60)
     for k in range(1, frames + 1):
@@ -156,18 +161,40 @@ def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalo
     assert v.drink.state is DrinkState.SERVED and not v.mixing
     shaken = v.drink.events[-2].shake
     assert v.mixed_ms(now) == shaken.active_ms > MIN_MIX_MS
+    assert v.shaker_top.strainer.on and not v.shaker_top.cap.on  # only the cap came off
     after = [
         v.start_pour,
         lambda now: v.start_shake(now, (0, 0)),
         v.start_stir,
         v.serve,
         v.pick_bottle,
-        v.aim,
+        lambda now: v.aim("glass", now),
+        v.close_shaker,
+        v.open_shaker,
         lambda now: v.pick_jigger(),
     ]
     for action in after:
         with pytest.raises(InvalidTransition):
             action(5 * S)
+
+
+def test_the_jigger_is_not_tipped_into_the_shaker_while_its_top_is_on(catalogue):
+    v = new_visit(catalogue)
+    now = pour(v, "gin", 30_000)
+    v.pick_bottle("gin")
+    v.aim("jigger", now)
+    v.start_pour(now)
+    now += S
+    v.end_pour(now)
+    v.finish_pour(now)
+    v.pick_jigger()
+    assert v.close_shaker(now)
+    closed = now + STRAINER_NS + CAP_NS
+    for t in (now, closed):  # closing, then closed (D029)
+        with pytest.raises(InvalidTransition):
+            v.tip("shaker", t)
+    assert v.open_shaker(closed)
+    assert v.tip("shaker", closed + CAP_NS + STRAINER_NS) == POUR_RATE_UL_PER_S
 
 
 def test_she_waits_for_her_drink_and_a_reply_after_she_left_is_dropped(catalogue):
@@ -213,7 +240,10 @@ def press(app, name):
 
 
 def shake_in_game(app, seconds, fps=60):
-    """Hold the shaker and move the pointer up and down, 3 strokes each way a second."""
+    """Close the shaker (strainer, then cap), hold it and move the pointer up and down, 3
+    strokes each way a second."""
+    click(app, "shaker")
+    app.frame([], STRAINER_NS + CAP_NS)
     center = app.scene.mix_rect.center
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=center, button=1)], 0)
     for k in range(1, round(seconds * fps) + 1):

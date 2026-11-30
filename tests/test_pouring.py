@@ -112,7 +112,7 @@ def test_any_vessel_can_be_poured_into_and_the_jigger_tipped_into_any(catalogue)
     v.pick_bottle("gin")
     assert v.bottle is None  # picking it again puts it down
     v.pick_bottle("lemon_juice")
-    v.aim("glass")  # not what Bee's Knees says: allowed, recorded, judged later (D028)
+    v.aim("glass", 0)  # not what Bee's Knees says: allowed, recorded, judged later (D028)
     v.start_pour(0)
     v.end_pour(S)
     v.pick_bottle("gin")  # in the pour view a new bottle comes to the same vessel
@@ -123,7 +123,7 @@ def test_any_vessel_can_be_poured_into_and_the_jigger_tipped_into_any(catalogue)
     assert v.start_stir(S)  # the drink is in the glass: hold the glass to stir it (T015)
     v.end_stir(2 * S)
     v.pick_bottle("gin")
-    v.aim("jigger")
+    v.aim("jigger", 0)
     v.start_pour(2 * S)
     v.update(3 * S)
     v.end_pour(3 * S)
@@ -292,7 +292,7 @@ def test_overflow_runs_from_the_opening_of_a_glass_or_the_open_shaker_tin(new_ap
 def test_the_visit_knows_what_overflowed_each_vessel(catalogue):
     v = new_visit(catalogue)
     v.pick_bottle("lemon_juice")
-    v.aim("jigger")
+    v.aim("jigger", 0)
     v.start_pour(0)
     v.update(4 * S)  # 80 ml into a 60 ml jigger, still pouring
     assert v.spills("jigger") == {"lemon_juice": 20_000} and v.spills("glass") == {}

@@ -6,8 +6,9 @@ MIN_TRAVEL, so jitter and drifting one way are not strokes. Every pointer positi
 (not frames), in the 1280×720 layout and in game time, so frame rate and window size do not
 change the result. Caps keep a wild flick or a jump of the pointer from dominating. The style
 (pattern, levels, strength) is read live from the last second, so a change shows quickly; a
-whole hold's pattern is the one shaken longest. All values are provisional, calibrated in
-playtests (B016). No pygame.
+whole hold's pattern is the one shaken longest. The shaker's top (strainer, cap) goes on
+before shaking and its cap comes off for serving (ShakerTop, D029). All values are
+provisional, calibrated in playtests (B016). No pygame.
 """
 
 import math
@@ -30,6 +31,64 @@ LEVEL_GAP = 24  # px between the heights of turns that count as different levels
 STEP = 8  # px: the path is followed this finely for its loops
 CIRCULAR = 0.7  # circularity from which a shake is circular
 STRENGTHS = ((0.3, "gentle"), (0.65, "standard"), (math.inf, "vigorous"))
+STRAINER_NS = 400_000_000  # the strainer goes onto the tin, or off it (D029)
+CAP_NS = 300_000_000  # the cap goes onto the strainer, or off it
+
+
+@dataclass(frozen=True)
+class Move:
+    """A part of the shaker's top going on (or off) from start_ns, for duration_ns."""
+
+    on: bool = False
+    start_ns: int = 0
+    duration_ns: int = 0
+
+    def done(self, now_ns: int) -> bool:
+        return now_ns >= self.start_ns + self.duration_ns
+
+    def progress(self, now_ns: int) -> float:
+        """0: on the counter beside the tin, 1: on the shaker."""
+        t = 1.0 if self.done(now_ns) else max(now_ns - self.start_ns, 0) / self.duration_ns
+        return t if self.on else 1 - t
+
+
+class ShakerTop:
+    """The strainer and cap (D029). Closing puts the strainer on the tin, then the cap on the
+    strainer; opening takes them off the other way round; serving takes only the cap off,
+    so the drink is strained. The shaker is closed (to shake) or open (to pour into) only
+    once the parts have landed."""
+
+    def __init__(self) -> None:
+        self.strainer = self.cap = Move()
+
+    def moving(self, now_ns: int) -> bool:
+        return not (self.strainer.done(now_ns) and self.cap.done(now_ns))
+
+    def is_closed(self, now_ns: int) -> bool:
+        return self.strainer.on and self.cap.on and not self.moving(now_ns)
+
+    def is_open(self, now_ns: int) -> bool:
+        return not (self.strainer.on or self.cap.on or self.moving(now_ns))
+
+    def close(self, now_ns: int) -> bool:
+        if not self.is_open(now_ns):
+            return False
+        self.strainer = Move(True, now_ns, STRAINER_NS)
+        self.cap = Move(True, now_ns + STRAINER_NS, CAP_NS)
+        return True
+
+    def open(self, now_ns: int) -> bool:
+        if not self.is_closed(now_ns):
+            return False
+        self.cap = Move(False, now_ns, CAP_NS)
+        self.strainer = Move(False, now_ns + CAP_NS, STRAINER_NS)
+        return True
+
+    def uncap(self, now_ns: int) -> None:
+        """Serving: the cap comes off (once it has landed); the strainer stays on."""
+        if self.cap.on:
+            start = max(now_ns, self.cap.start_ns + self.cap.duration_ns)
+            self.cap = Move(False, start, CAP_NS)
 
 
 @dataclass(frozen=True)

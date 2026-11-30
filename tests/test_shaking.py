@@ -12,7 +12,7 @@ import pytest
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import SHAKE_AREA, SHAKE_NS, Bar
-from bar_cadenza.systems.shaking import MAX_STROKE, Shake, style
+from bar_cadenza.systems.shaking import CAP_NS, MAX_STROKE, STRAINER_NS, Shake, ShakerTop, style
 
 S = 1_000_000_000
 MS = 1_000_000
@@ -189,8 +189,8 @@ def test_a_hold_is_the_pattern_shaken_longest_not_a_mix():
 # --- in the game ---
 
 
-def bar_with_drink(app, lang="en") -> Bar:
-    """The bar, with gin poured straight into the shaker for 1 s."""
+def bar_with_drink(app, lang="en", closed=True) -> Bar:
+    """The bar, with gin poured straight into the shaker for 1 s, then closed."""
     app.session = Session(language=lang)
     app.go(Bar(app))
     bar = app.scene
@@ -200,8 +200,11 @@ def bar_with_drink(app, lang="en") -> Bar:
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pour, button=1)], 0)
     app.frame([], S)
     app.frame([E(pygame.MOUSEBUTTONUP, pos=pour, button=1)], 0)
-    tap(app, finish_button(bar))
+    tap(app, button(bar, "finish"))
     app.frame([], S // 2)  # the view zooms back out
+    if closed:  # strainer, then cap (D029)
+        tap(app, button(bar, "shaker"))
+        app.frame([], STRAINER_NS + CAP_NS)
     return bar
 
 
@@ -210,8 +213,8 @@ def tap(app, pos):
     app.frame([E(pygame.MOUSEBUTTONUP, pos=pos, button=1)], 0)
 
 
-def finish_button(bar):
-    return bar.buttons.rects()[[a for a, _ in bar.buttons.items].index("finish")].center
+def button(bar, action):
+    return bar.buttons.rects()[[a for a, _ in bar.buttons.items].index(action)].center
 
 
 def shake_in_game(app, path, seconds, fps=60, release=True):
@@ -232,7 +235,7 @@ def test_the_shaker_comes_up_follows_the_pointer_and_is_set_down_with_how_it_was
 ):
     app = new_app
     bar = bar_with_drink(app)
-    assert bar.shaker_offset(app.sim.sim_ns) is None  # the open tin, its top beside it
+    assert bar.shaker_offset(app.sim.sim_ns) is None  # closed, standing on the counter
     shake_in_game(app, up_down(3, 50), 2, release=False)
     shake, now = bar.visit.shake, app.sim.sim_ns
     assert shake is not None and bar.router.captured == "vessel:shaker"
@@ -311,7 +314,7 @@ def test_holding_the_glass_stirs_it_until_t016(new_app):
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pour, button=1)], 0)
     app.frame([], S)
     app.frame([E(pygame.MOUSEBUTTONUP, pos=pour, button=1)], 0)
-    tap(app, finish_button(bar))
+    tap(app, button(bar, "finish"))
     app.frame([], S // 2)
     glass = bar.vessel_rects()["glass"].center
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=glass, button=1)], 0)
@@ -322,3 +325,70 @@ def test_holding_the_glass_stirs_it_until_t016(new_app):
     assert bar.visit.mixed_ms(app.sim.sim_ns, Technique.STIR) == 1_000
     tap(app, bar.mix_rect.center)  # the shaker is empty: nothing to shake
     assert bar.notice == "bar.shaker_empty"
+
+
+# --- the shaker's top (D029) ---
+
+
+def test_the_strainer_goes_on_first_then_the_cap_and_they_come_off_the_other_way():
+    top, close = ShakerTop(), STRAINER_NS + CAP_NS
+    assert top.is_open(0) and not top.open(0)  # nothing to take off
+    assert top.close(0) and not top.close(0)  # once
+    assert top.strainer.progress(STRAINER_NS // 2) == 0.5 and top.cap.progress(STRAINER_NS) == 0
+    assert top.cap.progress(STRAINER_NS + CAP_NS // 2) == 0.5  # the cap only after it
+    assert not top.is_closed(close - 1) and top.is_closed(close)
+    assert top.open(close)  # the cap comes off first, then the strainer
+    assert top.cap.progress(close + CAP_NS) == 0 and top.strainer.progress(close + CAP_NS) == 1
+    assert top.is_open(2 * close)
+    top.close(2 * close)
+    top.uncap(2 * close + 1)  # served while the cap is still going on: off once it has landed
+    assert top.cap.progress(3 * close) == 1 and top.cap.progress(3 * close + CAP_NS) == 0
+    assert top.strainer.progress(4 * close) == 1  # the strainer stays to strain through
+
+
+def test_the_shaker_is_closed_to_shake_and_open_to_pour_and_serving_takes_its_cap_off(new_app):
+    app = new_app
+    bar = bar_with_drink(app, closed=False)
+    visit, top = bar.visit, bar.visit.shaker_top
+    tap(app, bar.mix_rect.center)  # open: it cannot be shaken
+    assert visit.shake is None and bar.notice == "bar.close_first"
+    assert bar.tool_label("shaker", app.sim.sim_ns) == "Shaker · Open · Shaken 0.0 s"
+    strainer, cap = (
+        bar.homes[part] for part in ("prop_shaker_strainer_idle", "prop_shaker_cap_idle")
+    )
+    tap(app, button(bar, "shaker"))  # Close shaker
+    app.frame([], STRAINER_NS // 2)
+    now = app.sim.sim_ns
+    assert bar.top_rect("prop_shaker_strainer_idle", now) != strainer  # on its way
+    assert bar.top_rect("prop_shaker_cap_idle", now) == cap  # waits for the strainer
+    tap(app, bar.mix_rect.center)  # while the parts move, a press does nothing
+    assert visit.shake is None and bar.notice is None
+    app.frame([], STRAINER_NS // 2 + CAP_NS)
+    assert top.is_closed(app.sim.sim_ns)
+    assert dict(bar.buttons.items)["shaker"] == "Open shaker"
+    assert bar.vessel_rects()["shaker"].contains(bar.mix_rect)  # the whole shaker is pressed
+    for name in ("row:gin", "vessel:shaker"):  # closed: nothing is poured in
+        tap(app, bar.router.holds[name].center)
+    assert visit.target is None and bar.notice == "bar.shaker_closed"
+    tap(app, bar.router.holds["row:gin"].center)  # put the bottle back
+    shake_in_game(app, up_down(3, 50), 2)
+    app.frame([], SHAKE_NS)
+    assert bar.notice == "bar.shaken" and top.is_closed(app.sim.sim_ns)  # set down closed
+    tap(app, button(bar, "serve"))
+    assert not top.cap.on and top.strainer.on  # only the cap comes off
+    app.frame([], CAP_NS)
+    now = app.sim.sim_ns
+    assert bar.top_rect("prop_shaker_cap_idle", now) == cap  # back beside the tin
+    assert bar.top_rect("prop_shaker_strainer_idle", now) != strainer  # still on the tin
+
+
+def test_opening_the_shaker_lets_more_be_poured_in(new_app):
+    app = new_app
+    bar = bar_with_drink(app)
+    tap(app, button(bar, "shaker"))  # Open shaker: the cap, then the strainer
+    app.frame([], CAP_NS + STRAINER_NS)
+    assert bar.visit.shaker_top.is_open(app.sim.sim_ns)
+    assert dict(bar.buttons.items)["shaker"] == "Close shaker"
+    for name in ("row:lemon_juice", "vessel:shaker"):
+        tap(app, bar.router.holds[name].center)
+    assert bar.visit.target == "shaker"  # the pour view, on the open tin

@@ -190,8 +190,8 @@
       {"asset": "prop_bottle_tanqueray_no_ten_idle", "at": [480, 574]},
       {"asset": "prop_jigger_idle", "at": [610, 580]},
       {"asset": "prop_shaker_tin_idle", "at": [790, 578]},
-      {"asset": "prop_shaker_strainer_idle", "at": [852, 578]},
-      {"asset": "prop_shaker_cap_idle", "at": [852, 548]}
+      {"asset": "prop_shaker_strainer_idle", "at": [848, 578]},
+      {"asset": "prop_shaker_cap_idle", "at": [893, 578]}
     ]
   }
 }

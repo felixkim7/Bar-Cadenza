@@ -7,9 +7,10 @@ time. To pour (T014, B015, systems/pouring.py) the player picks a bottle, then a
 on the counter (jigger, shaker or glass), holds to pour and finishes; a full jigger can be
 picked up and tipped into a vessel. Every pour and tip is recorded with the amount that
 actually went in, whatever the recipe says. Holding the shaker and moving the pointer
-shakes it (T015, B016, systems/shaking.py), whatever the recipe says; holding the glass
-stirs it, timed only, until T016. The reaction is a simple check until the evaluation of
-T019.
+shakes it (T015, B016, systems/shaking.py), whatever the recipe says, once its strainer
+and cap are on (D029): the shaker is closed to shake and open to pour into, and serving
+takes its cap off. Holding the glass stirs it, timed only, until T016. The reaction is a
+simple check until the evaluation of T019.
 """
 
 from dataclasses import dataclass
@@ -34,7 +35,7 @@ from bar_cadenza.domain.encounter import (
 )
 from bar_cadenza.domain.session import Language
 from bar_cadenza.systems.pouring import JIGGER_UL, TIN_UL, Pour, Vessel
-from bar_cadenza.systems.shaking import Shake
+from bar_cadenza.systems.shaking import Shake, ShakerTop
 
 NS_PER_MS = 1_000_000
 REPLY_DELAY_NS = 1_500 * NS_PER_MS
@@ -124,6 +125,7 @@ class Visit:
         self.target: str | None = None  # the vessel poured into: the pour view is open
         self.pour: Pour | None = None
         self.vessels = {"jigger": Vessel("jigger", JIGGER_UL), "shaker": Vessel("shaker", TIN_UL)}
+        self.shaker_top = ShakerTop()  # open: the strainer and cap beside the tin
         self._set_glass()
         # The guest arrives, sits down and orders.
         self._guest_says(self.guest.opening)
@@ -146,6 +148,10 @@ class Visit:
     @property
     def recipe(self) -> RecipeDefinition:
         return self.catalogue.recipes[self.recipe_id]
+
+    def can_pour_into(self, vessel: str, now_ns: int) -> bool:
+        """The shaker takes a pour or a tipped jigger only while it is open (D029)."""
+        return vessel != "shaker" or self.shaker_top.is_open(now_ns)
 
     @property
     def mixing(self) -> bool:
@@ -262,11 +268,14 @@ class Visit:
     def put_down(self) -> None:
         self.bottle, self.tipping = None, False
 
-    def aim(self, vessel: str) -> None:
-        """Bring the picked bottle to `vessel` (any vessel on the counter): the pour view."""
+    def aim(self, vessel: str, now_ns: int) -> None:
+        """Bring the picked bottle to `vessel` (any vessel on the counter, the shaker only
+        while open): the pour view."""
         self._check_open()
         if self.bottle is None:
             raise InvalidTransition("no bottle is picked")
+        if not self.can_pour_into(vessel, now_ns):
+            raise InvalidTransition("the shaker is closed")
         self.target = vessel
 
     def start_pour(self, now_ns: int) -> bool:
@@ -311,6 +320,8 @@ class Visit:
         self._check_open()
         if not self.tipping or vessel == "jigger":
             raise InvalidTransition("the jigger is not picked up")
+        if not self.can_pour_into(vessel, now_ns):
+            raise InvalidTransition("the shaker is closed")
         self.tipping, self.target = False, vessel
         self._assemble(now_ns)
         ms, into, moved = now_ns // NS_PER_MS, self.vessels[vessel], 0
@@ -328,10 +339,25 @@ class Visit:
             moved += amount - spilled
         return moved
 
-    def start_shake(self, now_ns: int, at: tuple[float, float]) -> bool:
-        """Pick up the shaker at pointer point `at` to shake it; False if it is empty."""
+    def close_shaker(self, now_ns: int) -> bool:
+        """Ready to shake (D029): leave the pour view, then the strainer goes on the tin and
+        the cap on the strainer. False unless the shaker is open and not in hand."""
         self._check_open()
-        if not self.vessels["shaker"].total_ul:
+        if self.mixing or not self.shaker_top.is_open(now_ns):
+            return False
+        self.finish_pour(now_ns)
+        return self.shaker_top.close(now_ns)
+
+    def open_shaker(self, now_ns: int) -> bool:
+        """The cap comes off, then the strainer, to pour in more. False unless closed."""
+        self._check_open()
+        return not self.mixing and self.shaker_top.open(now_ns)
+
+    def start_shake(self, now_ns: int, at: tuple[float, float]) -> bool:
+        """Pick up the shaker at pointer point `at` to shake it; False if it is empty or not
+        closed (its strainer and cap on, D029). Set down, it stays closed."""
+        self._check_open()
+        if not (self.vessels["shaker"].total_ul and self.shaker_top.is_closed(now_ns)):
             return False
         if not self.mixing:
             self.encounter.move_drink(DrinkState.MIXING)
@@ -387,9 +413,10 @@ class Visit:
         self.finish_pour(now_ns)
         self.end_shake(now_ns)
         self.end_stir(now_ns)
+        self.shaker_top.uncap(now_ns)  # the strainer stays on to strain through (D029)
         glass = self.vessels["glass"]
         for ingredient_id, amount in self.vessels["shaker"].empty().items():
-            glass.fill(ingredient_id, amount)  # ponytail: straining and its spill come in T017
+            glass.fill(ingredient_id, amount)  # ponytail: the strained pour comes in T017
         if self.drink.state is not DrinkState.READY:
             self.encounter.move_drink(DrinkState.READY)
         self._record(Technique.SERVE, now_ns // NS_PER_MS, now_ns // NS_PER_MS)

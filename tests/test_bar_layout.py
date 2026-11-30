@@ -35,6 +35,8 @@ NOTICES = [
     "pick_bottle",
     "spilled",
     "shaker_empty",
+    "shaker_closed",
+    "close_first",
     "not_shaken",
     "served",
     "recipe_locked",
@@ -150,8 +152,10 @@ def test_the_pour_view_shows_its_vessel_and_bottle_between_the_panels(new_app, v
 def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
     app = new_app
     bar, small, t = open_bar(app, lang), app.small_font, app.t
-    for (_, label), rect in zip(bar.buttons.items, bar.buttons.rects()):
-        assert small.size(label)[0] <= rect.width - 2 * FOCUS_MARKER, label
+    labels = [label for _, label in bar.buttons.items] + [t("bar.open_shaker")]  # D029
+    for label in labels:
+        assert small.size(label)[0] <= bar.buttons.width - 2 * FOCUS_MARKER, label
+    assert small.get_linesize() <= bar.buttons.height
     assert small.size(t("bar.chat_hint"))[0] <= FIELD_RECT.width - 2 * 12
     assert app.font.size(t("bar.transcript"))[0] <= TRANSCRIPT_RECT.width - 2 * PAD
 

@@ -7,6 +7,7 @@ from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.domain.encounter import DrinkState, InputContext, Talk
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import Bar, MainMenu
+from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
 from bar_cadenza.ui.buttons import ButtonList
 from bar_cadenza.ui.input_router import InputRouter
 from bar_cadenza.ui.text_input import TextField
@@ -139,6 +140,8 @@ def test_time_runs_while_typing_mixing_and_waiting_and_talk_spans_mixing_and_ser
     scene = bar.scene
     fill(bar)
     assert scene.visit.drink_ul == 2_000 and scene.camera().zoom == 1
+    click(bar, "shaker")  # strainer, then cap (D029)
+    bar.frame([], STRAINER_NS + CAP_NS)
     center = scene.mix_rect.center
     bar.frame([down(center)], 0)
     t0 = bar.sim.sim_ns

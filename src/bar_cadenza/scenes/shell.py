@@ -1,6 +1,6 @@
 """Application shell scenes (T006). Pre-shift and results are labelled placeholders; the bar
 is composed from the asset manifest (T009), plays one offline visit (T013) and has the pour
-view (T014) and shaking (T015).
+view (T014), shaking (T015) and stirring (T016).
 
 A scene has handle(event) and draw(screen); it switches scenes with app.go(...).
 """
@@ -18,7 +18,8 @@ from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import DrinkState, Encounter, ShakeMetrics, Talk
 from bar_cadenza.systems.shaking import style
-from bar_cadenza.systems.visit import Visit, encounter_id, script_for_shift
+from bar_cadenza.systems.stirring import DEAD_ZONE, FULL_SPEED
+from bar_cadenza.systems.visit import STIRRED_IN, Visit, encounter_id, script_for_shift
 from bar_cadenza.ui.bar_view import (
     SCREEN,
     ZOOM,
@@ -61,11 +62,16 @@ STRAINER_SEAT = 14  # px below the tin's top: where the strainer's bottom sits
 CAP_SEAT = 30  # px above the strainer's bottom: where the cap's bottom sits
 PART_LIFT = 40
 JIGGER = "prop_jigger_idle"
+MIXING_GLASS = "prop_mixing_glass_idle"
+HOLDER, SPOON = "prop_spoon_holder_idle", "prop_bar_spoon_idle"  # the spoon is drawn in code
 TOOLS = {  # interactable props and their name keys; only these get hover feedback
     "prop_bottle_tanqueray_no_ten_idle": "bar.prop_gin",
     JIGGER: "bar.prop_jigger",
     TIN: "bar.prop_shaker",
+    MIXING_GLASS: "bar.prop_mixing_glass",
+    HOLDER: "bar.prop_spoon",
 }
+VESSEL_ART = {"jigger": JIGGER, "shaker": TIN, "mixing_glass": MIXING_GLASS}  # + the glass
 PAD = 14
 COLUMN_GAP = 8  # between a recipe card row's name and its right-aligned amount
 TRANSCRIPT_RECT = pygame.Rect(16, 44, 340, 548)
@@ -92,8 +98,19 @@ STREAM_FROM = 0.6  # the stream shows once the bottle is this far tilted
 DEFAULT_LIQUID = "#e8ecee"  # an ingredient without a colour (code-drawn liquid, D028)
 TIP_HOLD_NS = 150_000_000  # a tipped jigger empties while held over the rim
 TIP_NS = 2 * (REACH_NS + TILT_NS) + TIP_HOLD_NS  # comes over, tips, empties, goes back
-VESSELS = ("jigger", "shaker", "glass")
+VESSELS = ("jigger", "shaker", "mixing_glass", "glass")
 TAPER_NS = 500_000_000  # overflow stops running down this long after the spilling stops
+# Stirring (T016, B017): the bar spoon leans in its holder; picked, it rises out of it; held in
+# a vessel, it comes over in an arc and its bowl goes round inside with the pointer, seen from
+# the side; let go, it goes back. The view zooms in on the vessel while stirring.
+SPOON_LEAN = 10  # degrees: in its holder it leans on the rim, away from the bottles
+SPOON_LIFT = 24  # px: picked, it rises out of its holder
+SPOON_ARC = 130  # px: it rises over the rims on its way
+SPOON_NS = 300_000_000  # to come over, or go back
+LIFT_NS = 150_000_000  # to rise when picked
+BOWL = 7  # px: half the bowl's width; it goes round this far inside the vessel's wall
+STIR_RING = 110  # px on screen: the guide ring around the stirred vessel
+STIR_METER = pygame.Rect(890, 250, 10, 160)  # on screen: how fast it goes round
 
 
 def _toward(value: float, on: bool, dt: int, duration: int) -> float:
@@ -110,6 +127,19 @@ def _standing(asset: Asset, at: tuple[int, int]) -> pygame.Rect:
     """`asset`'s display rect with its anchor on scene point `at`."""
     (w, h), (ax, ay) = asset.display, asset.anchor
     return pygame.Rect(round(at[0] - ax * w), round(at[1] - ay * h), w, h)
+
+
+def _turned(rect, pivot, at, degrees: float) -> pygame.Rect:
+    """The box around `rect` turned `degrees` clockwise on screen about `pivot` (both in the
+    same coordinates), with `pivot` moved to `at`."""
+    r, pivot = pygame.Rect(rect), pygame.Vector2(pivot)
+    corners = [
+        (pygame.Vector2(c) - pivot).rotate(degrees) + at
+        for c in (r.topleft, r.topright, r.bottomleft, r.bottomright)
+    ]
+    xs, ys = [c.x for c in corners], [c.y for c in corners]
+    left, top = math.floor(min(xs)), math.floor(min(ys))
+    return pygame.Rect(left, top, math.ceil(max(xs)) - left, math.ceil(max(ys)) - top)
 
 
 def tip_motion(t: int) -> tuple[float, float, float]:
@@ -144,6 +174,12 @@ def _s(ms: int) -> str:
 
 def _ml(ul: int) -> str:
     return f"{ul / 1000:.1f}"
+
+
+def _turns(t, rotations: float) -> str:
+    """Full turns, as shown: "1 turn", "4 turns"."""
+    n = int(rotations + 1e-9)
+    return t("bar.turn" if n == 1 else "bar.turns", n=n)
 
 
 def _draw_frame(app: App, screen, title: str, subtitle: str = "", placeholder=False) -> None:
@@ -252,7 +288,12 @@ class Bar:
     (D029). With nothing picked, hold the closed shaker and move the pointer: the point it was
     grabbed by stays under the pointer and it hangs from there as on a free hinge
     (ui/shaker_swing.py, visual only), a meter beside it shows how hard, and every pointer
-    position is measured (systems/shaking.py). Holding the glass stirs it, timed only, until T016."""
+    position is measured (systems/shaking.py).
+
+    Stirring (T016, B017): click the bar spoon in its holder, then hold the mixing glass or
+    the glass: the view zooms in, the spoon comes over and its bowl goes round inside with the
+    pointer circled around the vessel (systems/stirring.py); a guide ring shows the turn
+    going on and a meter how fast. Let go, the spoon goes back and the view zooms out."""
 
     def __init__(self, app: App) -> None:
         self.app = app
@@ -266,6 +307,12 @@ class Bar:
         self.homes = {a.asset_id: r for a, r in placed}
         hits = {a.asset_id: pygame.Rect(a.hit).move(r.topleft) for a, r in placed if a.hit}
         self.mix_rect, self.jigger_rect = hits[TIN], hits[JIGGER]
+        self.mixing_glass_rect = hits[MIXING_GLASS]
+        holder, spoon = app.assets.manifest.by_id[HOLDER], app.assets.manifest.by_id[SPOON]
+        place = self.homes[HOLDER]  # the spoon's bowl rests at the holder's pivot
+        self.spoon_home = (place.x + holder.pivot[0], place.y + holder.pivot[1])
+        leaning = _turned(spoon.hit, spoon.pivot, self.spoon_home, -90 - SPOON_LEAN)
+        self.spoon_rect = hits[HOLDER].union(leaning)  # click the spoon or its holder
         shaker = app.assets.manifest.by_id[SHAKER]  # in hand, it stands where the tin does
         tin_at = next(p.at for p in app.assets.manifest.scenes[SCENE] if p.asset == TIN)
         self.shaker_home = _standing(shaker, tin_at)
@@ -295,6 +342,7 @@ class Bar:
         self.save_notice: str | None = None
         self.spilled_ul = 0  # the last pour's overflow, for its notice
         self.shaken = ("", "")  # the last shake's seconds and style, for its notice
+        self.stirred = ("", "")  # all the stirring's seconds and turns, for its notice
         self.pointer: tuple[int, int] = (0, 0)  # the last pointer point (logical)
         self.grip = pygame.Rect(shaker.hit).center  # where the shaker in hand is held (image)
         self._shaker_back: tuple[int, tuple[int, int]] | None = None  # set down: when, from
@@ -305,6 +353,11 @@ class Bar:
         self.focus: str | None = None  # the vessel the view zooms on
         self.shown: str | None = None  # the bottle out of its place
         self.tip: Tip | None = None  # the jigger being tipped, while it is out of its place
+        # The spoon's motion, each 0..1 in game time: risen out of its holder, come over to the
+        # vessel it stirs (or stirred), and the angle its bowl was last seen at.
+        self.spoon_up = self.spoon_reach = 0.0
+        self.spoon_in: str | None = None
+        self.spoon_angle = 0.0
         self._overflow: dict[str, tuple[int, int]] = {}  # vessel: (µl spilled, when it grew)
         self._world: pygame.Surface | None = None  # the zoomed view's 2× canvas
         self._ime_rect = None
@@ -339,6 +392,7 @@ class Bar:
             self.pointer = event.pos
             if event.type == pygame.MOUSEMOTION and self.visit:  # every position counts
                 self.visit.shake_move(event.pos, self.app.sim.sim_ns)
+                self.visit.stir_move(event.pos, self.app.sim.sim_ns)
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
             self.show_state = not self.show_state
             return
@@ -367,8 +421,8 @@ class Bar:
         elif kind == "release" and value == "vessel:shaker" and visit and visit.shake:
             self._shaker_back = (now, self.shaker_offset(now))
             self._set_down(visit.end_shake(now))
-        elif kind == "release" and value == "vessel:glass" and visit is not None:
-            visit.end_stir(now)
+        elif kind == "release" and visit and visit.stir:  # the spoon goes back
+            self._stirred(visit.end_stir(now))
         elif kind == "button":
             self._button(value)
         elif kind == "modal" and value == "resume":
@@ -378,7 +432,7 @@ class Bar:
             self.app.go(MainMenu(self.app))
 
     def _hold(self, name: str, now: int) -> None:
-        """A press: pour (held), a vessel, or a bottle (a click picks it)."""
+        """A press: pour (held), a vessel, the spoon or a bottle (a click picks them)."""
         visit, self.notice = self.visit, self._drink_blocked()
         if self.notice:
             return
@@ -387,14 +441,18 @@ class Bar:
             visit.start_pour(now)
         elif kind == "vessel":
             self._press_vessel(what, now)
+        elif kind == "spoon":
+            visit.pick_spoon()
+            self.notice = "bar.spoon_picked" if visit.spoon else None
         else:  # "bottle" on the counter or "row" on the recipe card
             visit.pick_bottle(what)
 
     def _press_vessel(self, vessel: str, now: int) -> None:
-        """A picked bottle is poured into any vessel; a picked-up jigger is tipped into one.
-        With nothing picked, the jigger is picked up when full, the shaker is picked up to
-        shake and the glass is stirred. The shaker is poured into while open and shaken while
-        closed (D029); while its parts move, a press on it does nothing."""
+        """A picked bottle is poured into any vessel; a picked-up jigger is tipped into one; the
+        picked spoon stirs the mixing glass or the glass. With nothing picked, the jigger is
+        picked up when full and the shaker is picked up to shake. The shaker is poured into
+        while open and shaken while closed (D029); while its parts move, a press on it does
+        nothing."""
         visit, moving = self.visit, self.visit.shaker_top.moving(now)
         if (visit.bottle or visit.tipping) and not visit.can_pour_into(vessel, now):
             if not moving:
@@ -411,6 +469,12 @@ class Bar:
             self.tip = Tip(now, vessel, color, landed, total - landed, self.notice)
             if total > landed:
                 self.spilled_ul = total - landed
+        elif visit.spoon:
+            if visit.start_stir(vessel, now, self.stir_centre(vessel), self.pointer):
+                self.spoon_in = vessel
+            else:
+                where = vessel in STIRRED_IN
+                self.notice = "bar.nothing_to_stir" if where else "bar.stir_where"
         elif vessel == "jigger":
             self.notice = "bar.jigger_picked" if visit.pick_jigger() else "bar.pick_bottle"
         elif vessel == "shaker":
@@ -425,8 +489,25 @@ class Bar:
             elif not moving:
                 empty = not visit.vessels["shaker"].total_ul
                 self.notice = "bar.shaker_empty" if empty else "bar.close_first"
-        elif not visit.start_stir(now):  # the glass, stirred by holding it until T016
-            self.notice = "bar.pick_bottle"
+        else:  # the mixing glass or the glass, with nothing picked
+            self.notice = "bar.pick_first"
+
+    def _stirred(self, stirred) -> None:
+        """The spoon is let go: say how long and how many turns the drink has been stirred in
+        all, or how to stir if this time did not go round."""
+        if stirred is None:
+            self.notice = "bar.not_stirred"
+            return
+        self.notice, self.stirred = "bar.stirred", self.stir_amount(self.app.sim.sim_ns)
+
+    def stir_amount(self, now: int) -> tuple[str, str]:
+        """All the stirring of the drink so far, the stir going on included: its seconds and
+        full turns, as shown."""
+        visit = self.visit
+        events = visit.drink.events if visit.drink else []
+        turns = sum(e.rotations for e in events if e.stir)
+        turns += visit.stir.rotations if visit.stir else 0
+        return _s(visit.mixed_ms(now, Technique.STIR)), _turns(self.app.t, turns)
 
     def _set_down(self, shaken) -> None:
         """The shaker is set down: say how long the drink has been shaken in all and how this
@@ -501,9 +582,11 @@ class Bar:
         self.field.end_frame()
 
     def _animate(self, dt: int) -> None:
-        """Advance the pour view's motion by `dt` ns of game time (frozen while paused)."""
+        """Advance the pour view's and the spoon's motion by `dt` ns of game time (frozen
+        while paused). The view zooms in on the vessel poured into or stirred."""
         visit = self.visit
-        target = visit.target if self.here else None
+        stirring = visit.stirring if self.here and visit.stir else None
+        target = (visit.target or stirring) if self.here else None
         bottle = visit.bottle if target else None
         if target:
             self.focus = target
@@ -514,6 +597,11 @@ class Bar:
         self.tilt = _toward(self.tilt, self.here and visit.pouring, dt, TILT_NS)
         if self.reach == 0 and bottle is None:
             self.shown = None
+        held = self.here and (visit.spoon or stirring is not None)
+        self.spoon_up = _toward(self.spoon_up, held, dt, LIFT_NS)
+        self.spoon_reach = _toward(self.spoon_reach, stirring is not None, dt, SPOON_NS)
+        if stirring and visit.stir.angle is not None:
+            self.spoon_angle = visit.stir.angle
 
     def _sync_field(self) -> None:
         """Enter keeps the draft unless the guest can answer now (one turn in flight, D021)."""
@@ -526,13 +614,15 @@ class Bar:
         self.buttons.items[i] = ("shaker", self.app.t(f"bar.{'open' if on else 'close'}_shaker"))
 
     def _sync_holds(self) -> None:
-        """Press targets on screen: in the pour view, its vessel; otherwise the vessels and
-        the bottles on the counter. The recipe card's ingredient rows pick bottles in both."""
+        """Press targets on screen: in the pour view, its vessel; otherwise the vessels, the
+        spoon and the bottles on the counter. The recipe card's ingredient rows pick bottles
+        in both."""
         cam, vessels = self.camera(), self.vessel_rects()
         if self.visit and self.visit.target:
             holds = {"pour": cam.rect(vessels[self.visit.target])}
         else:
             holds = {f"vessel:{v}": cam.rect(r) for v, r in vessels.items()}
+            holds["spoon"] = cam.rect(self.spoon_rect)
             holds |= {f"bottle:{i}": cam.rect(r) for i, r in self.bottle_rects.items()}
         for font, _, _, iid, (_, y) in self._recipe_layout():
             if iid:
@@ -559,7 +649,67 @@ class Bar:
         shaker = self.mix_rect
         if self.visit and self.visit.shaker_top.strainer.on:
             shaker = shaker.union(self.shaker_rect)
-        return {"jigger": self.jigger_rect, "shaker": shaker, "glass": glass}
+        return {
+            "jigger": self.jigger_rect,
+            "shaker": shaker,
+            "mixing_glass": self.mixing_glass_rect,
+            "glass": glass,
+        }
+
+    def tool_rects(self) -> dict[str, pygame.Rect]:
+        """Everything on the counter that can be pressed, by name."""
+        return {**self.vessel_rects(), "spoon": self.spoon_rect, **self.bottle_rects}
+
+    def vessel_art(self, vessel: str) -> tuple[Asset, pygame.Rect]:
+        """`vessel`'s image and where it stands; the shaker's is its open tin."""
+        if vessel == "glass":
+            return self.glass_place()
+        asset_id = VESSEL_ART[vessel]
+        return self.app.assets.manifest.by_id[asset_id], self.homes[asset_id]
+
+    def inside(self, vessel: str) -> pygame.FRect:
+        """Where `vessel` holds its liquid, in scene coordinates: its `liquid` outline's box,
+        else its hit region."""
+        asset, rect = self.vessel_art(vessel)
+        if asset.liquid:
+            xs, ys = [x for x, _ in asset.liquid], [y for _, y in asset.liquid]
+            box = pygame.FRect(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+        else:
+            box = pygame.FRect(asset.hit or (0, 0, *asset.display))
+        return box.move(rect.topleft)
+
+    def stir_centre(self, vessel: str) -> tuple[float, float]:
+        """Where to circle the pointer to stir `vessel`: the middle of its inside, on screen
+        once the view has zoomed in on it."""
+        rim = self.vessel_rects()[vessel]
+        cam = Camera(view_rect((rim.centerx, rim.top), 1.0, POUR_ANCHOR))
+        return cam.point(self.inside(vessel).center)
+
+    def spoon_pose(self) -> tuple[tuple[float, float], float]:
+        """The bar spoon's bowl tip (scene point) and its turn as drawn (degrees counter-
+        clockwise from the image, which lies flat): leaning in its holder, risen when picked,
+        going round in the vessel it stirs, and rising over the rims on its way between."""
+        (x, y), up = self.spoon_home, ease(self.spoon_up)
+        home, lean = (x, y - SPOON_LIFT * up), 90 + SPOON_LEAN
+        if self.spoon_in is None or self.spoon_reach == 0:
+            return home, lean
+        (bx, by), angle = self._stirring_pose(self.spoon_in)
+        p = ease(self.spoon_reach)
+        tip = (
+            home[0] + (bx - home[0]) * p,
+            home[1] + (by - home[1]) * p - SPOON_ARC * math.sin(math.pi * p),
+        )
+        return tip, lean + (angle - lean) * p
+
+    def _stirring_pose(self, vessel: str) -> tuple[tuple[float, float], float]:
+        """The spoon in `vessel`, seen from the side: its bowl goes round inside the wall with
+        the pointer's angle, so it moves left and right (a little lower in front); its top
+        goes round a third as far, so it leans."""
+        inside, length = self.inside(vessel), self.app.assets.manifest.by_id[SPOON].hit[2]
+        a = max(inside.w / 2 - BOWL, 0.0)
+        c, s = math.cos(self.spoon_angle), math.sin(self.spoon_angle)
+        tip = (inside.centerx + a * c, inside.bottom - 2 + 2 * s)
+        return tip, 90 + math.degrees(math.atan2(a * 2 / 3 * c, length))
 
     def top_rect(self, asset_id: str, now: int) -> pygame.Rect:
         """Where the strainer or cap is: beside the tin, on it, or rising over the others on
@@ -620,11 +770,7 @@ class Bar:
         """`vessel`'s rim (left x, right x, y), where overflow runs from, and the counter it
         stands on (y), in scene coordinates: from its manifest `surface` oval, else the top of
         its `liquid` outline, else its hit region. The shaker's is its open tin's."""
-        if vessel == "glass":
-            asset, rect = self.glass_place()
-        else:
-            asset_id = JIGGER if vessel == "jigger" else TIN
-            asset, rect = self.app.assets.manifest.by_id[asset_id], self.homes[asset_id]
+        asset, rect = self.vessel_art(vessel)
         base = rect.y + asset.anchor[1] * asset.display[1]
         if asset.surface:
             x, y, w, h = asset.surface
@@ -651,11 +797,11 @@ class Bar:
             return 0.0
         return 1 - _part(now, self._overflow[vessel][1], TAPER_NS)
 
-    def glass_shown_ul(self, now: int) -> int:
-        """The glass's level as drawn: what a tipped jigger is still carrying over is not in
-        it yet on screen (it is in the record)."""
-        level = self.visit.vessels["glass"].total_ul
-        if self.tip and self.tip.vessel == "glass":
+    def shown_ul(self, vessel: str, now: int) -> int:
+        """A see-through vessel's level as drawn: what a tipped jigger is still carrying over
+        is not in it yet on screen (it is in the record)."""
+        level = self.visit.vessels[vessel].total_ul
+        if self.tip and self.tip.vessel == vessel:
             _, _, poured = tip_motion(now - self.tip.start_ns)
             level -= round(self.tip.landed_ul * (1 - poured))
         return level
@@ -680,6 +826,7 @@ class Bar:
         self._draw_transcript(screen)
         self._draw_recipe(screen)
         self.buttons.draw(screen, small, active=not (router.text_focus or self.paused))
+        self._draw_stir_guide(screen, now)
         self._draw_tool_feedback(screen, cam, now)  # labels above the panels
         self._draw_status(screen, now)
 
@@ -709,6 +856,7 @@ class Bar:
         away = app.catalogue.ingredients[self.shown].asset_id if self.shown else None
         lifted = self.shaker_offset(now)
         puddled = visit is None
+        surfaces = {}  # each see-through vessel's liquid surface (scene y), for the streams
         for asset, rect in app.assets.placed(SCENE):
             image_id = asset.asset_id
             if asset.layer == "props" and not puddled:  # on the counter, under the props
@@ -724,23 +872,42 @@ class Bar:
                 continue  # put together, in hand
             if image_id in (STRAINER, CAP):
                 rect = self.top_rect(image_id, now)
+            if image_id == HOLDER and self.spoon_reach == 0 or self._spoon_in(image_id):
+                self._draw_spoon(dst, cam)  # inside: seen through the glass
             dst.blit(app.assets.image(image_id, s), cam.point(rect.topleft, s))
             if asset.layer == "room":
                 dst.fill(ROOM_DIM, special_flags=pygame.BLEND_RGB_MULT)
+            if image_id == MIXING_GLASS and visit:
+                surfaces["mixing_glass"] = self._draw_contents(dst, cam, "mixing_glass", now)
         if visit is None:
             return
-        surface = self._draw_glass(dst, cam, now)
+        if self._spoon_in("glass"):
+            self._draw_spoon(dst, cam)
+        surfaces["glass"] = self._draw_glass(dst, cam, now)
         self._draw_gauge(dst, cam)
         if pose := self.shaker_pose(now):  # in hand, over the counter and its tools
             (gx, gy), angle = self.grip, pose[1]
             image = app.assets.image(SHAKER, s)
             blit_tilted(dst, image, (gx * s, gy * s), cam.point(pose[0], s), -math.degrees(angle))
         self._draw_shake_meter(dst, cam, now)
+        if 0 < self.spoon_reach < 1:  # on its way, over everything on the counter
+            self._draw_spoon(dst, cam)
         covered = lifted or visit.shaker_top.strainer.progress(now) > 0
         self._draw_brim(dst, cam, covered)
         self._draw_overflow(dst, cam, now)
-        self._draw_bottle(dst, cam, surface)
-        self._draw_jigger(dst, cam, surface, now)
+        self._draw_bottle(dst, cam, surfaces)
+        self._draw_jigger(dst, cam, surfaces, now)
+
+    def _spoon_in(self, what: str) -> bool:
+        """The spoon is all the way into `what` (a vessel, or its image)."""
+        vessel = "mixing_glass" if what == MIXING_GLASS else what
+        return self.spoon_reach == 1 and self.spoon_in == vessel
+
+    def _draw_spoon(self, dst, cam: Camera) -> None:
+        asset, s = self.app.assets.manifest.by_id[SPOON], cam.scale
+        tip, angle = self.spoon_pose()
+        pivot = (asset.pivot[0] * s, asset.pivot[1] * s)
+        blit_tilted(dst, self.app.assets.image(SPOON, s), pivot, cam.point(tip, s), angle)
 
     def _draw_puddles(self, dst, cam: Camera, now: int) -> None:
         """What overflowed each vessel, in a puddle on the counter under it (code-drawn,
@@ -788,20 +955,26 @@ class Bar:
                 pygame.draw.line(dst, color, *ends, 2 * s)
 
     def _draw_glass(self, dst, cam: Camera, now: int) -> float:
-        """The recipe's glass with its contents drawn in code (D028); returns the liquid's
-        surface y in scene coordinates (the glass bottom when empty)."""
-        app, s, glass = self.app, cam.scale, self.visit.vessels["glass"]
-        asset, rect = self.glass_place()
+        """The recipe's glass and its contents; returns the liquid's surface (scene y)."""
+        (asset, rect), s = self.glass_place(), cam.scale
+        dst.blit(self.app.assets.image(asset.asset_id, s), cam.point(rect.topleft, s))
+        return self._draw_contents(dst, cam, "glass", now)
+
+    def _draw_contents(self, dst, cam: Camera, vessel: str, now: int) -> float:
+        """A see-through vessel's contents drawn in code (D028), over its image: its tinted
+        glass would hide liquid drawn behind it. Returns the liquid's surface y in scene
+        coordinates (the bottom when empty)."""
+        s, held = cam.scale, self.visit.vessels[vessel]
+        asset, rect = self.vessel_art(vessel)
         rows = _liquid_rows(asset.liquid) if asset.liquid else []
-        shown = self.glass_shown_ul(now)
-        filled = filled_rows(rows, shown / glass.capacity_ul)
+        shown = self.shown_ul(vessel, now)
+        filled = filled_rows(rows, shown / held.capacity_ul)
         surface = rect.y + (filled[-1][0] if filled else rows[-1][0] + 1 if rows else rect.h)
-        brimful = asset.surface if shown >= glass.capacity_ul else None  # its top oval too
+        brimful = asset.surface if shown >= held.capacity_ul else None  # its top oval too
         if brimful:
             surface = rect.y + brimful[1] + brimful[3] / 2
-        dst.blit(app.assets.image(asset.asset_id, s), cam.point(rect.topleft, s))
-        if filled:  # over the glass: its tinted bowl would hide liquid drawn behind it
-            color = mixed_color(glass.contents, self._colors())
+        if filled:
+            color = mixed_color(held.contents, self._colors())
             draw_liquid(dst, filled, cam.point(rect.topleft, s), s, color, brimful)
         return surface
 
@@ -852,14 +1025,8 @@ class Bar:
     def held_shaker_rect(self, now: int) -> pygame.Rect:
         """Around the shaker in hand, as tilted."""
         (grip, angle), home = self.shaker_pose(now), self.shaker_home
-        r, pivot = self.shaker_rect, pygame.Vector2(home.topleft) + self.grip
-        corners = [
-            (pygame.Vector2(c) - pivot).rotate(math.degrees(angle)) + grip
-            for c in (r.topleft, r.topright, r.bottomleft, r.bottomright)
-        ]
-        xs, ys = [c.x for c in corners], [c.y for c in corners]
-        left, top = math.floor(min(xs)), math.floor(min(ys))
-        return pygame.Rect(left, top, math.ceil(max(xs)) - left, math.ceil(max(ys)) - top)
+        pivot = pygame.Vector2(home.topleft) + self.grip
+        return _turned(self.shaker_rect, pivot, grip, math.degrees(angle))
 
     def _body(self) -> tuple[int, int, int, int]:
         """The whole shaker's body in its image: x, y, width, height (its hit region)."""
@@ -876,7 +1043,34 @@ class Bar:
         pygame.draw.rect(dst, WHISKEY_SOUR, (rect.x, rect.bottom - level, rect.width, level))
         pygame.draw.rect(dst, HONEY_GARLIC, rect, s)
 
-    def _draw_bottle(self, dst, cam: Camera, glass_surface: float) -> None:
+    def _draw_stir_guide(self, screen, now: int) -> None:
+        """While stirring, on screen: a ring around the vessel to circle the pointer on, the
+        turn going on as an arc (the ring lights up once the stir counts, a full turn one
+        way), the dead middle, and a meter of how fast it goes round."""
+        stir = self.visit.stir if self.here else None
+        if stir is None:
+            return
+        if self.zoom == 1:  # the ring once zoomed in, where the vessel then is
+            self._draw_stir_ring(screen, stir)
+        pygame.draw.rect(screen, BURNT_COFFEE, STIR_METER)
+        level = round(STIR_METER.height * min(stir.turns_per_s(now) / FULL_SPEED, 1.0))
+        bar = (STIR_METER.x, STIR_METER.bottom - level, STIR_METER.width, level)
+        pygame.draw.rect(screen, WHISKEY_SOUR, bar)
+        pygame.draw.rect(screen, HONEY_GARLIC, STIR_METER, 1)
+
+    def _draw_stir_ring(self, screen, stir) -> None:
+        lap, counts = stir.lap()
+        ring = WHISKEY_SOUR if counts else HONEY_GARLIC
+        pygame.draw.circle(screen, ring, stir.centre, STIR_RING, 2)
+        pygame.draw.circle(screen, HONEY_GARLIC, stir.centre, DEAD_ZONE, 1)
+        if lap and stir.origin_angle is not None:  # pygame's arcs run counter-clockwise, y up
+            start, span = -stir.origin_angle, lap * math.tau
+            ends = (start - span, start) if stir.direction > 0 else (start, start + span)
+            box = pygame.Rect(0, 0, 2 * STIR_RING, 2 * STIR_RING)
+            box.center = stir.centre
+            pygame.draw.arc(screen, WHISKEY_SOUR, box, *ends, 6)
+
+    def _draw_bottle(self, dst, cam: Camera, surfaces: dict[str, float]) -> None:
         """The bottle brought to the vessel, tilted about its mouth, and its stream."""
         pose = self.bottle_pose()
         if pose is None:
@@ -888,9 +1082,9 @@ class Bar:
             blit_tilted(dst, image, pivot, cam.point(mouth, s), angle)
         if self.visit.pouring and self.tilt > STREAM_FROM:
             color = self._colors()[self.shown]
-            self._draw_stream(dst, cam, mouth, self.focus, glass_surface, color)
+            self._draw_stream(dst, cam, mouth, self.focus, surfaces, color)
 
-    def _draw_jigger(self, dst, cam: Camera, glass_surface: float, now: int) -> None:
+    def _draw_jigger(self, dst, cam: Camera, surfaces: dict[str, float], now: int) -> None:
         """The tipped jigger brought to its vessel, tilted about its rim, emptying."""
         pose = self.jigger_pose(now)
         if pose is None:
@@ -901,12 +1095,13 @@ class Bar:
             blit_tilted(dst, self.app.assets.image(JIGGER, s), pivot, cam.point(rim, s), angle)
         _, tilt, poured = tip_motion(now - self.tip.start_ns)
         if tilt > STREAM_FROM and poured < 1:
-            self._draw_stream(dst, cam, rim, self.tip.vessel, glass_surface, self.tip.color)
+            self._draw_stream(dst, cam, rim, self.tip.vessel, surfaces, self.tip.color)
 
-    def _draw_stream(self, dst, cam: Camera, mouth, vessel: str, glass_surface: float, color):
-        """Liquid falling from `mouth` into `vessel`: to the glass's surface, or the rim."""
+    def _draw_stream(self, dst, cam: Camera, mouth, vessel: str, surfaces, color) -> None:
+        """Liquid falling from `mouth` into `vessel`: to a see-through vessel's surface, or
+        the rim."""
         s = cam.scale
-        end = glass_surface if vessel == "glass" else self.vessel_rects()[vessel].top + 4
+        end = surfaces.get(vessel, self.vessel_rects()[vessel].top + 4)
         top, bottom = cam.point(mouth, s), cam.point((mouth[0], end), s)
         pygame.draw.line(dst, color, top, bottom, 3 * s)
 
@@ -921,8 +1116,8 @@ class Bar:
         return next((i.volume_ul for i in items if i.ingredient_id == ingredient_id), 0)
 
     def _draw_tool_feedback(self, screen, cam: Camera, now: int) -> None:
-        """Outline and name what the pointer is on, or what is in hand: the pour view's
-        vessel, the picked-up jigger or the shaker being mixed."""
+        """Outline and name what the pointer is on, or what is in hand: the pour view's or the
+        stirred vessel, the picked-up jigger or spoon, or the shaker being shaken."""
         app, visit, small = self.app, self.visit, self.app.small_font
         if visit is None:
             return
@@ -930,21 +1125,25 @@ class Bar:
             _, glass = self.glass_place()
             label = app.t("bar.served_glass", drink=self._name(visit.recipe))
             _tag(screen, small, label, (cam.rect(glass).centerx, cam.rect(glass).top - 6))
-        if visit.target:  # its label is a status line, clear of the stream
-            rect = cam.rect(self.vessel_rects()[visit.target])
-            pygame.draw.rect(screen, WHISKEY_SOUR, rect.inflate(8, 8), 4 if visit.pouring else 2, 6)
+        if visit.target or visit.stir:  # its label is a status line, clear of the stream
+            busy = visit.pouring or visit.stir
+            rect = cam.rect(self.vessel_rects()[visit.target or visit.stirring])
+            pygame.draw.rect(screen, WHISKEY_SOUR, rect.inflate(8, 8), 4 if busy else 2, 6)
             if self.shown and self._bottle_art(self.shown) is None:  # no bottle art yet
                 mouth, _ = self.bottle_pose()
                 name = self._name(app.catalogue.ingredients[self.shown])
                 _tag(screen, small, name, cam.point(mouth))
             return
-        held = {"vessel:shaker": "shaker", "vessel:glass": "glass"}.get(self.router.captured)
+        kind, _, held = (self.router.captured or "").partition(":")
+        held = held if kind == "vessel" else None
         if visit.tipping:
             held = "jigger"
+        elif visit.spoon:
+            held = "spoon"
         target = held or self._under_pointer(cam)
         if target is None:
             return
-        rect = cam.rect(self.vessel_rects().get(target) or self.bottle_rects[target])
+        rect = cam.rect(self.tool_rects()[target])
         if target == "shaker" and visit.shake:  # in hand
             rect = cam.rect(self.held_shaker_rect(now))
         pygame.draw.rect(screen, WHISKEY_SOUR, rect.inflate(8, 8), 4 if held else 2, 6)
@@ -952,7 +1151,7 @@ class Bar:
 
     def _under_pointer(self, cam: Camera) -> str | None:
         point = cam.to_scene(pygame.mouse.get_pos())
-        for name, rect in [*self.vessel_rects().items(), *self.bottle_rects.items()]:
+        for name, rect in self.tool_rects().items():
             if rect.collidepoint(point):
                 return name
         return None
@@ -961,11 +1160,13 @@ class Bar:
         app, visit = self.app, self.visit
         if name in self.bottle_rects:
             return self._name(app.catalogue.ingredients[name])
-        if name == "glass":
-            label = self._name(app.catalogue.glasses[self._glass_id()])
-            if visit and not (visit.bottle or visit.tipping) and visit.vessels["glass"].total_ul:
-                stirred = app.t("bar.stirred", seconds=_s(visit.mixed_ms(now, Technique.STIR)))
-                return f"{label} · {app.t('bar.hold.stir')} · {stirred}"
+        if name == "spoon":
+            how = "picked" if visit and visit.spoon else "pick"
+            return f"{app.t('bar.prop_spoon')} · {app.t(f'bar.spoon.{how}')}"
+        if name in STIRRED_IN:
+            label = self.vessel_name(name)
+            if visit and visit.spoon and visit.vessels[name].total_ul:
+                return f"{label} · {app.t('bar.hold.stir')}"
             return label
         label = app.t(f"bar.prop_{name}")
         if name == "shaker" and visit and visit.shake:  # in hand: all the shaking so far
@@ -999,11 +1200,19 @@ class Bar:
         app, visit = self.app, self.visit
         bottle = visit.bottle and self._name(app.catalogue.ingredients[visit.bottle])
         action = app.t("bar.hold.pour", bottle=bottle) if bottle else app.t("bar.pick_next")
-        if visit.target == "jigger":
-            return f"{app.t('bar.prop_jigger')} · {action} · {self.jigger_amount()}"
-        if visit.target == "glass":
-            return f"{self._name(app.catalogue.glasses[self._glass_id()])} · {action}"
-        return f"{app.t('bar.prop_shaker')} · {action}"
+        label = f"{self.vessel_name(visit.target)} · {action}"
+        return f"{label} · {self.jigger_amount()}" if visit.target == "jigger" else label
+
+    def stir_lines(self, now: int) -> list[str]:
+        """While stirring: all the stirring so far, and how to stir until it goes round."""
+        seconds, turns = self.stir_amount(now)
+        lines = [self.app.t("bar.stirring", seconds=seconds, turns=turns)]
+        return lines if self.visit.stir.direction else [*lines, self.app.t("bar.stir_hint")]
+
+    def vessel_name(self, vessel: str) -> str:
+        if vessel == "glass":
+            return self._name(self.app.catalogue.glasses[self._glass_id()])
+        return self.app.t(f"bar.prop_{vessel}")
 
     def _name(self, definition) -> str:
         return getattr(definition.name, self.app.session.language)
@@ -1021,6 +1230,8 @@ class Bar:
             lines.append(self.pour_label())
             if visit.pour and visit.pour.spilled_ul:  # the overflow as it happens (D028)
                 lines.append(app.t("bar.spilled", ml=_ml(visit.pour.spilled_ul)))
+        elif self.here and visit.stir:
+            lines += self.stir_lines(now)
         if self.show_state and visit:
             drink = visit.drink.state if visit.drink else DrinkState.EMPTY
             enc, context = visit.encounter, self.router.context
@@ -1030,9 +1241,10 @@ class Bar:
         # An expression without a portrait is said in words.
         if self.here and visit.expression not in ("neutral", *visit.guest.expressions):
             lines.append(app.t(f"bar.mood.{visit.expression}", name=name))
-        seconds, shaken = self.shaken
-        values = {"name": name, "ml": _ml(self.spilled_ul), "seconds": seconds, "style": shaken}
         notice = self.notice
+        seconds, how = self.stirred if notice == "bar.stirred" else self.shaken
+        values = {"name": name, "ml": _ml(self.spilled_ul), "seconds": seconds}
+        values |= {"style": how, "turns": how}  # the shake's style or the turns stirred
         if self.tip and notice == self.tip.notice and not tip_motion(now - self.tip.start_ns)[2]:
             notice = None  # a tip's notice waits until the jigger pours
         return lines + [app.t(key, **values) for key in (notice, self.save_notice) if key]
@@ -1092,8 +1304,9 @@ def recipe_lines(
     """The recipe card: the chosen recipe; each ingredient's target (→ marks the picked
     bottle, else ■ once some is in the drink; the amount poured stays hidden, D028); method
     and glass. Once served, what went in (D028): each ingredient's ml and how far over (+)
-    or under (-) its target, anything not in the recipe, the total, what spilled and how
-    long and hard it was shaken (T015; stirring's report comes with T016); these rows are "name\\tamount", the amount right-aligned. The last field is the row's
+    or under (-) its target, anything not in the recipe, the total, what spilled, how long
+    and hard it was shaken (T015) and how long and how many turns it was stirred (T016);
+    these rows are "name\\tamount", the amount right-aligned. The last field is the row's
     ingredient ID."""
     t, lang, catalogue, small = app.t, app.session.language, app.catalogue, app.small_font
 
@@ -1134,6 +1347,11 @@ def recipe_lines(
                 f"{t('bar.report_shaken')}	{t('bar.seconds', seconds=_s(active))} · {power:.0%}"
             )
             lines.append((small, HONEY_GARLIC, row, None))
+        if stirred := [e for e in drink.events if e.stir]:  # how long and how many turns
+            active = sum(e.stir.active_ms for e in stirred)
+            turns = _turns(t, sum(e.rotations for e in stirred))
+            amount = f"{t('bar.seconds', seconds=_s(active))} · {turns}"
+            lines.append((small, HONEY_GARLIC, f"{t('bar.report_stirred')}\t{amount}", None))
         return lines
     page = f"{visit.available.index(visit.recipe_id) + 1}/{len(visit.available)}"
     lines = [(small, HONEY_GARLIC, f"{t('bar.recipe_book')} · {page}", None)]

@@ -304,30 +304,6 @@ def test_a_shake_in_the_game_records_the_same_at_every_frame_rate(new_app, fps):
     assert style(m, event.intensity) == ("front_back", 2, "standard")
 
 
-def test_holding_the_glass_stirs_it_until_t016(new_app):
-    app = new_app
-    app.session = Session(language="en")
-    app.go(Bar(app))
-    bar = app.scene
-    for name in ("row:lemon_juice", "vessel:glass"):
-        tap(app, bar.router.holds[name].center)
-    pour = bar.router.holds["pour"].center
-    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pour, button=1)], 0)
-    app.frame([], S)
-    app.frame([E(pygame.MOUSEBUTTONUP, pos=pour, button=1)], 0)
-    tap(app, button(bar, "finish"))
-    app.frame([], S // 2)
-    glass = bar.vessel_rects()["glass"].center
-    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=glass, button=1)], 0)
-    app.frame([], S)
-    app.frame([E(pygame.MOUSEBUTTONUP, pos=glass, button=1)], 0)
-    event = bar.visit.drink.events[-1]
-    assert event.action is Technique.STIR and event.end_ms - event.start_ms == 1_000
-    assert bar.visit.mixed_ms(app.sim.sim_ns, Technique.STIR) == 1_000
-    tap(app, bar.mix_rect.center)  # the shaker is empty: nothing to shake
-    assert bar.notice == "bar.shaker_empty"
-
-
 # --- the shaker's top (D029) ---
 
 

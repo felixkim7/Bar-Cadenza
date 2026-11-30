@@ -120,7 +120,8 @@ def test_any_vessel_can_be_poured_into_and_the_jigger_tipped_into_any(catalogue)
     v.finish_pour(S)
     assert v.target is None and v.bottle is None
     assert v.vessels["glass"].contents == {"lemon_juice": 20_000}
-    assert v.start_stir(S)  # the drink is in the glass: hold the glass to stir it (T015)
+    v.pick_spoon()  # the drink is in the glass: stir it there (T016)
+    assert v.start_stir("glass", S, (0, 0), (90, 0))
     v.end_stir(2 * S)
     v.pick_bottle("gin")
     v.aim("jigger", 0)
@@ -249,7 +250,7 @@ def test_a_click_tips_the_jigger_over_the_vessel_and_puts_it_back(new_app):
     click(app, "vessel:glass")
     start = app.sim.sim_ns
     assert bar.visit.vessels["glass"].total_ul == 30_000  # in the record at once
-    assert bar.glass_shown_ul(start) == 0  # on screen it is still in the jigger
+    assert bar.shown_ul("glass", start) == 0  # on screen it is still in the jigger
     assert bar.pour_label().endswith("Pick the next bottle, or Finish pour")
     emptied = bar.app.t("bar.transferred")
     assert emptied not in bar.status_lines(start)  # the notice waits for the pour...
@@ -258,7 +259,7 @@ def test_a_click_tips_the_jigger_over_the_vessel_and_puts_it_back(new_app):
     assert angle == -130 and glass.left < rim[0] < glass.right and rim[1] < glass.top
     assert emptied not in bar.status_lines(app.sim.sim_ns)
     app.frame([], TIP_HOLD_NS)
-    assert bar.glass_shown_ul(app.sim.sim_ns) == 30_000
+    assert bar.shown_ul("glass", app.sim.sim_ns) == 30_000
     assert emptied in bar.status_lines(app.sim.sim_ns)  # ...and shows once it has
     app.frame([], TIP_NS - REACH_NS - TILT_NS - TIP_HOLD_NS)
     assert bar.tip is None and bar.jigger_pose(app.sim.sim_ns) is None  # back in its place

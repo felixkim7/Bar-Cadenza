@@ -21,8 +21,8 @@
   "bar.title": "바 카운터",
   "bar.shift_time": "영업 시작 후 {time}",
   "bar.close": "영업 마감",
-  "bar.transfer": "지거 → 셰이커",
-  "bar.need_ingredient": "셰이커가 비었습니다.",
+  "bar.finish_pour": "따르기 끝",
+  "bar.need_ingredient": "아직 음료가 비었습니다.",
   "bar.served": "음료를 냈습니다.",
   "bar.chat_hint": "손님에게 말 걸기 · Enter 보내기 · Shift+Enter 줄바꿈 · Tab 버튼 · Esc 일시 정지",
   "bar.you": "나: {text}",
@@ -62,8 +62,8 @@
   "bar.method.build": "잔에 바로 빌드",
   "bar.mood.pleased": "{name} 씨는 흡족한 표정입니다.",
   "bar.mood.disappointed": "{name} 씨는 실망한 표정입니다.",
-  "bar.transferred": "지거를 셰이커에 비웠습니다.",
-  "bar.jigger_empty": "지거가 비었습니다.",
-  "bar.pick_bottle": "먼저 병을 고르세요",
-  "bar.spilled": "지거가 넘쳤습니다."
+  "bar.transferred": "지거를 비웠습니다.",
+  "bar.pick_bottle": "병을 고른 뒤 따를 곳을 고르세요.",
+  "bar.spilled": "넘쳤습니다.",
+  "bar.jigger_picked": "지거를 비울 곳을 고르세요."
 }

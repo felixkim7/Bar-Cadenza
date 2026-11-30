@@ -43,8 +43,8 @@ class Method(StrEnum):
 
 
 class Technique(StrEnum):
-    MEASURE = "measure"  # pour from a bottle into a measure (the jigger)
-    TRANSFER = "transfer"  # empty a measure into the drink's vessel (T014)
+    MEASURE = "measure"  # pour from a bottle, into the jigger or straight into the drink
+    TRANSFER = "transfer"  # tip the jigger into the drink (T014)
     ADD_ICE = "add_ice"
     SHAKE = "shake"
     STIR = "stir"
@@ -68,6 +68,8 @@ class IngredientDefinition(Record):
     category: Category
     abv_fraction: float = Field(ge=0, le=1)
     flavor_tags: tuple[Flavor, ...] = ()
+    # The liquid's colour for the code-drawn pour stream and glass contents (T014, D028).
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-f]{6}$")
     asset_id: ID | None = None
     provenance: Text
 

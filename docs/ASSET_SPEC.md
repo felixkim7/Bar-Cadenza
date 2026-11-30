@@ -17,6 +17,7 @@ T009 assembles one scene, one patron, a bottle, jigger, shaker and dialogue/reci
 - The guest stands behind the raised customer rail, whose top is at logical y 459.
 - Tools stand on the lower work surface, y 513–584.
 - The cabinets below, y 599–720, sit under the typing field.
+- The pour view (T014) zooms 2× so the chosen vessel's rim shows at (640, 330), between the panels; it draws from the 2× exports, so supply them at no less than 2× (already required).
 
 ### Layout
 - **Guest:** in the middle; the art is placed bottom-centre at (640, 600), and the rail hides about the bottom 28%.
@@ -60,9 +61,10 @@ All new art follows this. The current images are temporary drafts and are not re
 - The hover and selection outline in Whiskey Sour, with the tool name.
 - The held-shaker hop, until a `shaker_active` sprite exists.
 - The missing-asset placeholder.
+- The pour view (T014, D028): the zoom, the bottle's move and tilt (the upright art rotated about its pivot), the pour stream and the liquid in a glass, in each ingredient's colour. The user may replace the stream and liquid with art later.
 
 ## Naming and manifest
-Use stable IDs and paths such as character_violinist_neutral, prop_jigger_idle and bg_bar_midground. Manifest records: asset_id, relative file, kind, canvas dimensions, display dimensions, anchor, draw layer, optional pivot/hit region, state/expression, source/license and approval status. Avoid localized words in filenames.
+Use stable IDs and paths such as character_violinist_neutral, prop_jigger_idle and bg_bar_midground. Manifest records: asset_id, relative file, kind, canvas dimensions, display dimensions, anchor, draw layer, optional pivot/hit region, state/expression, source/license and approval status. Since T014 a bottle's `pivot` is its mouth (it tilts about that point when pouring) and a glass's `liquid` is its inside outline from rim to bottom, both in display pixels and measured from the art. Avoid localized words in filenames.
 
 ## Layers
 Separate distant room, midground architecture, customer, counter/occluders, manipulable props, effects, and UI. The exact draw ordering depends on the camera; test hands and glasses behind/in front of the counter. Background shelf bottles may be painted decoration; usable bottles must be separate sprites. Never make a background object clickable merely because it resembles a bottle.

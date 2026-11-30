@@ -23,7 +23,7 @@ Use stable ASCII snake_case IDs. Display strings never act as primary keys. Use 
 | RecipeDefinition | recipe_id, localized name, ingredient quantities, steps, method, glass_id, ice/garnish, unlock requirements, variant_of (the house recipe it varies)/source; every reference resolves |
 | Order | order_id, encounter_id, named/recommendation, recipe_id if named, revealed preferences, explicit adjustments; unavailable orders rejected or negotiated |
 | PreparedDrink | drink_id, ingredient additions, vessel_id, action events, ice, dilution estimate, garnish, served_at; append observations, never copy recipe targets as actuals |
-| PreparationEvent | event_id, action_type, start/end times, observed amount/rotation/intensity metrics; for pours (T014) the vessel and the amount spilled: a measure fills the jigger, a transfer puts its contents into the drink; no negative durations or quantities |
+| PreparationEvent | event_id, action_type, start/end times, observed amount/rotation/intensity metrics; for pours (T014) the vessel and the amount spilled: a measure is a pour from a bottle into any vessel (jigger, shaker or glass), a transfer tips the jigger into a vessel; the drink's additions are what reached the shaker or glass; no negative durations or quantities |
 | CharacterProfile | character_id, localized display name, adult age, appearance, personality, voice, stable facts, private facts, tastes, portrait references (neutral `portrait_id`, optional `expressions` per allowlisted expression), provenance |
 | CharacterState | save_id, character_id, current situation, relationship, recent events, revealed facts, visit count |
 | Encounter | encounter_id, save_id, character_id, order_ids, drink_ids, dialogue state, arrival/departure and outcome |

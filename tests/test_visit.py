@@ -40,13 +40,16 @@ def new_visit(catalogue, lang="en", shift=1) -> Visit:
 
 def pour(visit, ingredient_id, amount_ul, now=0) -> int:
     """Pour exactly `amount_ul` through the jigger into the shaker; returns the time after."""
-    visit.select_bottle(ingredient_id)
     while amount_ul > 0:
         part = min(amount_ul, JIGGER_UL)
+        visit.pick_bottle(ingredient_id)
+        visit.aim("jigger")
         visit.start_pour(now)
         now += part * S // POUR_RATE_UL_PER_S
         visit.end_pour(now)
-        visit.transfer(now)
+        visit.finish_pour(now)
+        visit.pick_jigger()
+        visit.tip("shaker", now)
         amount_ul -= part
     return now
 
@@ -135,7 +138,8 @@ def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalo
     v.start_mix(0)
     v.serve(4 * S)  # serving ends the mixing
     assert v.drink.state is DrinkState.SERVED and v.mixed_ms(4 * S) == 4_000
-    for action in (v.start_pour, v.transfer, v.start_mix, v.serve, v.select_bottle):
+    after = [v.start_pour, v.start_mix, v.serve, v.pick_bottle, v.aim, lambda now: v.pick_jigger()]
+    for action in after:
         with pytest.raises(InvalidTransition):
             action(5 * S)
 
@@ -178,11 +182,20 @@ def hold(app, pos, seconds, step=S):
     app.frame([E(pygame.MOUSEBUTTONUP, pos=pos, button=1)], 0)
 
 
+def press(app, name):
+    hold(app, app.scene.router.holds[name].center, 0)
+
+
 def pour_in_game(app, ingredient_id, seconds):
-    """Pick the bottle on the recipe card, hold the jigger, tip it into the shaker."""
-    hold(app, app.scene.router.holds[f"row:{ingredient_id}"].center, 0)
-    hold(app, app.scene.pour_rect.center, seconds, step=S // 8)
-    click(app, "transfer")
+    """Pick the bottle on the recipe card and the jigger, hold to pour, finish, then pick up
+    the jigger and tip it into the shaker."""
+    press(app, f"row:{ingredient_id}")
+    press(app, "vessel:jigger")
+    hold(app, app.scene.router.holds["pour"].center, seconds, step=S // 8)
+    click(app, "finish")
+    app.frame([], S // 2)  # the view zooms back out
+    press(app, "vessel:jigger")
+    press(app, "vessel:shaker")
 
 
 @pytest.fixture

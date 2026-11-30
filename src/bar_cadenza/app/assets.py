@@ -2,7 +2,8 @@
 
 assets/manifest.json gives every runtime image a stable ID, a display size in logical
 pixels (1280×720 layout, B007), an anchor, a draw layer, an optional hit region and its
-provenance. A scene places asset IDs at logical points. Each image is loaded and scaled once.
+provenance. A scene places asset IDs at logical points. Each image is loaded and scaled once
+per scale: 1 for the normal view, 2 for the zoomed pour view (T014), from the ≥2× export.
 A missing or unreadable optional image becomes a labelled placeholder plus one diagnostic; a
 missing required image raises AssetError naming the ID and path. Files must live under
 assets/, so the supplied reference images in references/ can never be loaded as sprites.
@@ -43,6 +44,8 @@ class Asset(_Record):
     display: tuple[int, int]  # logical px; the image is scaled to this once
     anchor: tuple[float, float] = (0.5, 1.0)  # fraction of display placed on the scene point
     hit: tuple[int, int, int, int] | None = None  # x, y, w, h inside display; None = inert
+    pivot: tuple[int, int] | None = None  # a bottle's mouth: it tilts about this point (T014)
+    liquid: tuple[tuple[int, int], ...] | None = None  # a glass's inside, rim to bottom (T014)
     state: str | None = None  # expression / interaction state
     required: bool = False
     source: str = Field(min_length=1)
@@ -68,6 +71,11 @@ class Asset(_Record):
             raise ValueError("anchor fractions must be within 0..1")
         if self.hit and not pygame.Rect(0, 0, w, h).contains(self.hit):
             raise ValueError("hit region must lie inside the display size")
+        points = [*([self.pivot] if self.pivot else []), *(self.liquid or ())]
+        if not all(0 <= x <= w and 0 <= y <= h for x, y in points):
+            raise ValueError("pivot and liquid points must lie inside the display size")
+        if self.liquid is not None and len(self.liquid) < 3:
+            raise ValueError("a liquid outline needs at least 3 points")
         return self
 
 
@@ -114,11 +122,14 @@ class AssetStore:
     def __init__(self, root: Path, manifest: Manifest, font: pygame.font.Font) -> None:
         self.root, self.manifest, self.font = root, manifest, font
         self.diagnostics: list[str] = []
-        self._cache: dict[str, pygame.Surface] = {}
+        self._cache: dict[tuple[str, int], pygame.Surface] = {}
 
-    def image(self, asset_id: str) -> pygame.Surface:
-        if (surface := self._cache.get(asset_id)) is None:
-            surface = self._cache[asset_id] = self._load(self.manifest.by_id[asset_id])
+    def image(self, asset_id: str, scale: int = 1) -> pygame.Surface:
+        """The image at `scale` × its display size (2 for the zoomed view)."""
+        if (surface := self._cache.get((asset_id, scale))) is None:
+            asset = self.manifest.by_id[asset_id]
+            surface = self._load(asset) if scale == 1 else self._load(asset, scale, quiet=True)
+            self._cache[asset_id, scale] = surface
         return surface
 
     def placed(self, scene: str) -> list[tuple[Asset, pygame.Rect]]:
@@ -147,8 +158,10 @@ class AssetStore:
         log.warning(message)
         self.diagnostics.append(message)
 
-    def _load(self, asset: Asset) -> pygame.Surface:
+    def _load(self, asset: Asset, scale: int = 1, quiet: bool = False) -> pygame.Surface:
+        """`quiet`: the scale-1 load already reported any problem with this file."""
         path = self.root / asset.file
+        size = (asset.display[0] * scale, asset.display[1] * scale)
         try:
             image = pygame.image.load(path).convert_alpha()
         except (OSError, pygame.error) as exc:
@@ -156,12 +169,13 @@ class AssetStore:
             message = f"{asset.asset_id}: cannot load assets/{asset.file} ({reason})"
             if asset.required:
                 raise AssetError(message) from exc
-            self._report(f"placeholder shown — {message}")
-            return self._placeholder(asset)
+            if not quiet:
+                self._report(f"placeholder shown — {message}")
+            return pygame.transform.scale(self._placeholder(asset), size)
         (w, h), (dw, dh) = image.get_size(), asset.display
-        if abs(w * dh - h * dw) > 0.01 * w * dh:
+        if abs(w * dh - h * dw) > 0.01 * w * dh and not quiet:
             self._report(f"{asset.asset_id}: {w}x{h} image is stretched to {dw}x{dh}")
-        return image if (w, h) == (dw, dh) else pygame.transform.smoothscale(image, (dw, dh))
+        return image if (w, h) == size else pygame.transform.smoothscale(image, size)
 
     def _placeholder(self, asset: Asset) -> pygame.Surface:
         """Code-drawn diagnostic box, never mistaken for art (D023)."""

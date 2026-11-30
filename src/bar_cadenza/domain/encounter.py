@@ -74,6 +74,7 @@ TALK_MOVES = {
     T.CLOSED: set(),
 }
 TERMINAL_DRINK = {D.SERVED, D.DISCARDED}
+MEASURES = frozenset({"jigger"})  # what is poured into a measure is not in the drink yet
 
 
 class InvalidTransition(ValueError):
@@ -97,7 +98,7 @@ class PreparationEvent(Record):
     ingredient_id: ID | None = None
     amount_ul: int | None = Field(default=None, ge=0)  # what landed in the vessel
     spilled_ul: int | None = Field(default=None, ge=0)  # poured past the brim (T014)
-    vessel_id: ID | None = None  # where it went: the jigger or the shaker
+    vessel_id: ID | None = None  # where it went: the jigger, the shaker or the glass
     rotations: float | None = Field(default=None, ge=0)  # stirring
     intensity: float | None = Field(default=None, ge=0, le=1)  # shaking
 
@@ -130,11 +131,12 @@ class Drink:
 
     @property
     def additions(self) -> dict[str, int]:
-        """µl per ingredient that went into the drink, summed from transfer events. (A measure
-        event only fills the jigger.)"""
+        """µl per ingredient that went into the drink: poured from a bottle straight into the
+        shaker or glass, or tipped in from the jigger. What sits in the jigger is not in it."""
         totals: Counter[str] = Counter()
         for e in self.events:
-            if e.action is Technique.TRANSFER:
+            poured_in = e.action is Technique.MEASURE and e.vessel_id not in MEASURES
+            if poured_in or e.action is Technique.TRANSFER:
                 totals[e.ingredient_id] += e.amount_ul
         return dict(totals)
 

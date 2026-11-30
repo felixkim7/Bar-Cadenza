@@ -113,20 +113,27 @@ def click(app, action):
     app.frame([down(pos), up(pos)], 0)
 
 
+def press(app, name):
+    pos = app.scene.router.holds[name].center
+    app.frame([down(pos), up(pos)], 0)
+
+
 def fill(app):
-    """Pick the gin bottle on the counter, pour for 100 ms and tip the jigger into the shaker."""
-    scene = app.scene
-    gin = scene.router.holds["bottle:gin"].center
-    app.frame([down(gin), up(gin), down(scene.pour_rect.center)], 0)
+    """Pick the gin bottle on the counter, then the shaker, pour for 100 ms and finish."""
+    press(app, "bottle:gin")
+    press(app, "vessel:shaker")
+    pos = app.scene.router.holds["pour"].center
+    app.frame([down(pos)], 0)
     app.frame([], 100 * MS)
-    app.frame([up(scene.pour_rect.center)], 0)
-    click(app, "transfer")
+    app.frame([up(pos)], 0)
+    click(app, "finish")
+    app.frame([], 300 * MS)  # the view zooms back out
 
 
 def test_time_runs_while_typing_mixing_and_waiting_and_talk_spans_mixing_and_serving(bar):
     scene = bar.scene
     fill(bar)
-    assert scene.notice == "bar.transferred"  # the click shows a result even with F3 off
+    assert scene.visit.drink_ul == 2_000 and scene.camera().zoom == 1
     bar.frame([down(scene.mix_rect.center)], 0)
     t0 = bar.sim.sim_ns
     for ch in "잔":

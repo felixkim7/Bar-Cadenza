@@ -15,12 +15,13 @@ from bar_cadenza.scenes.shell import (
     _wrapped,
     recipe_lines,
 )
+from bar_cadenza.ui.bar_view import SCREEN
 
 FOCUS_MARKER = 40  # ButtonList draws its focus triangle inside this margin
 NOTICES = [
     "need_ingredient",
     "transferred",
-    "jigger_empty",
+    "jigger_picked",
     "pick_bottle",
     "spilled",
     "served",
@@ -52,6 +53,22 @@ def test_panels_buttons_and_typing_never_cover_a_tool(new_app):
         assert asset.layer == "props" and hit.collidelist(ui) == -1, asset.asset_id
     assert bar.mix_rect == tools["prop_shaker_idle"][1]  # hold the shaker itself to mix
     assert all(r.collidelist([RECIPE_RECT, FIELD_RECT]) == -1 for r in bar.buttons.rects())
+    assert bar.vessel_rects()["glass"].collidelist(ui) == -1
+
+
+@pytest.mark.parametrize("vessel", ["jigger", "shaker", "glass"])
+def test_the_pour_view_shows_its_vessel_and_bottle_between_the_panels(new_app, vessel):
+    bar = open_bar(new_app, "en")
+    for recipe_id in bar.visit.available:  # each glass
+        bar.visit.recipe_id = recipe_id
+        bar.focus, bar.zoom, bar.shown, bar.reach, bar.tilt = vessel, 1.0, "gin", 1.0, 1.0
+        cam = bar.camera()
+        assert cam.zoom == 2
+        ui = [TRANSCRIPT_RECT, RECIPE_RECT, FIELD_RECT, *bar.buttons.rects()]
+        on_screen = cam.rect(bar.vessel_rects()[vessel])
+        assert on_screen.collidelist(ui) == -1 and SCREEN.contains(on_screen), recipe_id
+        mouth, angle = bar.bottle_pose()
+        assert angle == -130 and not any(r.collidepoint(cam.point(mouth)) for r in ui)
 
 
 @pytest.mark.parametrize("lang", ["ko", "en"])
@@ -85,14 +102,18 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
         ),
         *(t("bar.served_glass", drink=drink) for drink in drinks),
     ]
-    for bottle in [*app.catalogue.ingredients, None]:  # the jigger's label, any bottle or none
-        bar.visit.bottle = bottle
-        tags.append(f"{t('bar.prop_jigger')} · {bar.jigger_readout()}")
+    visit, pour_labels = bar.visit, []
+    for vessel in ("jigger", "shaker", "glass"):  # the pour view's label, any bottle or none
+        for bottle in [*app.catalogue.ingredients, None]:
+            visit.bottle, visit.target = bottle, vessel
+            pour_labels.append(bar.pour_label())
+    visit.bottle = visit.target = None
+    tags += [bar.tool_label(name, 999_900_000_000) for name in ("jigger", "shaker", "glass")]
     assert all(small.size(text)[0] + 16 <= 1280 for text in tags)
     # Status lines sit between the conversation and the recipe card without covering them.
     gap = RECIPE_RECT.left - TRANSCRIPT_RECT.right
     status = [t("bar.shift_time", time="99:59"), t("save.done"), t("save.failed")]
-    status += [t(f"bar.{k}", name=name) for k in NOTICES]
+    status += [t(f"bar.{k}", name=name) for k in NOTICES] + pour_labels
     assert all(small.size(text)[0] + 16 <= gap for text in status), status
 
     message = t(

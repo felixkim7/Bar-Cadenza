@@ -21,8 +21,8 @@
   "bar.title": "Behind the bar",
   "bar.shift_time": "Time since opening: {time}",
   "bar.close": "Close for the night",
-  "bar.transfer": "Jigger into shaker",
-  "bar.need_ingredient": "The shaker is empty.",
+  "bar.finish_pour": "Finish pour",
+  "bar.need_ingredient": "The drink is still empty.",
   "bar.served": "Drink served.",
   "bar.chat_hint": "Type to your guest · Enter send · Shift+Enter new line · Tab buttons · Esc pause",
   "bar.you": "You: {text}",
@@ -62,8 +62,8 @@
   "bar.method.build": "Build in the glass",
   "bar.mood.pleased": "{name} looks pleased.",
   "bar.mood.disappointed": "{name} looks disappointed.",
-  "bar.transferred": "Jigger emptied into the shaker.",
-  "bar.jigger_empty": "The jigger is empty.",
-  "bar.pick_bottle": "Pick a bottle first",
-  "bar.spilled": "The jigger overflowed."
+  "bar.transferred": "Jigger emptied.",
+  "bar.pick_bottle": "Pick a bottle, then where to pour it.",
+  "bar.spilled": "It overflowed.",
+  "bar.jigger_picked": "Click where to empty the jigger."
 }

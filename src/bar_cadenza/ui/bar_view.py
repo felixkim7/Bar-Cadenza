@@ -106,3 +106,35 @@ def draw_liquid(dst, rows, at, scale: int, color, alpha: int = 200) -> float | N
         pygame.draw.rect(layer, (*color, alpha), box)
     dst.blit(layer, (at[0] + x0 * scale, at[1] + top * scale))
     return at[1] + top * scale
+
+
+BRIM_FROM = 0.9  # an opaque vessel this full shows its liquid at the rim
+PUDDLE_MIN, PUDDLE_PER_ML, PUDDLE_MAX = 16, 1.5, 110  # display px wider than the vessel
+
+
+def brim(fraction: float) -> float:
+    """How much of an opaque vessel's opening shows liquid, 0..1: none below BRIM_FROM full,
+    half the opening at BRIM_FROM, all of it when full."""
+    if fraction < BRIM_FROM:
+        return 0.0
+    return 0.5 + 0.5 * min((fraction - BRIM_FROM) / (1 - BRIM_FROM), 1.0)
+
+
+def shade(color) -> tuple[int, int, int]:
+    """A liquid's edge colour: darker, so a clear spirit still shows (flat cartoon outline)."""
+    return tuple(round(c * 0.6) for c in color)
+
+
+def puddle_width(spilled_ul: int) -> float:
+    """How much wider than the vessel's foot a puddle is, in display px: it grows with what
+    spilled, up to PUDDLE_MAX."""
+    return min(PUDDLE_MIN + spilled_ul / 1000 * PUDDLE_PER_ML, PUDDLE_MAX)
+
+
+def draw_puddle(dst, center, width: float, color, scale: int = 1, alpha: int = 120) -> None:
+    """A flat puddle on the counter, `width` wide on `dst` and a sixth as tall, edged."""
+    w, h = max(round(width), 2), max(round(width / 6), 1)
+    layer = pygame.Surface((w, h), pygame.SRCALPHA)
+    pygame.draw.ellipse(layer, (*color, alpha), layer.get_rect())
+    pygame.draw.ellipse(layer, (*shade(color), 230), layer.get_rect(), scale)
+    dst.blit(layer, layer.get_rect(center=(round(center[0]), round(center[1]))))

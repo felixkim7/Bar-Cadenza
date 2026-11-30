@@ -12,6 +12,7 @@ from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
     POUR_ANCHOR,
     REACH_NS,
+    TAPER_NS,
     TILT_NS,
     TIP_HOLD_NS,
     TIP_NS,
@@ -22,7 +23,16 @@ from bar_cadenza.scenes.shell import (
 )
 from bar_cadenza.systems.pouring import JIGGER_UL, POUR_RATE_UL_PER_S, Pour, Vessel
 from bar_cadenza.systems.visit import Visit, script_for_shift
-from bar_cadenza.ui.bar_view import ZOOM, Camera, filled_rows, liquid_rows, mixed_color, view_rect
+from bar_cadenza.ui.bar_view import (
+    ZOOM,
+    Camera,
+    brim,
+    filled_rows,
+    liquid_rows,
+    mixed_color,
+    puddle_width,
+    view_rect,
+)
 
 S = 1_000_000_000
 E = pygame.event.Event
@@ -247,6 +257,78 @@ def test_a_click_tips_the_jigger_over_the_vessel_and_puts_it_back(new_app):
     app.frame([], TIP_NS - REACH_NS - TILT_NS - TIP_HOLD_NS)
     assert bar.tip is None and bar.jigger_pose(app.sim.sim_ns) is None  # back in its place
     assert bar.visit.target == "glass" and bar.camera().zoom == ZOOM  # ready for the next bottle
+
+
+def test_a_nearly_full_jigger_brims_and_a_puddle_grows_with_the_spill():
+    assert brim(0.85) == 0 and brim(0.9) == 0.5 and brim(1) == 1 == brim(1.2)
+    assert puddle_width(0) == 16 and puddle_width(20_000) == 46 and puddle_width(10**7) == 110
+
+
+def test_the_visit_knows_what_overflowed_each_vessel(catalogue):
+    v = new_visit(catalogue)
+    v.pick_bottle("lemon_juice")
+    v.aim("jigger")
+    v.start_pour(0)
+    v.update(4 * S)  # 80 ml into a 60 ml jigger, still pouring
+    assert v.spills("jigger") == {"lemon_juice": 20_000} and v.spills("glass") == {}
+    v.end_pour(4 * S)
+    assert v.spills("jigger") == {"lemon_juice": 20_000}  # now from the record
+
+
+def test_an_overflow_runs_down_the_vessel_and_leaves_a_puddle_until_serving(new_app):
+    app = new_app
+    bar = bar_at(app)
+    click(app, "row:gin")
+    click(app, "vessel:jigger")
+    press(app, "pour")
+    for _ in range(6):
+        app.frame([], S // 2)  # 60 ml: brimming, nothing spilled yet
+    jigger = bar.visit.vessels["jigger"]
+    assert brim(jigger.total_ul / jigger.capacity_ul) == 1
+    assert bar.spilled_shown_ul("jigger", app.sim.sim_ns) == 0
+    app.frame([], S // 2)
+    now = app.sim.sim_ns
+    assert bar.spilled_shown_ul("jigger", now) == 10_000
+    assert bar.overflow_running("jigger", now) == 1  # running down while it spills
+    release(app)
+    app.frame([], TAPER_NS // 2)
+    assert bar.overflow_running("jigger", app.sim.sim_ns) == pytest.approx(0.5)  # the last falls
+    app.frame([], TAPER_NS)
+    now = app.sim.sim_ns
+    assert bar.overflow_running("jigger", now) == 0
+    assert bar.spilled_shown_ul("jigger", now) == 10_000  # the puddle stays
+    click_button(app, "finish")
+    click(app, "vessel:jigger")
+    click(app, "vessel:shaker")
+    click_button(app, "finish")
+    click_button(app, "serve")
+    assert bar.spilled_shown_ul("jigger", app.sim.sim_ns) == 0  # wiped when served
+
+
+def test_a_jigger_tipped_into_a_full_glass_overflows_as_it_pours(new_app):
+    app = new_app
+    bar = bar_at(app)
+    click(app, "row:lemon_juice")
+    click(app, "vessel:glass")
+    press(app, "pour")
+    for _ in range(18):
+        app.frame([], S // 2)  # 180 ml: the coupe is full
+    release(app)
+    click_button(app, "finish")
+    click(app, "row:gin")
+    click(app, "vessel:jigger")
+    press(app, "pour")
+    app.frame([], S // 2)  # 10 ml
+    release(app)
+    click_button(app, "finish")
+    click(app, "vessel:jigger")
+    click(app, "vessel:glass")  # all of it overflows: recorded at the click...
+    start = app.sim.sim_ns
+    assert bar.visit.spills("glass") == {"gin": 10_000} and bar.notice == "bar.spilled"
+    assert bar.spilled_shown_ul("glass", start) == 0  # ...shown as the jigger pours
+    app.frame([], REACH_NS + TILT_NS + TIP_HOLD_NS)
+    now = app.sim.sim_ns
+    assert bar.spilled_shown_ul("glass", now) == 10_000 and bar.overflow_running("glass", now) == 1
 
 
 def test_losing_focus_mid_pour_stops_it(new_app):

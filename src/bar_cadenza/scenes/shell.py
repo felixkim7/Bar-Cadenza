@@ -21,11 +21,15 @@ from bar_cadenza.ui.bar_view import (
     ZOOM,
     Camera,
     blit_tilted,
+    brim,
     draw_liquid,
+    draw_puddle,
     ease,
     filled_rows,
     liquid_rows,
     mixed_color,
+    puddle_width,
+    shade,
     view_rect,
 )
 from bar_cadenza.ui.buttons import ButtonList
@@ -71,6 +75,9 @@ STREAM_FROM = 0.6  # the stream shows once the bottle is this far tilted
 DEFAULT_LIQUID = "#e8ecee"  # an ingredient without a colour (code-drawn liquid, D028)
 TIP_HOLD_NS = 150_000_000  # a tipped jigger empties while held over the rim
 TIP_NS = 2 * (REACH_NS + TILT_NS) + TIP_HOLD_NS  # comes over, tips, empties, goes back
+VESSELS = ("jigger", "shaker", "glass")
+TAPER_NS = 500_000_000  # overflow stops running down this long after the spilling stops
+BRIM_H = 4  # display px: the height of the jigger's opening, where its brimming liquid shows
 
 
 def _toward(value: float, on: bool, dt: int, duration: int) -> float:
@@ -95,13 +102,14 @@ def tip_motion(t: int) -> tuple[float, float, float]:
 
 class Tip(NamedTuple):
     """A jigger being tipped into `vessel`: when it started (game time), the colour of what
-    it held and how much of that landed. The visit records the transfer at the click; this
-    only draws it."""
+    it held, how much of that landed and how much overflowed. The visit records the transfer
+    at the click; this only draws it."""
 
     start_ns: int
     vessel: str
     color: tuple[int, int, int]
     landed_ul: int
+    spilled_ul: int
 
 
 _liquid_rows = lru_cache(maxsize=16)(liquid_rows)
@@ -247,6 +255,7 @@ class Bar:
         self.focus: str | None = None  # the vessel the view zooms on
         self.shown: str | None = None  # the bottle out of its place
         self.tip: Tip | None = None  # the jigger being tipped, while it is out of its place
+        self._overflow: dict[str, tuple[int, int]] = {}  # vessel: (µl spilled, when it grew)
         self._world: pygame.Surface | None = None  # the zoomed view's 2× canvas
         self._ime_rect = None
         self._transcript_bg = pygame.Surface(TRANSCRIPT_RECT.size, pygame.SRCALPHA)
@@ -336,7 +345,7 @@ class Bar:
             held = visit.vessels["jigger"].contents
             total, color = sum(held.values()), mixed_color(held, self._colors())
             landed = visit.tip(vessel, now)
-            self.tip = Tip(now, vessel, color, landed)
+            self.tip = Tip(now, vessel, color, landed, total - landed)
             if total > landed:
                 self.notice, self.spilled_ul = "bar.spilled", total - landed
             else:
@@ -391,6 +400,10 @@ class Bar:
                 self.save_notice = self.app.finish_visit(self.visit.record)
         if self.tip and now - self.tip.start_ns >= TIP_NS:
             self.tip = None  # the jigger is back in its place
+        for vessel in VESSELS:  # note when each vessel last overflowed, for its running liquid
+            ul = self.spilled_shown_ul(vessel, now)
+            if ul > self._overflow.get(vessel, (0, 0))[0]:
+                self._overflow[vessel] = (ul, now)
         self._animate(now - self._last_ns)
         self._last_ns = now
         self._sync_field()
@@ -493,6 +506,37 @@ class Bar:
         asset = self.app.assets.manifest.by_id.get(asset_id) if asset_id else None
         return asset if asset is not None and asset.pivot is not None else None
 
+    def rim(self, vessel: str) -> tuple[float, float, float, float]:
+        """`vessel`'s rim (left x, right x, y) and the counter it stands on (y), in scene
+        coordinates, from the top of its manifest `liquid` outline (else its hit region)."""
+        if vessel == "glass":
+            asset, rect = self.glass_place()
+        else:
+            asset_id = JIGGER if vessel == "jigger" else SHAKER
+            asset, rect = self.app.assets.manifest.by_id[asset_id], self.homes[asset_id]
+        base = rect.y + asset.anchor[1] * asset.display[1]
+        if asset.liquid:
+            y, left, right = _liquid_rows(asset.liquid)[0]
+            return rect.x + left, rect.x + right, rect.y + y, base
+        hit = pygame.Rect(asset.hit or (0, 0, *asset.display)).move(rect.topleft)
+        return hit.left, hit.right, hit.top, base
+
+    def spilled_shown_ul(self, vessel: str, now: int) -> int:
+        """What has overflowed `vessel` on screen. A tipped jigger's spill shows as it pours;
+        serving the drink wipes the counter."""
+        if self.visit is None or self.visit.served:
+            return 0
+        ul = sum(self.visit.spills(vessel).values())
+        if self.tip and self.tip.vessel == vessel:
+            ul -= round(self.tip.spilled_ul * (1 - tip_motion(now - self.tip.start_ns)[2]))
+        return ul
+
+    def overflow_running(self, vessel: str, now: int) -> float:
+        """1 while `vessel` overflows, falling to 0 over TAPER_NS once it stops."""
+        if vessel not in self._overflow or not self.spilled_shown_ul(vessel, now):
+            return 0.0
+        return 1 - _part(now, self._overflow[vessel][1], TAPER_NS)
+
     def glass_shown_ul(self, now: int) -> int:
         """The glass's level as drawn: what a tipped jigger is still carrying over is not in
         it yet on screen (it is in the record)."""
@@ -550,8 +594,12 @@ class Bar:
         app, visit, s = self.app, self.visit, cam.scale
         away = app.catalogue.ingredients[self.shown].asset_id if self.shown else None
         mixing = self.router.captured == "vessel:shaker" and visit is not None and visit.mixing
+        puddled = visit is None
         for asset, rect in app.assets.placed(SCENE):
             image_id = asset.asset_id
+            if asset.layer == "props" and not puddled:  # on the counter, under the props
+                self._draw_puddles(dst, cam, now)
+                puddled = True
             if asset.layer == "customer":  # the guest's own portrait, while present
                 if not self.here:
                     continue
@@ -567,8 +615,52 @@ class Bar:
             return
         surface = self._draw_glass(dst, cam, now)
         self._draw_gauge(dst, cam)
+        self._draw_brim(dst, cam)
+        self._draw_overflow(dst, cam, now)
         self._draw_bottle(dst, cam, surface)
         self._draw_jigger(dst, cam, surface, now)
+
+    def _draw_puddles(self, dst, cam: Camera, now: int) -> None:
+        """What overflowed each vessel, in a puddle on the counter under it (code-drawn,
+        D028); it grows with the spill and stays until the drink is served."""
+        s = cam.scale
+        for vessel in VESSELS:
+            if ul := self.spilled_shown_ul(vessel, now):
+                left, right, _, base = self.rim(vessel)
+                color = mixed_color(self.visit.spills(vessel), self._colors())
+                center = cam.point(((left + right) / 2, base), s)
+                width = self.vessel_rects()[vessel].width + puddle_width(ul)
+                draw_puddle(dst, center, width * s, color, s)
+
+    def _draw_brim(self, dst, cam: Camera) -> None:
+        """A nearly full jigger shows its liquid at the rim: it is opaque, so this is how a
+        player sees it about to overflow."""
+        jigger, s = self.visit.vessels["jigger"], cam.scale
+        width = brim(jigger.total_ul / jigger.capacity_ul)
+        if not width or self.tip:
+            return
+        left, right, y, _ = self.rim("jigger")
+        box = pygame.Rect(0, 0, round((right - left) * width * s), BRIM_H * s)
+        box.center = cam.point(((left + right) / 2, y), s)
+        color = mixed_color(jigger.contents, self._colors())
+        pygame.draw.ellipse(dst, color, box)
+        pygame.draw.ellipse(dst, shade(color), box, s)
+
+    def _draw_overflow(self, dst, cam: Camera, now: int) -> None:
+        """Liquid running over an overflowing vessel's rim, down both sides to the counter;
+        once it stops, the last of it falls."""
+        s = cam.scale
+        for vessel in VESSELS:
+            running = self.overflow_running(vessel, now)
+            if running <= 0:
+                continue
+            left, right, rim, base = self.rim(vessel)
+            top = rim + (base - rim) * (1 - running)
+            color = mixed_color(self.visit.spills(vessel), self._colors())
+            for x in (left - 2, right + 2):
+                ends = cam.point((x, top), s), cam.point((x, base), s)
+                pygame.draw.line(dst, shade(color), *ends, 4 * s)
+                pygame.draw.line(dst, color, *ends, 2 * s)
 
     def _draw_glass(self, dst, cam: Camera, now: int) -> float:
         """The recipe's glass with its contents drawn in code (D028); returns the liquid's

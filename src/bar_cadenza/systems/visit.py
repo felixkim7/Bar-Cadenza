@@ -212,6 +212,19 @@ class Visit:
     def pouring(self) -> bool:
         return self.pour is not None
 
+    def spills(self, vessel: str) -> dict[str, int]:
+        """What overflowed `vessel` (jigger, shaker or glass) for this drink, µl per
+        ingredient, the pour in progress included."""
+        into, totals = self.vessels[vessel], {}
+        events = self.drink.events if self.drink else []
+        spilled = [(e.ingredient_id, e.spilled_ul) for e in events if e.vessel_id == into.vessel_id]
+        if self.pour and self.pour.vessel is into:
+            spilled.append((self.pour.ingredient_id, self.pour.spilled_ul))
+        for ingredient_id, ul in spilled:
+            if ul:
+                totals[ingredient_id] = totals.get(ingredient_id, 0) + ul
+        return totals
+
     @property
     def drink_ul(self) -> int:
         """What is in the drink so far: the shaker and the glass (not the jigger)."""

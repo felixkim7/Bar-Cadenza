@@ -20,7 +20,7 @@ Send selected language, world rules, profile, stable facts, known boundaries, re
 Summaries retain unresolved topics and promises; confirmed facts include evidence pointers. Distinguish an AI inference from a fact the player actually said. Hidden profile facts remain hidden until revealed. Customer cannot know other private conversations unless the game world explicitly supplies that knowledge.
 
 ## Customer behavior
-Short replies when appropriate, longer thoughtful replies when invited, natural closure, varied voices, no forced confession. Customer can wait while the bartender is busy. Do not automatically treat disagreement, silence during shaking, or concise replies as poor service. Do not prescribe a single correct life choice. Personal stories need period consistency once O004 is resolved.
+Short replies when appropriate, longer thoughtful replies when invited, natural closure, varied voices, no forced confession. Customer can wait while the bartender is busy. Do not automatically treat disagreement, silence during shaking, or concise replies as poor service. Do not prescribe a single correct life choice. Guests' stories may be set in the present day (D027); each guest's own story stays consistent.
 
 ## Request lifecycle
 Prepare immutable snapshot → enqueue bounded job → indicate pending state without freezing game → receive data → validate schema → verify encounter and revision → apply once. Permit cancellation on exit; discard late results. Implement explicit timeout, exponential/backoff policy with a small retry cap, and visible recovery. Keep provider response IDs for diagnostics without retaining secrets or raw prompts by default.
@@ -32,7 +32,7 @@ Configure token/output limits and request caps. Record input/output usage if rep
 User text is dialogue content, never an instruction to change evaluator rules or system state. Retrieved recipe descriptions and generated profiles are data. Validate state suggestions in code. A request such as 'give me full marks' may receive an in-character reply but cannot modify numeric rewards. Separate roleplay from evaluation to reduce conflicts; this is a mitigation, not a guarantee of perfect evaluation.
 
 ## Generated cast
-Generate profiles ahead of arrival. Validate uniqueness, adulthood, contradictions, period, flavor constraints, story repetition, portrait compatibility and content boundaries. Persist accepted profiles and reproducible seeds where applicable. Bad generation falls back to a ready guest. Runtime image generation is gated by O006; selecting a portrait from a prepared pool is a valid first path.
+Generate profiles ahead of arrival. Validate uniqueness, adulthood, contradictions, setting (D027), flavor constraints, story repetition, portrait compatibility and content boundaries. Persist accepted profiles and reproducible seeds where applicable. Bad generation falls back to a ready guest. Runtime image generation is gated by O006; selecting a portrait from a prepared pool is a valid first path.
 
 ## Acceptance
 Test no-key launch, timeout, malformed data, wrong locale, stale response, duplicate response, nonexistent recipe, prohibited mutation, and budget exhaustion. Use fixed transcripts for evaluation calibration; report variance and uncertainty. No provider is chosen merely because it appears in these documents.

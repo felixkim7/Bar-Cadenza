@@ -2,6 +2,7 @@
 no code or screen changes. Counts here are fixtures, not final limits (D014, D015)."""
 
 import json
+import re
 import shutil
 
 import pygame
@@ -39,7 +40,6 @@ def test_the_fixture_set_covers_every_method_glass_and_a_house_variant(catalogue
     assert {r.ice for r in recipes} >= {"mixing_only", "cubes"}
     variants = [r for r in recipes if r.variant_of]
     assert variants and all(catalogue.recipes[v.variant_of].variant_of is None for v in variants)
-    assert all(r.provenance and "O004" in r.provenance for r in recipes)
 
 
 def test_the_offline_guest_uses_existing_art_and_states_her_tastes(catalogue):
@@ -116,4 +116,39 @@ def test_bad_content_stops_startup_with_a_dialog_naming_the_file(tmp_path, monke
 
 def test_missing_content_stops_startup(tmp_path):
     with pytest.raises(StartupError, match="No recipes or guests"):
+        load_catalogue(tmp_path)
+
+
+VISIT_ID = "margot_hale_first_visit"
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        (
+            lambda v: v.update(character_id="nobody"),
+            f"visit '{VISIT_ID}': unknown character 'nobody'",
+        ),
+        (lambda v: v.update(recipe_id="mojito"), f"visit '{VISIT_ID}': unknown recipe 'mojito'"),
+        (
+            lambda v: v["revealed"].update(favorite_spirits=["lime_juice"]),
+            "revealed.favorite_spirits: 'lime_juice' is a juice, not a spirit",
+        ),
+        (
+            lambda v: v["reactions"].pop("poor_fit"),
+            f"visits[0] ({VISIT_ID}).reactions.poor_fit: Field required",
+        ),
+        (
+            lambda v: v["before_serving"][0].pop("ko"),
+            f"visits[0] ({VISIT_ID}).before_serving[0].ko: Field required",
+        ),
+    ],
+)
+def test_a_bad_visit_script_stops_startup_naming_it(tmp_path, change, expected):
+    copy_content(tmp_path)
+    path = tmp_path / "content/characters/margot_hale.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    change(data["visits"][0])
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(StartupError, match=re.escape(expected)):
         load_catalogue(tmp_path)

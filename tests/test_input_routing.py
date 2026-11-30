@@ -113,27 +113,28 @@ def click(app, action):
     app.frame([down(pos), up(pos)], 0)
 
 
-def test_time_runs_while_typing_stirring_and_waiting_and_talk_spans_mixing_and_serving(bar):
+def test_time_runs_while_typing_mixing_and_waiting_and_talk_spans_mixing_and_serving(bar):
     scene = bar.scene
     click(bar, "add")
     assert scene.notice == "bar.added"  # the click shows a result even with F3 off
-    bar.frame([down(scene.stir_rect.center)], 0)
+    bar.frame([down(scene.mix_rect.center)], 0)
     t0 = bar.sim.sim_ns
     for ch in "잔":
         bar.frame([text(ch)], 100 * MS)
-    bar.frame([key(pygame.K_RETURN)], 100 * MS)  # send while stirring
+    bar.frame([key(pygame.K_RETURN)], 100 * MS)  # send while mixing
     assert scene.encounter.talk is Talk.REQUEST_PENDING
-    assert scene.encounter.drinks[-1].state is DrinkState.MIXING
+    assert scene.visit.drink.state is DrinkState.MIXING
     for _ in range(16):
-        bar.frame([], 100 * MS)  # the placeholder reply arrives while still stirring
-    assert scene.guest and scene.encounter.talk is Talk.AWAITING_PLAYER
+        bar.frame([], 100 * MS)  # her reply arrives while still mixing
+    assert scene.visit.lines[-1].speaker == "guest"
+    assert scene.encounter.talk is Talk.AWAITING_PLAYER
     bar.frame([up((1200, 20))], 0)  # release far outside the tool
     assert bar.sim.sim_ns - t0 == 1_800 * MS
-    assert scene.stirred_ns == 1_800 * MS and scene.router.captured is None
+    assert scene.visit.mixed_ms(bar.sim.sim_ns) == 1_800 and scene.router.captured is None
     click(bar, "serve")
-    assert scene.encounter.drinks[-1].state is DrinkState.SERVED and scene.notice == "bar.served"
+    assert scene.visit.drink.state is DrinkState.SERVED and scene.notice == "bar.served"
     bar.frame([text("또"), key(pygame.K_RETURN)], 0)  # talk continues after serving
-    assert scene.encounter.talk is Talk.REQUEST_PENDING and scene.you == "또"
+    assert scene.encounter.talk is Talk.REQUEST_PENDING and scene.visit.lines[-1].text == "또"
 
 
 def test_draft_is_kept_while_a_reply_is_pending(bar):
@@ -149,12 +150,12 @@ def test_draft_is_kept_while_a_reply_is_pending(bar):
 def test_unseen_window_pauses_time_until_resume(bar, kind):
     scene = bar.scene
     click(bar, "add")
-    bar.frame([down(scene.stir_rect.center)], 0)
+    bar.frame([down(scene.mix_rect.center)], 0)
     bar.frame([E(kind)], 5 * NS_PER_S)
     t0 = bar.sim.sim_ns
     bar.frame([], 5 * NS_PER_S)
     assert scene.paused and bar.sim.sim_ns == t0 == 0
-    assert scene.router.captured is None and scene.stir_from is None  # the stir ended
+    assert scene.router.captured is None and not scene.visit.mixing  # the mixing ended
     bar.frame([key(pygame.K_RETURN)], 0)  # "Resume" has focus
     bar.frame([], 300 * MS)
     assert not scene.paused and bar.sim.sim_ns == 300 * MS
@@ -176,9 +177,9 @@ def test_window_drag_stall_adds_no_time(bar):
     assert bar.sim.sim_ns == 16 * MS
 
 
-def test_stirring_needs_an_ingredient_and_close_ends_the_encounter(bar):
+def test_mixing_needs_an_ingredient_and_close_ends_the_encounter(bar):
     scene = bar.scene
-    bar.frame([down(scene.stir_rect.center), up(scene.stir_rect.center)], 0)
+    bar.frame([down(scene.mix_rect.center), up(scene.mix_rect.center)], 0)
     assert scene.notice == "bar.need_ingredient" and not scene.encounter.drinks
     encounter = scene.encounter
     click(bar, "close")

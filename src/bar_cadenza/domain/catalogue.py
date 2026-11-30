@@ -1,6 +1,7 @@
-"""Authored content contracts (T010, DATA_MODELS): ingredients, glasses, recipes, characters.
+"""Authored content contracts (T010, DATA_MODELS): ingredients, glasses, recipes, characters
+and offline visit scripts (T013).
 
-Content is JSON and read-only at runtime. Every file has a schema_version and any of the four
+Content is JSON and read-only at runtime. Every file has a schema_version and any of the
 record lists, so a catalogue can be split across files. build_catalogue() validates each file
 strictly (no unknown fields, no silent type coercion), then the rules that span files: unique
 IDs and references that resolve. Problems are reported together, each naming the file, record
@@ -136,6 +137,33 @@ class CharacterProfile(Record):
     provenance: Text
 
 
+class Reactions(Record):
+    """What the guest says on being served: a drink that fits, one that does not, and one
+    that is not finished (missing ingredients or mixing)."""
+
+    pleased: Localized
+    poor_fit: Localized
+    unfinished: Localized
+
+
+class VisitScript(Record):
+    """An offline visit (T013): the guest's lines in order, so a visit plays with no network.
+    The guest opens with the profile's `opening`; `revealed` is what that line tells the
+    player. Each player message gets the guest's next line; the guest says `farewell` and
+    leaves when the lines after serving run out."""
+
+    visit_id: ID
+    character_id: ID
+    recipe_id: ID | None = None  # a named order; None asks the player for a recommendation
+    revealed: Preferences = Preferences()
+    before_serving: tuple[Localized, ...] = Field(min_length=1)
+    waiting: Localized  # repeated once the lines before serving run out
+    reactions: Reactions
+    after_serving: tuple[Localized, ...] = ()
+    farewell: Localized
+    provenance: Text
+
+
 class ContentFile(Record):
     schema_version: Literal[1]
     example_only: bool = False  # content/examples: never part of the game's catalogue
@@ -143,6 +171,7 @@ class ContentFile(Record):
     glasses: tuple[GlassDefinition, ...] = ()
     recipes: tuple[RecipeDefinition, ...] = ()
     characters: tuple[CharacterProfile, ...] = ()
+    visits: tuple[VisitScript, ...] = ()
 
 
 ID_FIELDS = {
@@ -150,6 +179,7 @@ ID_FIELDS = {
     "glasses": "glass_id",
     "recipes": "recipe_id",
     "characters": "character_id",
+    "visits": "visit_id",
 }
 
 
@@ -159,6 +189,7 @@ class Catalogue:
     glasses: dict[str, GlassDefinition]
     recipes: dict[str, RecipeDefinition]
     characters: dict[str, CharacterProfile]
+    visits: dict[str, VisitScript]
 
 
 class ContentError(ValueError):
@@ -245,14 +276,24 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
                         "point at the house recipe"
                     ),
                 )
-    for cid, character in c.characters.items():
-        where, prefs = f"character {cid!r}: ", character.preferences
+
+    def preferences(kind: str, rid: str, where: str, prefs: Preferences):
         for iid in prefs.favorite_spirits:
             if problem := check(iid, "spirit"):
-                yield "characters", cid, where + f"favorite_spirits: {problem}"
+                yield kind, rid, where + f"favorite_spirits: {problem}"
         for iid in prefs.avoid:
             if problem := check(iid):
-                yield "characters", cid, where + f"avoid: {problem}"
+                yield kind, rid, where + f"avoid: {problem}"
+
+    for cid, character in c.characters.items():
+        yield from preferences("characters", cid, f"character {cid!r}: ", character.preferences)
+    for vid, visit in c.visits.items():
+        where = f"visit {vid!r}: "
+        if visit.character_id not in c.characters:
+            yield "visits", vid, where + f"unknown character {visit.character_id!r}"
+        if visit.recipe_id is not None and visit.recipe_id not in c.recipes:
+            yield "visits", vid, where + f"unknown recipe {visit.recipe_id!r}"
+        yield from preferences("visits", vid, where + "revealed.", visit.revealed)
 
 
 def _loads(text: str | bytes) -> Any:

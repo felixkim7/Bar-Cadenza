@@ -1,0 +1,240 @@
+"""T013: one offline visit (greeting, scripted replies, simplified drink, serving, reaction,
+talk after serving, departure), saved once as a safe checkpoint, in ko and en, offline."""
+
+import socket
+
+import pygame
+import pytest
+
+from bar_cadenza.app.main import load_catalogue
+from bar_cadenza.app.paths import resource_root
+from bar_cadenza.domain.catalogue import Technique
+from bar_cadenza.domain.encounter import (
+    DrinkState,
+    InvalidTransition,
+    Outcome,
+    Phase,
+    Talk,
+    VisitRecord,
+)
+from bar_cadenza.persistence.saves import load_save
+from bar_cadenza.scenes.shell import Bar, MainMenu, PreShift, Results
+from bar_cadenza.systems.visit import MIN_MIX_MS, REPLY_DELAY_NS, Visit, script_for_shift
+
+MS = 1_000_000
+S = 1_000 * MS
+E = pygame.event.Event
+MARGOT = "shift1-margot_hale"
+
+
+@pytest.fixture(scope="module")
+def catalogue():
+    return load_catalogue(resource_root())
+
+
+def new_visit(catalogue, lang="en", shift=1) -> Visit:
+    return Visit(catalogue, script_for_shift(catalogue, shift), shift, lang)
+
+
+def make(visit, recipe_id, now=0, ingredients=None, mix_ms=MIN_MIX_MS) -> Outcome:
+    """Choose `recipe_id`, add its first `ingredients` (default all), mix, then serve."""
+    while visit.recipe_id != recipe_id:
+        visit.next_recipe()
+    for _ in range(len(visit.recipe.ingredients) if ingredients is None else ingredients):
+        visit.add_next(now)
+    if mix_ms:
+        visit.start_mix(now)
+        visit.end_mix(now + mix_ms * MS)
+    return visit.serve(now + mix_ms * MS)
+
+
+def talk(visit, now=0) -> str:
+    """Say something and wait for her answer; returns her newest line."""
+    visit.say("…", now)
+    visit.update(now + REPLY_DELAY_NS)
+    return visit.lines[-1].text
+
+
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_a_full_visit_plays_in_each_language(catalogue, lang):
+    v = new_visit(catalogue, lang)
+    script, say = v.script, lambda line: getattr(line, lang)
+    assert [line.text for line in v.lines] == [say(v.guest.opening)]  # greeting and order
+    assert v.encounter.phase is Phase.ORDERING and v.encounter.talk is Talk.AWAITING_PLAYER
+
+    v.say("Long day?", 0)
+    v.update(REPLY_DELAY_NS - 1)
+    assert v.lines[-1].speaker == "you"  # replies take game time
+    v.update(REPLY_DELAY_NS)
+    assert v.lines[-1].text == say(script.before_serving[0])
+
+    assert make(v, "bees_knees", now=2 * S) is Outcome.PLEASED
+    assert v.lines[-1].text == say(script.reactions.pleased) and v.expression == "pleased"
+    assert v.encounter.phase is Phase.VISITING
+    actions = [e.action for e in v.drink.events]
+    assert actions == [Technique.MEASURE] * 3 + [Technique.SHAKE, Technique.SERVE]
+    assert v.drink.additions == {i.ingredient_id: i.volume_ul for i in v.recipe.ingredients}
+
+    after = [talk(v, 10 * S) for _ in script.after_serving]  # talk goes on after serving
+    assert after == [say(line) for line in script.after_serving] and not v.gone
+    assert talk(v, 20 * S) == say(script.farewell) and v.gone  # then she says goodbye
+    assert v.encounter.talk is Talk.CLOSED
+    assert v.record == VisitRecord(MARGOT, 1, "margot_hale", "bees_knees", Outcome.PLEASED)
+
+    authored = {say(line) for line in (*script.before_serving, *script.after_serving)}
+    authored |= {say(script.farewell), say(script.reactions.pleased), say(v.guest.opening)}
+    assert {line.text for line in v.lines if line.speaker == "guest"} <= authored
+
+
+@pytest.mark.parametrize(
+    ("recipe_id", "ingredients", "mix_ms", "outcome"),
+    [
+        ("gin_rickey", None, 0, Outcome.PLEASED),  # built, not stirred: a second right answer
+        ("daiquiri", None, MIN_MIX_MS, Outcome.POOR_FIT),  # she asked for gin
+        ("old_fashioned", None, MIN_MIX_MS, Outcome.POOR_FIT),
+        ("bees_knees", 2, MIN_MIX_MS, Outcome.UNFINISHED),  # the honey is missing
+        ("bees_knees", None, MIN_MIX_MS - 1, Outcome.UNFINISHED),  # barely shaken
+    ],
+)
+def test_her_reaction_follows_the_drink(catalogue, recipe_id, ingredients, mix_ms, outcome):
+    v = new_visit(catalogue)
+    assert make(v, recipe_id, ingredients=ingredients, mix_ms=mix_ms) is outcome
+    assert v.lines[-1].text == getattr(v.script.reactions, outcome.value).en
+    assert v.expression == ("pleased" if outcome is Outcome.PLEASED else "disappointed")
+
+
+def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalogue):
+    v = new_visit(catalogue)
+    locked = {r for r, d in catalogue.recipes.items() if d.unlock_level > 1}
+    assert locked and not locked & set(v.available) and "negroni" in locked
+    first = v.recipe_id
+    for _ in v.available:
+        v.next_recipe()
+    assert v.recipe_id == first  # the chooser cycles
+    v.add_next(0)
+    with pytest.raises(InvalidTransition):
+        v.next_recipe()  # the drink is started (discard comes with T020)
+    v.start_mix(0)
+    v.serve(4 * S)  # serving ends the mixing
+    assert v.drink.state is DrinkState.SERVED and v.mixed_ms(4 * S) == 4_000
+    for action in (v.add_next, v.start_mix, v.serve):
+        with pytest.raises(InvalidTransition):
+            action(5 * S)
+
+
+def test_she_waits_for_her_drink_and_a_reply_after_she_left_is_dropped(catalogue):
+    v = new_visit(catalogue)
+    lines = [talk(v, i * 10 * S) for i in range(len(v.script.before_serving) + 2)]
+    assert lines[-2:] == [v.script.waiting.en] * 2
+    v.say("Wait—", 100 * S)
+    record = v.leave()  # closing the bar before her reply
+    v.update(200 * S)
+    assert v.lines[-1].text == v.script.farewell.en and v.gone
+    assert record == VisitRecord(MARGOT, 1, "margot_hale", None, Outcome.NOT_SERVED)
+
+
+# --- in the game ---
+
+
+def click(app, action):
+    buttons = app.scene.buttons
+    pos = buttons.rects()[[a for a, _ in buttons.items].index(action)].center
+    app.frame(
+        [E(pygame.MOUSEBUTTONDOWN, pos=pos, button=1), E(pygame.MOUSEBUTTONUP, pos=pos, button=1)],
+        0,
+    )
+
+
+def send(app, message):
+    """Type and send a message, then let 2 s of game time pass for her answer."""
+    app.frame([E(pygame.TEXTINPUT, text=message), E(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)], 0)
+    app.frame([], S)
+    app.frame([], S)
+
+
+def hold_shaker(app, seconds):
+    pos = app.scene.mix_rect.center
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pos, button=1)], 0)
+    for _ in range(seconds):
+        app.frame([], S)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=pos, button=1)], 0)
+
+
+@pytest.fixture
+def offline(monkeypatch):
+    """Any attempt to open a network connection fails the test."""
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("the offline visit tried to use the network")
+
+    monkeypatch.setattr(socket, "socket", refuse)
+
+
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_app, offline, lang):
+    app = new_app
+    click(app, "new_game")
+    click(app, lang)
+    click(app, "open")
+    bar = app.scene
+    script = bar.visit.script
+    assert bar.here and bar.visit.lines[0].text == getattr(bar.visit.guest.opening, lang)
+
+    send(app, "긴 하루였나요?" if lang == "ko" else "Long day?")
+    assert bar.visit.lines[-1].text == getattr(script.before_serving[0], lang)
+    for _ in range(3):
+        click(app, "add")
+    click(app, "add")
+    assert bar.notice == "bar.all_added"
+    hold_shaker(app, 3)
+    click(app, "serve")
+    assert bar.visit.outcome is Outcome.PLEASED and bar.notice == "bar.served"
+    app.frame([], 0)  # draws the served glass label and her mood
+
+    for _ in script.after_serving:  # talk after serving
+        send(app, "…")
+        assert bar.here
+    send(app, "Good night")
+    assert not bar.here and bar.visit.lines[-1].text == getattr(script.farewell, lang)
+    assert bar.notice == "bar.guest_left" and bar.save_notice == "save.done"
+    assert load_save(app.save_path).visited == {MARGOT}
+    click(app, "serve")
+    assert bar.notice == "bar.guest_left"  # nobody to serve
+
+    # Quit to the menu and reload: the finished visit is not replayed.
+    app.frame([E(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0)], 0)
+    click_modal = app.scene.pause_buttons.rects()[1].center  # "Main menu"
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=click_modal, button=1)], 0)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=click_modal, button=1)], 0)
+    assert isinstance(app.scene, MainMenu)
+    click(app, "continue")
+    assert isinstance(app.scene, PreShift) and app.session.visited == {MARGOT}
+    click(app, "open")
+    assert app.scene.visit is None and app.scene.notice == "bar.no_guest"
+    app.frame(
+        [E(pygame.TEXTINPUT, text="hello?"), E(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)], 0
+    )
+    assert app.scene.field.text == "hello?"  # nobody to hear it; the draft stays
+
+    click(app, "close")
+    assert isinstance(app.scene, Results) and load_save(app.save_path).shift == 2
+    click(app, "next")
+    click(app, "open")
+    assert isinstance(app.scene, Bar) and app.scene.encounter.encounter_id == "shift2-margot_hale"
+
+
+def test_leaving_mid_visit_saves_nothing_and_the_visit_starts_over(new_app):
+    app = new_app
+    click(app, "new_game")
+    click(app, "en")
+    click(app, "open")
+    send(app, "Hello")
+    click(app, "add")
+    app.frame([E(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0)], 0)
+    app.frame([E(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0)], 0)
+    app.frame([E(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)], 0)  # pause menu: Main menu
+    click(app, "continue")
+    assert load_save(app.save_path).visited == set()
+    click(app, "open")
+    visit = app.scene.visit
+    assert len(visit.lines) == 1 and visit.drink is None  # back to her greeting

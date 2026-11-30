@@ -1,5 +1,5 @@
 """Application shell scenes (T006). Pre-shift and results are labelled placeholders; the bar
-is composed from the asset manifest with dialogue and recipe panels (T009).
+is composed from the asset manifest (T009) and plays one offline visit (T013).
 
 A scene has handle(event) and draw(screen); it switches scenes with app.go(...).
 """
@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING
 import pygame
 
 from bar_cadenza.app.clock import NS_PER_S
-from bar_cadenza.domain.encounter import DrinkState, Encounter, Phase, Talk
+from bar_cadenza.domain.encounter import DrinkState, Encounter, Talk
+from bar_cadenza.systems.visit import Visit, encounter_id, script_for_shift
 from bar_cadenza.ui.buttons import ButtonList
 from bar_cadenza.ui.input_router import InputRouter
 from bar_cadenza.ui.palette import BALSAMICO, BURNT_COFFEE, CHAMPAGNE, HONEY_GARLIC, WHISKEY_SOUR
@@ -23,7 +24,6 @@ if TYPE_CHECKING:
     from bar_cadenza.app.main import App
 
 CENTER_X = 640
-REPLY_DELAY_NS = 3 * NS_PER_S // 2
 PAUSE_EVENTS = {pygame.WINDOWFOCUSLOST, pygame.WINDOWMINIMIZED}  # D022: unseen → paused
 
 # Bar layout (T009, UI_DESIGN baseline): guest in the middle, tools on the work surface,
@@ -37,10 +37,11 @@ TOOLS = {  # interactable props and their name keys; only these get hover feedba
 }
 PAD = 14
 TRANSCRIPT_RECT = pygame.Rect(16, 44, 340, 548)
-RECIPE_RECT = pygame.Rect(924, 44, 340, 352)
+RECIPE_RECT = pygame.Rect(924, 44, 340, 332)
 FIELD_RECT = pygame.Rect(16, 604, 1248, 108)
 ROOM_DIM = (200, 200, 200)  # multiply the room by ~78% so the guest and tools read first
 SHAKE_STEP_NS = 60_000_000  # a held shaker hops every 60 ms (code-drawn active state)
+SERVED_AT = (640, 500)  # label of the served drink, on the counter in front of the guest
 
 
 def _draw_frame(app: App, screen, title: str, subtitle: str = "", placeholder=False) -> None:
@@ -133,33 +134,36 @@ class PreShift:
 
 
 class Bar:
-    """The bar, composed from the manifest's "bar" scene (T009) around the T007 test bench:
-    one guest, chat, a hold-the-shaker mixing action and serving, each on its own state
-    track, plus the D022 pause menu. F3 shows the state readout."""
+    """The bar, composed from the manifest's "bar" scene (T009). One offline visit plays here
+    (T013, systems/visit.py): the guest talks, the player chooses a recipe, adds its
+    ingredients, holds the shaker to mix and serves; talking, mixing and serving stay
+    independent. Plus the D022 pause menu. F3 shows the state readout."""
 
     def __init__(self, app: App) -> None:
         self.app = app
-        t = app.t
+        t, session = app.t, app.session
         self.opened_ns = app.sim.sim_ns
-        self.encounter = Encounter(f"shift{app.session.shift}-guest1")
-        self.encounter.move(Phase.ORDERING)
+        script = script_for_shift(app.catalogue, session.shift)
+        done = encounter_id(session.shift, script.character_id) in session.visited
+        self.visit = None if done else Visit(app.catalogue, script, session.shift, session.language)
         self.field = TextField()
         placed = app.assets.placed(SCENE)
-        self.stir_rect = next(
+        self.mix_rect = next(
             pygame.Rect(a.hit).move(r.topleft) for a, r in placed if a.asset_id == SHAKER
         )
-        items = [("add", t("bar.add")), ("serve", t("bar.serve")), ("close", t("bar.close"))]
+        items = [
+            ("recipe", t("bar.next_recipe")),
+            ("add", t("bar.add")),
+            ("serve", t("bar.serve")),
+            ("close", t("bar.close")),
+        ]
         top = RECIPE_RECT.bottom + 16
-        self.buttons = ButtonList(items, RECIPE_RECT.centerx, top, RECIPE_RECT.width, 48, 10)
+        self.buttons = ButtonList(items, RECIPE_RECT.centerx, top, RECIPE_RECT.width, 44, 8)
         pause_items = [("resume", t("bar.resume")), ("menu", t("results.main_menu"))]
         self.pause_buttons = ButtonList(pause_items, CENTER_X, 300)
-        self.router = InputRouter(self.field, FIELD_RECT, self.buttons, {"stir": self.stir_rect})
-        self.stirred_ns = 0
-        self.stir_from: int | None = None
-        self.notice: str | None = None
-        self.you = self.guest = ""
-        self.log: list[tuple[str, str]] = []  # (speaker key, text), oldest first
-        self.reply_due: tuple[int, int] | None = None  # (sim_ns, revision)
+        self.router = InputRouter(self.field, FIELD_RECT, self.buttons, {"mix": self.mix_rect})
+        self.notice: str | None = None if self.visit else "bar.no_guest"
+        self.save_notice: str | None = None
         self.show_state = False
         self._ime_rect = None
         self._transcript_bg = pygame.Surface(TRANSCRIPT_RECT.size, pygame.SRCALPHA)
@@ -169,10 +173,23 @@ class Bar:
             ((0, 0), TRANSCRIPT_RECT.size),
             border_radius=8,
         )
+        self._sync_field()
 
     @property
     def paused(self) -> bool:
         return self.router.modal is not None
+
+    @property
+    def here(self) -> bool:
+        """The guest is at the bar."""
+        return self.visit is not None and not self.visit.gone
+
+    @property
+    def encounter(self) -> Encounter | None:
+        return self.visit.encounter if self.visit else None
+
+    def guest_name(self) -> str:
+        return getattr(self.visit.guest.name, self.app.session.language) if self.visit else ""
 
     def handle(self, event) -> None:
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
@@ -187,83 +204,91 @@ class Bar:
         else:
             self._apply(self.router.handle(event))
 
-    def _drink(self) -> DrinkState | None:
-        return self.encounter.drinks[-1].state if self.encounter.drinks else None
-
     def _apply(self, routed) -> None:
         if routed is None:
             return
         kind, value = routed
-        enc, now = self.encounter, self.app.sim.sim_ns
-        if kind == "send":
-            self.you, self.guest = value, ""
-            self.log.append(("bar.you", value))
-            self.reply_due = (now + REPLY_DELAY_NS, enc.send_player_turn())
-            self.field.send_blocked = not enc.can_send
+        visit, now = self.visit, self.app.sim.sim_ns
+        if kind == "send":  # the field sends only while the guest can answer
+            visit.say(value, now)
+            self._sync_field()
         elif kind == "hold":
-            self.notice = None
-            if self._drink() in (DrinkState.ASSEMBLING, DrinkState.MIXING, DrinkState.READY):
-                enc.move_drink(DrinkState.MIXING)
-                self.stir_from = now
-            else:
+            self.notice = self._drink_blocked()
+            if self.notice is None and not visit.start_mix(now):
                 self.notice = "bar.need_ingredient"
-        elif kind == "release" and self.stir_from is not None:
-            self.stirred_ns += now - self.stir_from
-            self.stir_from = None
-            enc.move_drink(DrinkState.READY)
+        elif kind == "release" and visit is not None:
+            visit.end_mix(now)
         elif kind == "button":
             self._button(value)
         elif kind == "modal" and value == "resume":
             self.router.close_modal()
-        elif kind == "modal":
+        elif kind == "modal":  # leaving mid-visit saves nothing; the visit starts over
             self.app.session = None
             self.app.go(MainMenu(self.app))
 
+    def _drink_blocked(self) -> str | None:
+        """Why the drink controls do nothing now, if they don't."""
+        if self.visit is None:
+            return "bar.no_guest"
+        if self.visit.gone:
+            return "bar.guest_left"
+        return "bar.already_served" if self.visit.served else None
+
     def _button(self, action: str) -> None:
-        enc, drink = self.encounter, self._drink()
-        self.notice = None
-        if action == "add":
-            if drink in (None, DrinkState.SERVED, DrinkState.DISCARDED):
-                self.stirred_ns = 0  # a new glass
-            if drink is not DrinkState.ASSEMBLING:
-                enc.move_drink(DrinkState.ASSEMBLING)
-            self.notice = "bar.added"
-        elif action == "serve":
-            if drink not in (DrinkState.ASSEMBLING, DrinkState.READY):
-                self.notice = "bar.need_ingredient"
-                return
-            if drink is DrinkState.ASSEMBLING:
-                enc.move_drink(DrinkState.READY)
-            enc.move_drink(DrinkState.SERVED)
-            self.notice = "bar.served"
-            if enc.phase is Phase.ORDERING:
-                enc.move(Phase.VISITING)
-        elif action == "close":
-            enc.move(Phase.DEPARTING)
-            enc.move(Phase.CLOSED)
+        visit, now = self.visit, self.app.sim.sim_ns
+        if action == "close":
+            if self.here:
+                self.app.finish_visit(visit.leave())
             self.app.go(Results(self.app))
+            return
+        self.notice = self._drink_blocked()
+        if self.notice:
+            return
+        if action == "recipe":
+            if visit.drink is None:
+                visit.next_recipe()
+            else:
+                self.notice = "bar.recipe_locked"
+        elif action == "add":
+            self.notice = "bar.added" if visit.add_next(now) else "bar.all_added"
+        elif action == "serve":
+            if visit.drink is None:
+                self.notice = "bar.need_ingredient"
+            else:
+                visit.serve(now)
+                self.notice = "bar.served"
 
     def update(self) -> None:
-        # ponytail: a timer stands in for the offline guest's reply until T012/T013.
-        if self.reply_due and self.app.sim.sim_ns >= self.reply_due[0]:
-            if self.encounter.receive_reply(self.reply_due[1]):
-                self.guest = self.app.t("bar.placeholder_reply")
-                self.log.append(("bar.guest", self.guest))
-                self.encounter.read_reply()
-            self.reply_due = None
-            self.field.send_blocked = not self.encounter.can_send
+        if self.here:
+            self.visit.update(self.app.sim.sim_ns)
+            if self.visit.gone:  # goodbye said: the visit is a safe checkpoint
+                self.notice = "bar.guest_left"
+                self.save_notice = self.app.finish_visit(self.visit.record)
+        self._sync_field()
         self.field.end_frame()
+
+    def _sync_field(self) -> None:
+        """Enter keeps the draft unless the guest can answer now (one turn in flight, D021)."""
+        self.field.send_blocked = not (self.here and self.visit.encounter.can_send)
 
     def draw(self, screen) -> None:
         app, router = self.app, self.router
         now, small = app.sim.sim_ns, app.small_font
-        held = router.captured == "stir"
+        held = router.captured == "mix"
         for asset, rect in app.assets.placed(SCENE):
+            image_id = asset.asset_id
+            if asset.layer == "customer":  # the guest's own portrait, while present
+                if not self.here:
+                    continue
+                image_id = self.visit.guest.portrait_id
             if held and asset.asset_id == SHAKER and now // SHAKE_STEP_NS % 2:
                 rect = rect.move(0, -5)
-            screen.blit(app.assets.image(asset.asset_id), rect)
+            screen.blit(app.assets.image(image_id), rect)
             if asset.layer == "room":
                 screen.fill(ROOM_DIM, special_flags=pygame.BLEND_RGB_MULT)
+        if self.here and self.visit.served:  # code-drawn until glass art arrives (D023)
+            name = getattr(self.visit.recipe.name, app.session.language)
+            _tag(screen, small, app.t("bar.served_glass", drink=name), SERVED_AT)
         self._draw_transcript(screen)
         self._draw_recipe(screen)
         self.buttons.draw(screen, small, active=not (router.text_focus or self.paused))
@@ -294,30 +319,31 @@ class Bar:
         """Outline and name the tool under the pointer (or the one being held)."""
         app = self.app
         hit = app.assets.hit_test(SCENE, pygame.mouse.get_pos())
-        target = (SHAKER, self.stir_rect) if held else (hit[0].asset_id, hit[1]) if hit else None
+        target = (SHAKER, self.mix_rect) if held else (hit[0].asset_id, hit[1]) if hit else None
         if target is None or target[0] not in TOOLS:
             return
         asset_id, rect = target
         pygame.draw.rect(screen, WHISKEY_SOUR, rect.inflate(8, 8), 4 if held else 2, 6)
         label = app.t(TOOLS[asset_id])
-        if asset_id == SHAKER:
-            stirred = self.stirred_ns + (now - self.stir_from if self.stir_from is not None else 0)
-            seconds = f"{stirred / NS_PER_S:.1f}"
-            label = f"{label} · {app.t('bar.stir')} · {app.t('bar.stirred', seconds=seconds)}"
+        if asset_id == SHAKER and self.visit:
+            hold = app.t(f"bar.hold.{self.visit.technique}")
+            mixed = app.t("bar.mixed", seconds=f"{self.visit.mixed_ms(now) / 1000:.1f}")
+            label = f"{label} · {hold} · {mixed}"
         _tag(screen, app.small_font, label, (rect.centerx, rect.top - 8))
 
     def _draw_status(self, screen, now: int) -> None:
-        app, enc = self.app, self.encounter
+        app, visit, name = self.app, self.visit, self.guest_name()
         minutes, seconds = divmod((now - self.opened_ns) // NS_PER_S, 60)
         lines = [app.t("bar.shift_time", time=f"{minutes:02d}:{seconds:02d}")]
-        if self.show_state:
-            drink = self._drink() or DrinkState.EMPTY
-            context = self.router.context
+        if self.show_state and visit:
+            drink = visit.drink.state if visit.drink else DrinkState.EMPTY
+            enc, context = visit.encounter, self.router.context
             lines.append(
                 app.t("bar.state", phase=enc.phase, drink=drink, talk=enc.talk, input=context)
             )
-        if self.notice:
-            lines.append(app.t(self.notice))
+        if self.here and visit.expression != "neutral":  # code-drawn until expression art
+            lines.append(app.t(f"bar.mood.{visit.expression}", name=name))
+        lines += [app.t(key, name=name) for key in (self.notice, self.save_notice) if key]
         for i, line in enumerate(lines):
             _tag(screen, app.small_font, line, (CENTER_X, 38 + i * 36))
 
@@ -328,12 +354,15 @@ class Bar:
         pygame.draw.rect(screen, HONEY_GARLIC, rect, 2, border_radius=8)
         title = app.font.render(app.t("bar.transcript"), True, WHISKEY_SOUR)
         screen.blit(title, (rect.x + PAD, rect.y + PAD))
+        name, lines = self.guest_name(), self.visit.lines if self.visit else []
         entries = [
-            (app.t(key, text=text), WHISKEY_SOUR if key == "bar.you" else CHAMPAGNE)
-            for key, text in self.log
+            (app.t("bar.you", text=line.text), WHISKEY_SOUR)
+            if line.speaker == "you"
+            else (app.t("bar.guest", name=name, text=line.text), CHAMPAGNE)
+            for line in lines
         ]
-        if self.encounter.talk is Talk.REQUEST_PENDING:
-            entries.append((app.t("bar.ai_pending"), CHAMPAGNE))
+        if self.visit and self.visit.encounter.talk is Talk.REQUEST_PENDING:
+            entries.append((app.t("bar.ai_pending", name=name), CHAMPAGNE))
         width = rect.width - 2 * PAD
         rows = [(row, color) for text, color in entries for row in _wrapped(small, text, width)]
         top, y = rect.y + PAD + title.get_height() + 8, rect.bottom - PAD - small.get_linesize()
@@ -344,23 +373,35 @@ class Bar:
             y -= small.get_linesize()
 
     def _draw_recipe(self, screen) -> None:
-        """Recipe card on Champagne paper (palette role). The sample text is a layout fixture
-        until the recipe book (T018)."""
+        """The chosen recipe on Champagne paper (palette role); the searchable recipe book
+        comes with T018."""
         rect = RECIPE_RECT
         pygame.draw.rect(screen, CHAMPAGNE, rect, border_radius=8)
         pygame.draw.rect(screen, HONEY_GARLIC, rect, 2, border_radius=8)
         y = rect.y + PAD
-        for font, color, text in recipe_lines(self.app):
+        for font, color, text in recipe_lines(self.app, self.visit):
             for row in _wrapped(font, text, rect.width - 2 * PAD):
                 screen.blit(font.render(row, True, color), (rect.x + PAD, y))
                 y += font.get_linesize()
 
 
-def recipe_lines(app: App) -> list[tuple[pygame.font.Font, tuple[int, int, int], str]]:
-    t = app.t
-    lines = [(app.small_font, HONEY_GARLIC, t("bar.recipe_book"))]
-    lines.append((app.font, BALSAMICO, t("bar.recipe_sample_title")))
-    lines += [(app.small_font, BALSAMICO, line) for line in t("bar.recipe_sample").split("\n")]
+def recipe_lines(
+    app: App, visit: Visit | None
+) -> list[tuple[pygame.font.Font, tuple[int, int, int], str]]:
+    """The recipe card: the chosen recipe, its ingredients (■ once added), method and glass."""
+    t, lang, catalogue, small = app.t, app.session.language, app.catalogue, app.small_font
+    if visit is None:
+        return [(small, HONEY_GARLIC, t("bar.recipe_book")), (small, BALSAMICO, t("bar.no_guest"))]
+    recipe, added = visit.recipe, visit.drink.additions if visit.drink else {}
+    page = f"{visit.available.index(visit.recipe_id) + 1}/{len(visit.available)}"
+    lines = [(small, HONEY_GARLIC, f"{t('bar.recipe_book')} · {page}")]
+    lines.append((app.font, BALSAMICO, getattr(recipe.name, lang)))
+    for item in recipe.ingredients:
+        mark = "■" if item.ingredient_id in added else "□"
+        name = getattr(catalogue.ingredients[item.ingredient_id].name, lang)
+        lines.append((small, BALSAMICO, f"{mark} {name} {item.volume_ul / 1000:g} ml"))
+    glass = getattr(catalogue.glasses[recipe.glass_id].name, lang)
+    lines.append((small, HONEY_GARLIC, f"{t(f'bar.method.{recipe.method}')} · {glass}"))
     return lines
 
 

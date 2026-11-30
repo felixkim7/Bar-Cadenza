@@ -9,8 +9,8 @@ import pygame
 import pytest
 
 from bar_cadenza.app import main as app_main
-from bar_cadenza.app.assets import load_manifest
-from bar_cadenza.app.main import MANIFEST, StartupError, load_catalogue
+from bar_cadenza.app.assets import Manifest, load_manifest
+from bar_cadenza.app.main import MANIFEST, StartupError, check_art, load_catalogue
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Method
 from bar_cadenza.domain.encounter import InvalidOrder, Order
@@ -44,8 +44,16 @@ def test_the_fixture_set_covers_every_method_glass_and_a_house_variant(catalogue
 
 def test_the_offline_guest_uses_existing_art_and_states_her_tastes(catalogue):
     guest = catalogue.characters[GUEST]
-    assert guest.portrait_id in load_manifest(ROOT / MANIFEST).by_id
+    check_art(catalogue, load_manifest(ROOT / MANIFEST))  # portraits, glasses, bottles
+    assert set(guest.expressions) == {"pleased", "disappointed"}
     assert guest.preferences.dislikes and guest.opening.ko and guest.opening.en
+
+
+def test_content_naming_art_the_manifest_lacks_stops_startup(catalogue):
+    data = json.loads((ROOT / MANIFEST).read_bytes())
+    data["assets"] = [a for a in data["assets"] if a["asset_id"] != "character_margot_pleased"]
+    with pytest.raises(StartupError, match=f"character {GUEST}: character_margot_pleased"):
+        check_art(catalogue, Manifest.model_validate(data))
 
 
 def test_a_named_order_resolves_and_respects_what_is_unlocked(catalogue):

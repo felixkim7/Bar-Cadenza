@@ -19,8 +19,10 @@ from bar_cadenza.scenes.shell import (
 FOCUS_MARKER = 40  # ButtonList draws its focus triangle inside this margin
 NOTICES = [
     "need_ingredient",
-    "added",
-    "all_added",
+    "transferred",
+    "jigger_empty",
+    "pick_bottle",
+    "spilled",
     "served",
     "recipe_locked",
     "already_served",
@@ -67,7 +69,7 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
         if recipe_id:
             bar.visit.recipe_id = recipe_id
         lines = recipe_lines(app, bar.visit if recipe_id else None)  # None: no guest tonight
-        rows = [(font, _wrapped(font, text, width)) for font, _, text in lines]
+        rows = [(font, _wrapped(font, text, width)) for font, _, text, _ in lines]
         height = sum(font.get_linesize() * len(lines) for font, lines in rows)
         assert height <= RECIPE_RECT.height - 2 * PAD, recipe_id
         assert all(font.size(line)[0] <= width for font, lines in rows for line in lines)
@@ -83,6 +85,9 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
         ),
         *(t("bar.served_glass", drink=drink) for drink in drinks),
     ]
+    for bottle in [*app.catalogue.ingredients, None]:  # the jigger's label, any bottle or none
+        bar.visit.bottle = bottle
+        tags.append(f"{t('bar.prop_jigger')} · {bar.jigger_readout()}")
     assert all(small.size(text)[0] + 16 <= 1280 for text in tags)
     # Status lines sit between the conversation and the recipe card without covering them.
     gap = RECIPE_RECT.left - TRANSCRIPT_RECT.right

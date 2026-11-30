@@ -69,6 +69,63 @@
       "state": "idle",
       "source": "ChatGPT image, supplied by the user (D023)",
       "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "character_margot_pleased",
+      "file": "characters/margot_pleased.png",
+      "kind": "character",
+      "layer": "customer",
+      "display": [400, 500],
+      "anchor": [0.5, 1.0],
+      "hit": [31, 0, 333, 359],
+      "state": "pleased",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "character_margot_disappointed",
+      "file": "characters/margot_disappointed.png",
+      "kind": "character",
+      "layer": "customer",
+      "display": [400, 500],
+      "anchor": [0.5, 1.0],
+      "hit": [31, 0, 333, 359],
+      "state": "disappointed",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_glass_coupe_empty",
+      "file": "props/glass_coupe_empty.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [71, 113],
+      "anchor": [0.5, 0.97],
+      "state": "empty",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_glass_rocks_empty",
+      "file": "props/glass_rocks_empty.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [64, 67],
+      "anchor": [0.5, 0.97],
+      "state": "empty",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_glass_highball_empty",
+      "file": "props/glass_highball_empty.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [54, 115],
+      "anchor": [0.5, 0.963],
+      "state": "empty",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     }
   ],
   "scenes": {

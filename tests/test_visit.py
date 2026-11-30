@@ -1,5 +1,6 @@
-"""T013: one offline visit (greeting, scripted replies, simplified drink, serving, reaction,
-talk after serving, departure), saved once as a safe checkpoint, in ko and en, offline."""
+"""T013: one offline visit (greeting, scripted replies, the drink, serving, reaction, talk
+after serving, departure), saved once as a safe checkpoint, in ko and en, offline. The drink
+is poured through the jigger since T014."""
 
 import socket
 
@@ -19,6 +20,7 @@ from bar_cadenza.domain.encounter import (
 )
 from bar_cadenza.persistence.saves import load_save
 from bar_cadenza.scenes.shell import Bar, MainMenu, PreShift, Results
+from bar_cadenza.systems.pouring import JIGGER_UL, POUR_RATE_UL_PER_S
 from bar_cadenza.systems.visit import MIN_MIX_MS, REPLY_DELAY_NS, Visit, script_for_shift
 
 MS = 1_000_000
@@ -36,16 +38,31 @@ def new_visit(catalogue, lang="en", shift=1) -> Visit:
     return Visit(catalogue, script_for_shift(catalogue, shift), shift, lang)
 
 
+def pour(visit, ingredient_id, amount_ul, now=0) -> int:
+    """Pour exactly `amount_ul` through the jigger into the shaker; returns the time after."""
+    visit.select_bottle(ingredient_id)
+    while amount_ul > 0:
+        part = min(amount_ul, JIGGER_UL)
+        visit.start_pour(now)
+        now += part * S // POUR_RATE_UL_PER_S
+        visit.end_pour(now)
+        visit.transfer(now)
+        amount_ul -= part
+    return now
+
+
 def make(visit, recipe_id, now=0, ingredients=None, mix_ms=MIN_MIX_MS) -> Outcome:
-    """Choose `recipe_id`, add its first `ingredients` (default all), mix, then serve."""
+    """Choose `recipe_id`, pour its first `ingredients` (default all) at their recipe
+    volumes, mix, then serve."""
     while visit.recipe_id != recipe_id:
         visit.next_recipe()
-    for _ in range(len(visit.recipe.ingredients) if ingredients is None else ingredients):
-        visit.add_next(now)
+    for item in visit.recipe.ingredients[:ingredients]:
+        now = pour(visit, item.ingredient_id, item.volume_ul, now)
     if mix_ms:
         visit.start_mix(now)
-        visit.end_mix(now + mix_ms * MS)
-    return visit.serve(now + mix_ms * MS)
+        now += mix_ms * MS
+        visit.end_mix(now)
+    return visit.serve(now)
 
 
 def talk(visit, now=0) -> str:
@@ -72,12 +89,13 @@ def test_a_full_visit_plays_in_each_language(catalogue, lang):
     assert v.lines[-1].text == say(script.reactions.pleased) and v.expression == "pleased"
     assert v.encounter.phase is Phase.VISITING
     actions = [e.action for e in v.drink.events]
-    assert actions == [Technique.MEASURE] * 3 + [Technique.SHAKE, Technique.SERVE]
+    poured = [Technique.MEASURE, Technique.TRANSFER] * 3
+    assert actions == [*poured, Technique.SHAKE, Technique.SERVE]
     assert v.drink.additions == {i.ingredient_id: i.volume_ul for i in v.recipe.ingredients}
 
-    after = [talk(v, 10 * S) for _ in script.after_serving]  # talk goes on after serving
+    after = [talk(v, 20 * S) for _ in script.after_serving]  # talk goes on after serving
     assert after == [say(line) for line in script.after_serving] and not v.gone
-    assert talk(v, 20 * S) == say(script.farewell) and v.gone  # then she says goodbye
+    assert talk(v, 30 * S) == say(script.farewell) and v.gone  # then she says goodbye
     assert v.encounter.talk is Talk.CLOSED
     assert v.record == VisitRecord(MARGOT, 1, "margot_hale", "bees_knees", Outcome.PLEASED)
 
@@ -111,13 +129,13 @@ def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalo
     for _ in v.available:
         v.next_recipe()
     assert v.recipe_id == first  # the chooser cycles
-    v.add_next(0)
+    pour(v, "gin", 1_000)
     with pytest.raises(InvalidTransition):
         v.next_recipe()  # the drink is started (discard comes with T020)
     v.start_mix(0)
     v.serve(4 * S)  # serving ends the mixing
     assert v.drink.state is DrinkState.SERVED and v.mixed_ms(4 * S) == 4_000
-    for action in (v.add_next, v.start_mix, v.serve):
+    for action in (v.start_pour, v.transfer, v.start_mix, v.serve, v.select_bottle):
         with pytest.raises(InvalidTransition):
             action(5 * S)
 
@@ -152,12 +170,19 @@ def send(app, message):
     app.frame([], S)
 
 
-def hold_shaker(app, seconds):
-    pos = app.scene.mix_rect.center
+def hold(app, pos, seconds, step=S):
+    """Press at `pos`, let `seconds` of game time pass in frames of `step`, release."""
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pos, button=1)], 0)
-    for _ in range(seconds):
-        app.frame([], S)
+    for _ in range(round(seconds * S / step)):
+        app.frame([], step)
     app.frame([E(pygame.MOUSEBUTTONUP, pos=pos, button=1)], 0)
+
+
+def pour_in_game(app, ingredient_id, seconds):
+    """Pick the bottle on the recipe card, hold the jigger, tip it into the shaker."""
+    hold(app, app.scene.router.holds[f"row:{ingredient_id}"].center, 0)
+    hold(app, app.scene.pour_rect.center, seconds, step=S // 8)
+    click(app, "transfer")
 
 
 @pytest.fixture
@@ -182,11 +207,16 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
 
     send(app, "긴 하루였나요?" if lang == "ko" else "Long day?")
     assert bar.visit.lines[-1].text == getattr(script.before_serving[0], lang)
-    for _ in range(3):
-        click(app, "add")
-    click(app, "add")
-    assert bar.notice == "bar.all_added"
-    hold_shaker(app, 3)
+    assert bar.visit.recipe_id == "bees_knees"
+    for ingredient_id, seconds in [("gin", 3), ("lemon_juice", 1.125), ("honey_syrup", 1.125)]:
+        pour_in_game(app, ingredient_id, seconds)
+        assert bar.notice == "bar.transferred"
+    assert bar.visit.drink.additions == {
+        "gin": 60_000,
+        "lemon_juice": 22_500,
+        "honey_syrup": 22_500,
+    }
+    hold(app, bar.mix_rect.center, 3)
     click(app, "serve")
     assert bar.visit.outcome is Outcome.PLEASED and bar.notice == "bar.served"
     app.frame([], 0)  # draws the served glass label and her mood
@@ -229,7 +259,7 @@ def test_leaving_mid_visit_saves_nothing_and_the_visit_starts_over(new_app):
     click(app, "en")
     click(app, "open")
     send(app, "Hello")
-    click(app, "add")
+    pour_in_game(app, "gin", 1)
     app.frame([E(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0)], 0)
     app.frame([E(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0)], 0)
     app.frame([E(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)], 0)  # pause menu: Main menu

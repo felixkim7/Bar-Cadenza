@@ -30,6 +30,8 @@ Flavor = Literal[
     "creamy", "nutty", "strong", "light", "refreshing",
 ]  # fmt: skip
 Ice = Literal["none", "mixing_only", "cubes", "crushed"]
+# Allowlisted expressions (ASSET_SPEC); a portrait per expression is optional art.
+Expression = Literal["neutral", "speaking", "thoughtful", "pleased", "concerned", "disappointed"]
 
 
 class Method(StrEnum):
@@ -41,7 +43,8 @@ class Method(StrEnum):
 
 
 class Technique(StrEnum):
-    MEASURE = "measure"
+    MEASURE = "measure"  # pour from a bottle into a measure (the jigger)
+    TRANSFER = "transfer"  # empty a measure into the drink's vessel (T014)
     ADD_ICE = "add_ice"
     SHAKE = "shake"
     STIR = "stir"
@@ -133,7 +136,8 @@ class CharacterProfile(Record):
     initial_revealed_facts: tuple[Text, ...] = ()
     preferences: Preferences = Preferences()
     opening: Localized
-    portrait_id: ID
+    portrait_id: ID  # the neutral portrait
+    expressions: dict[Expression, ID] = {}  # other expressions' portraits, when supplied
     provenance: Text
 
 

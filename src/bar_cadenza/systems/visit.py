@@ -3,9 +3,10 @@ serving, the guest's reaction, talk after serving and departure. No pygame, no n
 
 It drives the T007 encounter tracks, so talking, mixing and serving stay independent: the
 player can chat while mixing and after serving. Replies arrive after a short delay of game
-time. Making the drink is simplified until T014-T017: one press pours the recipe's next
-ingredient at its recipe volume, and holding the shaker shakes or stirs. The reaction is a
-simple check until the evaluation of T019.
+time. The player picks a bottle, holds to pour into the jigger and tips the jigger into the
+shaker (T014, systems/pouring.py); every pour and transfer is recorded with the amount that
+actually went in, whatever the recipe says. Holding the shaker shakes or stirs (simplified
+until T015/T016). The reaction is a simple check until the evaluation of T019.
 """
 
 from dataclasses import dataclass
@@ -29,6 +30,7 @@ from bar_cadenza.domain.encounter import (
     VisitRecord,
 )
 from bar_cadenza.domain.session import Language
+from bar_cadenza.systems.pouring import JIGGER_UL, TIN_UL, Pour, Vessel
 
 NS_PER_MS = 1_000_000
 REPLY_DELAY_NS = 1_500 * NS_PER_MS
@@ -106,6 +108,9 @@ class Visit:
         self._next_line = 0  # the script's next line for the current stage
         self._reply_due: tuple[int, int] | None = None  # (time, conversation revision)
         self._mix_from: int | None = None
+        self.bottle: str | None = None  # the selected ingredient
+        self.jigger, self.tin = Vessel("jigger", JIGGER_UL), Vessel("shaker", TIN_UL)
+        self.pour: Pour | None = None
         # The guest arrives, sits down and orders.
         self._guest_says(self.guest.opening)
         self.encounter.read_reply()  # the guest's line is on screen; the player's turn
@@ -159,6 +164,8 @@ class Visit:
         self._reply_due = (now_ns + REPLY_DELAY_NS, revision)
 
     def update(self, now_ns: int) -> None:
+        if self.pour:
+            self.pour.update(now_ns)
         if self._reply_due is None or now_ns < self._reply_due[0]:
             return
         revision, self._reply_due = self._reply_due[1], None
@@ -178,7 +185,7 @@ class Visit:
         """The guest says goodbye and goes; the visit is over. Closing the bar ends it this way too."""
         if not self.gone:
             self._guest_says(self.script.farewell)
-            self._mix_from = None  # nobody is waiting for that drink now
+            self._mix_from = self.pour = None  # nobody is waiting for that drink now
             self.encounter.move(Phase.DEPARTING)
             self.encounter.move(Phase.CLOSED)
         return self.record
@@ -191,25 +198,71 @@ class Visit:
         i = self.available.index(self.recipe_id)
         self.recipe_id = self.available[(i + 1) % len(self.available)]
 
-    def add_next(self, now_ns: int) -> str | None:
-        """Pour the recipe's next missing ingredient at its recipe volume. Returns its ID, or
-        None when everything is in."""
+    @property
+    def pouring(self) -> bool:
+        return self.pour is not None
+
+    def select_bottle(self, ingredient_id: str) -> None:
         self._check_open()
-        added = self.drink.additions if self.drink else {}
-        item = next((i for i in self.recipe.ingredients if i.ingredient_id not in added), None)
-        if item is None:
-            return None
-        if self.drink is None or self.drink.state is not DrinkState.ASSEMBLING:
-            self.end_mix(now_ns)
-            self.encounter.move_drink(DrinkState.ASSEMBLING)
-        ms = now_ns // NS_PER_MS
-        self._record(Technique.MEASURE, ms, ms, item.ingredient_id, item.volume_ul)
-        return item.ingredient_id
+        if ingredient_id not in self.catalogue.ingredients:
+            raise ValueError(f"unknown ingredient {ingredient_id!r}")
+        self.bottle = ingredient_id
+
+    def start_pour(self, now_ns: int) -> bool:
+        """Start pouring the selected bottle into the jigger; False if none is selected."""
+        self._check_open()
+        if self.bottle is None:
+            return False
+        if not self.pouring:
+            self._assemble(now_ns)
+            self.pour = Pour(self.bottle, self.jigger, now_ns)
+        return True
+
+    def end_pour(self, now_ns: int) -> int:
+        """Stop pouring and record what landed in the jigger; returns the µl spilled."""
+        if not self.pouring:
+            return 0
+        pour, self.pour = self.pour, None
+        pour.update(now_ns)
+        if pour.poured_ul:
+            start, end = pour.start_ns // NS_PER_MS, now_ns // NS_PER_MS
+            self._record(
+                Technique.MEASURE,
+                start,
+                end,
+                pour.ingredient_id,
+                pour.landed_ul,
+                spilled=pour.spilled_ul,
+                vessel="jigger",
+            )
+        return pour.spilled_ul
+
+    def transfer(self, now_ns: int) -> int:
+        """Tip the jigger into the shaker; returns the µl that went in."""
+        self._check_open()
+        self.end_pour(now_ns)
+        if not self.jigger.total_ul:
+            return 0
+        self._assemble(now_ns)
+        ms, moved = now_ns // NS_PER_MS, 0
+        for ingredient_id, amount in self.jigger.empty().items():
+            spilled = self.tin.fill(ingredient_id, amount)
+            self._record(
+                Technique.TRANSFER,
+                ms,
+                ms,
+                ingredient_id,
+                amount - spilled,
+                spilled=spilled,
+                vessel="shaker",
+            )
+            moved += amount - spilled
+        return moved
 
     def start_mix(self, now_ns: int) -> bool:
-        """Start shaking or stirring; False if nothing is in the glass yet."""
+        """Start shaking or stirring; False if nothing is in the shaker yet."""
         self._check_open()
-        if self.drink is None:
+        if not self.tin.total_ul:
             return False
         if not self.mixing:
             self.encounter.move_drink(DrinkState.MIXING)
@@ -224,10 +277,11 @@ class Visit:
         self.encounter.move_drink(DrinkState.READY)
 
     def serve(self, now_ns: int) -> Outcome:
-        """Hand over the drink; the guest reacts at once. Needs something in the glass."""
+        """Hand over the drink; the guest reacts at once. Needs something in the shaker."""
         self._check_open()
-        if self.drink is None:
+        if not self.tin.total_ul:
             raise InvalidTransition("nothing to serve")
+        self.end_pour(now_ns)
         self.end_mix(now_ns)
         if self.drink.state is not DrinkState.READY:
             self.encounter.move_drink(DrinkState.READY)
@@ -245,7 +299,22 @@ class Visit:
         if self.served or self.gone:
             raise InvalidTransition("this visit's drink is already served")
 
-    def _record(self, action: Technique, start: int, end: int, iid=None, amount=None) -> None:
+    def _assemble(self, now_ns: int) -> None:
+        """Back to adding ingredients: start the drink, or stop mixing it."""
+        if self.drink is None or self.drink.state is not DrinkState.ASSEMBLING:
+            self.end_mix(now_ns)
+            self.encounter.move_drink(DrinkState.ASSEMBLING)
+
+    def _record(
+        self,
+        action: Technique,
+        start: int,
+        end: int,
+        iid=None,
+        amount=None,
+        spilled=None,
+        vessel=None,
+    ) -> None:
         drink = self.drink
         drink.record(
             PreparationEvent(
@@ -255,6 +324,8 @@ class Visit:
                 end_ms=end,
                 ingredient_id=iid,
                 amount_ul=amount,
+                spilled_ul=spilled,
+                vessel_id=vessel,
             )
         )
 

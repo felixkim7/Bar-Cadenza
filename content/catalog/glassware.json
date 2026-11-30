@@ -3,18 +3,21 @@
   "glasses": [
     {
       "glass_id": "coupe",
+      "asset_id": "prop_glass_coupe_empty",
       "name": {"en": "Coupe", "ko": "쿠프 잔"},
       "capacity_ul": 180000,
       "provenance": "T012 fixture; typical capacity, glasses vary."
     },
     {
       "glass_id": "rocks",
+      "asset_id": "prop_glass_rocks_empty",
       "name": {"en": "Rocks glass", "ko": "록 글라스"},
       "capacity_ul": 300000,
       "provenance": "T012 fixture (old fashioned glass); typical capacity, glasses vary."
     },
     {
       "glass_id": "highball",
+      "asset_id": "prop_glass_highball_empty",
       "name": {"en": "Highball glass", "ko": "하이볼 잔"},
       "capacity_ul": 350000,
       "provenance": "T012 fixture; typical capacity, glasses vary."

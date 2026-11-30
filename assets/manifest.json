@@ -44,6 +44,7 @@
       "hit": [0, 0, 38, 70],
       "pivot": [19, 3],
       "liquid": [[5, 4], [33, 4], [23, 40], [15, 40]],
+      "surface": [5, 2, 28, 4],
       "state": "idle",
       "source": "ChatGPT image, supplied by the user (D023)",
       "license": "temporary test art, not for release"
@@ -69,7 +70,7 @@
       "display": [64, 160],
       "anchor": [0.5, 0.936],
       "hit": [4, 15, 56, 135],
-      "liquid": [[19, 16], [45, 16], [46, 36], [56, 60], [56, 146], [8, 146], [8, 60], [18, 36]],
+      "liquid": [[7, 70], [57, 70], [55, 100], [46, 146], [18, 146], [9, 100]],
       "state": "idle",
       "source": "ChatGPT image, supplied by the user (D023)",
       "license": "temporary test art, not for release"
@@ -107,6 +108,7 @@
       "anchor": [0.5, 0.97],
       "hit": [10, 4, 51, 106],
       "liquid": [[12, 9], [59, 9], [58, 16], [55, 21], [48, 25], [40, 28], [31, 28], [23, 25], [16, 21], [13, 16]],
+      "surface": [12, 5, 47, 5],
       "state": "empty",
       "source": "ChatGPT image, supplied by the user (D023)",
       "license": "temporary test art, not for release"
@@ -120,6 +122,7 @@
       "anchor": [0.5, 0.97],
       "hit": [8, 2, 48, 63],
       "liquid": [[11, 11], [53, 11], [53, 47], [11, 47]],
+      "surface": [9, 4, 45, 14],
       "state": "empty",
       "source": "ChatGPT image, supplied by the user (D023)",
       "license": "temporary test art, not for release"
@@ -133,6 +136,7 @@
       "anchor": [0.5, 0.963],
       "hit": [7, 5, 40, 106],
       "liquid": [[9, 8], [46, 8], [46, 98], [9, 98]],
+      "surface": [8, 6, 38, 4],
       "state": "empty",
       "source": "ChatGPT image, supplied by the user (D023)",
       "license": "temporary test art, not for release"

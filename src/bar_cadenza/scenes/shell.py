@@ -77,7 +77,6 @@ TIP_HOLD_NS = 150_000_000  # a tipped jigger empties while held over the rim
 TIP_NS = 2 * (REACH_NS + TILT_NS) + TIP_HOLD_NS  # comes over, tips, empties, goes back
 VESSELS = ("jigger", "shaker", "glass")
 TAPER_NS = 500_000_000  # overflow stops running down this long after the spilling stops
-BRIM_H = 4  # display px: the height of the jigger's opening, where its brimming liquid shows
 
 
 def _toward(value: float, on: bool, dt: int, duration: int) -> float:
@@ -507,14 +506,18 @@ class Bar:
         return asset if asset is not None and asset.pivot is not None else None
 
     def rim(self, vessel: str) -> tuple[float, float, float, float]:
-        """`vessel`'s rim (left x, right x, y) and the counter it stands on (y), in scene
-        coordinates, from the top of its manifest `liquid` outline (else its hit region)."""
+        """`vessel`'s rim (left x, right x, y), where overflow runs from, and the counter it
+        stands on (y), in scene coordinates: from its manifest `surface` oval, else the top of
+        its `liquid` outline (the shaker's tin, under the strainer), else its hit region."""
         if vessel == "glass":
             asset, rect = self.glass_place()
         else:
             asset_id = JIGGER if vessel == "jigger" else SHAKER
             asset, rect = self.app.assets.manifest.by_id[asset_id], self.homes[asset_id]
         base = rect.y + asset.anchor[1] * asset.display[1]
+        if asset.surface:
+            x, y, w, h = asset.surface
+            return rect.x + x, rect.x + x + w, rect.y + y + h / 2, base
         if asset.liquid:
             y, left, right = _liquid_rows(asset.liquid)[0]
             return rect.x + left, rect.x + right, rect.y + y, base
@@ -637,14 +640,15 @@ class Bar:
         player sees it about to overflow."""
         jigger, s = self.visit.vessels["jigger"], cam.scale
         width = brim(jigger.total_ul / jigger.capacity_ul)
-        if not width or self.tip:
+        asset = self.app.assets.manifest.by_id[JIGGER]
+        if not width or self.tip or not asset.surface:
             return
-        left, right, y, _ = self.rim("jigger")
-        box = pygame.Rect(0, 0, round((right - left) * width * s), BRIM_H * s)
-        box.center = cam.point(((left + right) / 2, y), s)
+        (x, y, w, h), place = asset.surface, self.homes[JIGGER]
+        box = pygame.Rect(0, 0, round(w * width * s), round(h * s))
+        box.center = cam.point((place.x + x + w / 2, place.y + y + h / 2), s)
         color = mixed_color(jigger.contents, self._colors())
-        pygame.draw.ellipse(dst, color, box)
-        pygame.draw.ellipse(dst, shade(color), box, s)
+        pygame.draw.ellipse(dst, shade(color), box)
+        pygame.draw.ellipse(dst, color, box.inflate(-2 * s, -2 * s))
 
     def _draw_overflow(self, dst, cam: Camera, now: int) -> None:
         """Liquid running over an overflowing vessel's rim, down both sides to the counter;
@@ -668,12 +672,16 @@ class Bar:
         app, s, glass = self.app, cam.scale, self.visit.vessels["glass"]
         asset, rect = self.glass_place()
         rows = _liquid_rows(asset.liquid) if asset.liquid else []
-        filled = filled_rows(rows, self.glass_shown_ul(now) / glass.capacity_ul)
+        shown = self.glass_shown_ul(now)
+        filled = filled_rows(rows, shown / glass.capacity_ul)
         surface = rect.y + (filled[-1][0] if filled else rows[-1][0] + 1 if rows else rect.h)
+        brimful = asset.surface if shown >= glass.capacity_ul else None  # its top oval too
+        if brimful:
+            surface = rect.y + brimful[1] + brimful[3] / 2
         dst.blit(app.assets.image(asset.asset_id, s), cam.point(rect.topleft, s))
         if filled:  # over the glass: its tinted bowl would hide liquid drawn behind it
             color = mixed_color(glass.contents, self._colors())
-            draw_liquid(dst, filled, cam.point(rect.topleft, s), s, color)
+            draw_liquid(dst, filled, cam.point(rect.topleft, s), s, color, brimful)
         return surface
 
     def _draw_gauge(self, dst, cam: Camera) -> None:

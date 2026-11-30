@@ -45,7 +45,8 @@ class Asset(_Record):
     anchor: tuple[float, float] = (0.5, 1.0)  # fraction of display placed on the scene point
     hit: tuple[int, int, int, int] | None = None  # x, y, w, h inside display; None = inert
     pivot: tuple[int, int] | None = None  # a bottle's mouth: it tilts about this point (T014)
-    liquid: tuple[tuple[int, int], ...] | None = None  # a glass's inside, rim to bottom (T014)
+    liquid: tuple[tuple[int, int], ...] | None = None  # a vessel's inside, rim to bottom (T014)
+    surface: tuple[int, int, int, int] | None = None  # x, y, w, h: its opening oval (T014)
     state: str | None = None  # expression / interaction state
     required: bool = False
     source: str = Field(min_length=1)
@@ -69,8 +70,9 @@ class Asset(_Record):
             raise ValueError("display size must be positive")
         if not all(0 <= a <= 1 for a in self.anchor):
             raise ValueError("anchor fractions must be within 0..1")
-        if self.hit and not pygame.Rect(0, 0, w, h).contains(self.hit):
-            raise ValueError("hit region must lie inside the display size")
+        for name in ("hit", "surface"):
+            if getattr(self, name) and not pygame.Rect(0, 0, w, h).contains(getattr(self, name)):
+                raise ValueError(f"{name} region must lie inside the display size")
         points = [*([self.pivot] if self.pivot else []), *(self.liquid or ())]
         if not all(0 <= x <= w and 0 <= y <= h for x, y in points):
             raise ValueError("pivot and liquid points must lie inside the display size")

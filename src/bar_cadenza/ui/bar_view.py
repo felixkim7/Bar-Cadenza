@@ -92,20 +92,27 @@ def mixed_color(contents: dict[str, int], colors: dict[str, tuple[int, int, int]
     )
 
 
-def draw_liquid(dst, rows, at, scale: int, color, alpha: int = 200) -> float | None:
-    """Draw `rows` (from filled_rows) with the glass's top-left at `at`; returns the liquid
-    surface's y on `dst`, or None when empty."""
+def draw_liquid(dst, rows, at, scale: int, color, surface=None, alpha: int = 200) -> None:
+    """Draw `rows` (from filled_rows) with the glass's top-left at `at`. A full glass also
+    fills its `surface` oval (x, y, w, h), edged. One layer, so they blend as one liquid."""
     if not rows:
-        return None
-    x0 = min(left for _, left, _ in rows)
-    width = max(right for _, _, right in rows) - x0
-    top = min(y for y, _, _ in rows)
-    layer = pygame.Surface((round(width * scale) + 1, (len(rows) + 1) * scale), pygame.SRCALPHA)
+        return
+    shapes = [(left, y, right - left, 1) for y, left, right in rows] + [surface] * bool(surface)
+    x0, y0 = min(x for x, _, _, _ in shapes), min(y for _, y, _, _ in shapes)
+    x1, y1 = max(x + w for x, _, w, _ in shapes), max(y + h for _, y, _, h in shapes)
+    size = (round((x1 - x0) * scale) + 1, round((y1 - y0) * scale) + 1)
+    layer = pygame.Surface(size, pygame.SRCALPHA)
+
+    def box(x, y, w, h):
+        return ((x - x0) * scale, (y - y0) * scale, w * scale, h * scale)
+
     for y, left, right in rows:
-        box = ((left - x0) * scale, (y - top) * scale, (right - left) * scale, scale)
-        pygame.draw.rect(layer, (*color, alpha), box)
-    dst.blit(layer, (at[0] + x0 * scale, at[1] + top * scale))
-    return at[1] + top * scale
+        pygame.draw.rect(layer, (*color, alpha), box(left, y, right - left, 1))
+    if surface:
+        oval = pygame.Rect(box(*surface))  # edged as a ring: a thin outline breaks up
+        pygame.draw.ellipse(layer, (*shade(color), alpha), oval)
+        pygame.draw.ellipse(layer, (*color, alpha), oval.inflate(-2 * scale, -2 * scale))
+    dst.blit(layer, (at[0] + x0 * scale, at[1] + y0 * scale))
 
 
 BRIM_FROM = 0.9  # an opaque vessel this full shows its liquid at the rim

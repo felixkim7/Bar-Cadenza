@@ -12,6 +12,7 @@ from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
     POUR_ANCHOR,
     REACH_NS,
+    SHAKER,
     TAPER_NS,
     TILT_NS,
     TIP_HOLD_NS,
@@ -27,6 +28,7 @@ from bar_cadenza.ui.bar_view import (
     ZOOM,
     Camera,
     brim,
+    draw_liquid,
     filled_rows,
     liquid_rows,
     mixed_color,
@@ -262,6 +264,25 @@ def test_a_click_tips_the_jigger_over_the_vessel_and_puts_it_back(new_app):
 def test_a_nearly_full_jigger_brims_and_a_puddle_grows_with_the_spill():
     assert brim(0.85) == 0 and brim(0.9) == 0.5 and brim(1) == 1 == brim(1.2)
     assert puddle_width(0) == 16 and puddle_width(20_000) == 46 and puddle_width(10**7) == 110
+
+
+def test_a_full_glass_fills_its_top_oval_too():
+    rows = [(10, 2, 18), (11, 3, 17)]
+    for oval, filled in ((None, False), ((0, 4, 20, 6), True)):
+        dst = pygame.Surface((20, 12))
+        draw_liquid(dst, rows, (0, 0), 1, (200, 0, 0), oval)
+        assert (dst.get_at((10, 7))[0] > 0) is filled  # above the rows, inside the oval
+        assert dst.get_at((10, 11))[0] > 0
+
+
+def test_overflow_runs_from_the_opening_and_the_shaker_tin_under_its_strainer(new_app):
+    bar = bar_at(new_app)
+    left, right, y, _ = bar.rim("shaker")
+    home = bar.homes[SHAKER]
+    assert (left - home.x, right - home.x, y - home.y) == pytest.approx((7, 57, 70), abs=0.1)
+    asset, rect = bar.glass_place()
+    x, top, w, h = asset.surface
+    assert bar.rim("glass")[:3] == (rect.x + x, rect.x + x + w, rect.y + top + h / 2)
 
 
 def test_the_visit_knows_what_overflowed_each_vessel(catalogue):

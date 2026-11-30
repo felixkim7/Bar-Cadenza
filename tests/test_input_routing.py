@@ -33,6 +33,11 @@ def up(pos):
     return E(pygame.MOUSEBUTTONUP, pos=pos, button=1)
 
 
+def wiggle(pos, k):
+    """The pointer's k-th position shaking up and down by 40 px around `pos`."""
+    return E(pygame.MOUSEMOTION, pos=(pos[0], pos[1] + (40 if k % 2 else -40)))
+
+
 @pytest.fixture
 def router():
     buttons = ButtonList([("serve", "Serve"), ("close", "Close")], 900, 100)
@@ -134,20 +139,25 @@ def test_time_runs_while_typing_mixing_and_waiting_and_talk_spans_mixing_and_ser
     scene = bar.scene
     fill(bar)
     assert scene.visit.drink_ul == 2_000 and scene.camera().zoom == 1
-    bar.frame([down(scene.mix_rect.center)], 0)
+    center = scene.mix_rect.center
+    bar.frame([down(center)], 0)
     t0 = bar.sim.sim_ns
     for ch in "잔":
-        bar.frame([text(ch)], 100 * MS)
-    bar.frame([key(pygame.K_RETURN)], 100 * MS)  # send while mixing
+        bar.frame([text(ch), wiggle(center, 1)], 100 * MS)
+    bar.frame([key(pygame.K_RETURN), wiggle(center, 2)], 100 * MS)  # send while shaking
     assert scene.encounter.talk is Talk.REQUEST_PENDING
     assert scene.visit.drink.state is DrinkState.MIXING
-    for _ in range(16):
-        bar.frame([], 100 * MS)  # her reply arrives while still mixing
+    for k in range(3, 19):
+        bar.frame([wiggle(center, k)], 100 * MS)  # her reply arrives while still shaking
     assert scene.visit.lines[-1].speaker == "guest"
     assert scene.encounter.talk is Talk.AWAITING_PLAYER
     bar.frame([up((1200, 20))], 0)  # release far outside the tool
     assert bar.sim.sim_ns - t0 == 1_800 * MS
-    assert scene.visit.mixed_ms(bar.sim.sim_ns) == 1_800 and scene.router.captured is None
+    shake = scene.visit.drink.events[-1]
+    assert (shake.start_ms, shake.end_ms) == (t0 // MS, t0 // MS + 1_800)  # held 1.8 s
+    # shaking: from the first turn (t0) to the last (the 17th position, 1.6 s later)
+    assert scene.visit.mixed_ms(bar.sim.sim_ns) == 1_600 and scene.router.captured is None
+    assert scene.notice == "bar.shaken"
     click(bar, "serve")
     assert scene.visit.drink.state is DrinkState.SERVED and scene.notice == "bar.served"
     bar.frame([text("또"), key(pygame.K_RETURN)], 0)  # talk continues after serving
@@ -197,7 +207,7 @@ def test_window_drag_stall_adds_no_time(bar):
 def test_mixing_needs_an_ingredient_and_close_ends_the_encounter(bar):
     scene = bar.scene
     bar.frame([down(scene.mix_rect.center), up(scene.mix_rect.center)], 0)
-    assert scene.notice == "bar.need_ingredient" and not scene.encounter.drinks
+    assert scene.notice == "bar.shaker_empty" and not scene.encounter.drinks
     encounter = scene.encounter
     click(bar, "close")
     assert encounter.closed and encounter.talk is Talk.CLOSED

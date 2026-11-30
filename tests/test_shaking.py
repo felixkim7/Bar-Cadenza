@@ -1,0 +1,252 @@
+"""T015: shaking. Slow, fast, short and long shakes record distinct metrics on both axes (up/
+down, and front/back = left/right on screen); holding still, jitter or a jump of the pointer
+is not shaking; the same shake measures the same at every frame rate; the style (pattern,
+levels, strength) is read from what was done; in the game the shaker lifts, a meter shows
+how hard, and the clock and conversation keep running."""
+
+import math
+
+import pygame
+import pytest
+
+from bar_cadenza.domain.catalogue import Technique
+from bar_cadenza.domain.session import Session
+from bar_cadenza.scenes.shell import SHAKE_LIFT, Bar
+from bar_cadenza.systems.shaking import MAX_STROKE, Shake, style
+
+S = 1_000_000_000
+MS = 1_000_000
+E = pygame.event.Event
+AT = (790, 500)
+FPS = [30, 60, 144, 240]
+
+
+def up_down(hz, reach):
+    return lambda t: (AT[0], AT[1] + reach * math.sin(2 * math.pi * hz * t))
+
+
+def front_back(hz, reach):
+    return lambda t: (AT[0] + reach * math.sin(2 * math.pi * hz * t), AT[1])
+
+
+def circle(hz, radius):
+    w = 2 * math.pi * hz
+    return lambda t: (AT[0] + radius * math.cos(w * t), AT[1] + radius * math.sin(w * t))
+
+
+def levels(n, hz=3, reach=60):
+    """Front/back throws; each throw forward turns at the next of `n` heights, 50 px apart."""
+
+    def at(t):
+        phase = t * hz
+        height = (int(phase) % n - (n - 1) / 2) * 50
+        swing = math.sin(2 * math.pi * phase)
+        return (AT[0] + reach * swing, AT[1] + height * max(0.0, swing))
+
+    return at
+
+
+def shaken(path, seconds, fps=60) -> Shake:
+    """`path` (a point at t seconds) sampled once a frame, as the pointer would be."""
+    shake = Shake(path(0), 0)
+    for k in range(1, round(seconds * fps) + 1):
+        shake.move(path(k / fps), k * S // fps)
+    return shake
+
+
+def test_slow_fast_short_and_long_shakes_record_distinct_metrics():
+    slow, fast = shaken(up_down(2, 30), 4), shaken(up_down(5, 60), 4)
+    short, long = shaken(up_down(3, 50), 1.5), shaken(up_down(3, 50), 6)
+    assert slow.intensity < 0.25 < 0.75 < fast.intensity  # how hard
+    m = {
+        name: s.metrics() for name, s in dict(slow=slow, fast=fast, short=short, long=long).items()
+    }
+    assert m["slow"].strokes_up_down == 16 and m["fast"].strokes_up_down == 40  # how many
+    assert m["slow"].reach_up_down == pytest.approx(60, abs=1)  # how far
+    assert m["fast"].reach_up_down == pytest.approx(120, abs=1)
+    assert m["short"].active_ms < 1_500 < 5_500 < m["long"].active_ms  # how long
+    assert short.intensity == pytest.approx(long.intensity, abs=0.02)  # same pace
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        lambda t: AT,  # held still
+        lambda t: (AT[0] + 5 * math.sin(40 * t), AT[1] + 5 * math.cos(33 * t)),  # a shaky hand
+        lambda t: (AT[0] + 40 * t, AT[1] - 30 * t),  # drifting one way
+    ],
+)
+def test_no_back_and_forth_is_no_shaking(path):
+    shake = shaken(path, 3)
+    m = shake.metrics()
+    assert (m.active_ms, m.strokes_up_down, m.strokes_front_back, shake.intensity) == (0, 0, 0, 0)
+
+
+def test_a_jump_of_the_pointer_or_a_wild_flick_does_not_dominate():
+    steady = shaken(up_down(3, 50), 3)
+    jumped = Shake(AT, 0)
+    for k in range(1, 181):  # the same shake, but the pointer jumps 600 px away and back
+        x, y = up_down(3, 50)(k / 60)
+        jumped.move((x + 600, y) if k in (90, 91) else (x, y), k * S // 60)
+    assert jumped.metrics().strokes_front_back == 0  # the jump is no stroke
+    assert jumped.intensity == pytest.approx(steady.intensity, abs=0.05)
+    flick = Shake(AT, 0)  # one huge throw in the middle of a gentle shake counts as MAX_STROKE
+    for k in range(1, 181):
+        x, y = up_down(2, 20)(k / 60)
+        flick.move((x, y - 230) if k == 90 else (x, y), k * S // 60)
+    assert max(flick.up_down.strokes()) == MAX_STROKE
+    assert flick.intensity < 0.3
+
+
+@pytest.mark.parametrize(
+    ("path", "seconds"),
+    [(up_down(3, 50), 4), (front_back(3, 50), 4), (circle(2, 50), 4), (levels(3), 4)],
+)
+def test_the_same_shake_measures_the_same_at_every_frame_rate(path, seconds):
+    runs = {fps: shaken(path, seconds, fps) for fps in FPS}
+    base, base_m = runs[60], runs[60].metrics()
+    for fps, shake in runs.items():
+        m = shake.metrics()
+        assert (m.strokes_up_down, m.strokes_front_back, m.levels) == (
+            base_m.strokes_up_down,
+            base_m.strokes_front_back,
+            base_m.levels,
+        ), fps
+        # the first and last strokes each fall on a frame: two frames at 30 fps
+        assert abs(m.active_ms - base_m.active_ms) <= 2 * 1_000 // 30, fps
+        assert shake.intensity == pytest.approx(base.intensity, rel=0.1), fps
+        assert style(m, shake.intensity) == style(base_m, base.intensity), fps
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        (up_down(3, 50), ("up_down", 0, "standard")),
+        (front_back(3, 50), ("front_back", 0, "standard")),
+        (up_down(2, 25), ("up_down", 0, "gentle")),
+        (front_back(5, 60), ("front_back", 0, "vigorous")),
+        (circle(2, 50), ("circular", 0, "standard")),
+        (levels(2), ("front_back", 2, "standard")),
+        (levels(3), ("front_back", 3, "standard")),
+        (
+            lambda t: (
+                AT[0] + 60 * math.sin(6 * math.pi * t),
+                AT[1] + 50 * math.sin(6 * math.pi * t),
+            ),
+            ("diagonal", 0, "vigorous"),  # both axes add up
+        ),
+    ],
+)
+def test_the_style_is_read_from_what_was_done(path, expected):
+    shake = shaken(path, 4)
+    assert style(shake.metrics(), shake.intensity) == expected
+
+
+def test_the_live_meter_follows_the_last_second():
+    shake = shaken(up_down(3, 50), 2)
+    assert shake.intensity_now(2 * S) == pytest.approx(shake.intensity, abs=0.1)
+    assert shake.intensity_now(4 * S) == 0  # stopped: the meter falls back
+
+
+# --- in the game ---
+
+
+def bar_with_drink(app, lang="en") -> Bar:
+    """The bar, with gin poured straight into the shaker for 1 s."""
+    app.session = Session(language=lang)
+    app.go(Bar(app))
+    bar = app.scene
+    for name in ("row:gin", "vessel:shaker"):
+        tap(app, app.scene.router.holds[name].center)
+    pour = bar.router.holds["pour"].center
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pour, button=1)], 0)
+    app.frame([], S)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=pour, button=1)], 0)
+    tap(app, finish_button(bar))
+    app.frame([], S // 2)  # the view zooms back out
+    return bar
+
+
+def tap(app, pos):
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pos, button=1)], 0)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=pos, button=1)], 0)
+
+
+def finish_button(bar):
+    return bar.buttons.rects()[[a for a, _ in bar.buttons.items].index("finish")].center
+
+
+def shake_in_game(app, path, seconds, fps=60, release=True):
+    """Press the shaker, then move the pointer along `path` (offset from where it was
+    pressed) once a frame at `fps`."""
+    center = app.scene.mix_rect.center
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=center, button=1)], 0)
+    for k in range(1, round(seconds * fps) + 1):
+        x, y = path(k / fps)
+        at = (round(center[0] + x - AT[0]), round(center[1] + y - AT[1]))
+        app.frame([E(pygame.MOUSEMOTION, pos=at)], S // fps)
+    if release:
+        app.frame([E(pygame.MOUSEBUTTONUP, pos=center, button=1)], 0)
+
+
+def test_the_shaker_lifts_follows_the_pointer_and_is_set_down_with_how_it_was_shaken(new_app):
+    app = new_app
+    bar = bar_with_drink(app)
+    shake_in_game(app, up_down(3, 50), 2, release=False)
+    shake = bar.visit.shake
+    assert shake is not None and bar.router.captured == "vessel:shaker"
+    dx, dy = bar.shake_offset()
+    assert dx == 0 and -50 - SHAKE_LIFT <= dy <= 10 - SHAKE_LIFT  # lifted, following
+    assert bar.tool_label("shaker", app.sim.sim_ns).startswith("Shaking 1.")
+    assert "Up–down" in bar.tool_label("shaker", app.sim.sim_ns)
+    assert shake.intensity_now(app.sim.sim_ns) > 0.3  # the meter is up
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=(1200, 20), button=1)], 0)
+    event = bar.visit.drink.events[-1]
+    assert event.action is Technique.SHAKE and event.shake.strokes_up_down >= 10
+    assert bar.visit.shake is None and bar.notice == "bar.shaken"
+    assert bar.status_lines(app.sim.sim_ns)[-1].startswith("Shaken 1.")
+
+
+def test_holding_the_shaker_still_records_nothing(new_app):
+    app = new_app
+    bar = bar_with_drink(app, "ko")
+    events = len(bar.visit.drink.events)
+    shake_in_game(app, lambda t: AT, 2)
+    assert len(bar.visit.drink.events) == events and bar.visit.mixed_ms(app.sim.sim_ns) == 0
+    assert bar.notice == "bar.not_shaken"
+
+
+@pytest.mark.parametrize("fps", FPS)
+def test_a_shake_in_the_game_records_the_same_at_every_frame_rate(new_app, fps):
+    app = new_app
+    bar = bar_with_drink(app)
+    shake_in_game(app, levels(2), 3, fps)
+    event = bar.visit.drink.events[-1]
+    m = event.shake
+    assert (m.strokes_front_back, m.levels) == (18, 2)
+    assert 2_650 <= m.active_ms <= 2_850 and 0.5 <= event.intensity <= 0.7
+    assert style(m, event.intensity) == ("front_back", 2, "standard")
+
+
+def test_holding_the_glass_stirs_it_until_t016(new_app):
+    app = new_app
+    app.session = Session(language="en")
+    app.go(Bar(app))
+    bar = app.scene
+    for name in ("row:lemon_juice", "vessel:glass"):
+        tap(app, bar.router.holds[name].center)
+    pour = bar.router.holds["pour"].center
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pour, button=1)], 0)
+    app.frame([], S)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=pour, button=1)], 0)
+    tap(app, finish_button(bar))
+    app.frame([], S // 2)
+    glass = bar.vessel_rects()["glass"].center
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=glass, button=1)], 0)
+    app.frame([], S)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=glass, button=1)], 0)
+    event = bar.visit.drink.events[-1]
+    assert event.action is Technique.STIR and event.end_ms - event.start_ms == 1_000
+    assert bar.visit.mixed_ms(app.sim.sim_ns, Technique.STIR) == 1_000
+    tap(app, bar.mix_rect.center)  # the shaker is empty: nothing to shake
+    assert bar.notice == "bar.shaker_empty"

@@ -59,7 +59,7 @@ All new art follows this. The current images are temporary drafts and are not re
 
 ### Code-drawn states (not assets)
 - The hover and selection outline in Whiskey Sour, with the tool name.
-- The held-shaker hop, until a `shaker_active` sprite exists.
+- The held shaker lifting and following the pointer while shaken (T015, B016), and its intensity meter. The whole shaker image is used until the user supplies the shaker's parts (tin, strainer, cap) so pours can go into the open tin.
 - The missing-asset placeholder.
 - The pour view (T014, D028): the zoom, the bottle's move and tilt (the upright art rotated about its pivot), the pour stream and the liquid in a glass, in each ingredient's colour; overflow running down a vessel, its puddle on the counter and a brimming jigger's or full glass's surface. The user may replace the stream and liquid with art later.
 

@@ -87,6 +87,20 @@ def _move[S: StrEnum](moves: dict[S, set[S]], current: S, target: S) -> S:
     return target
 
 
+class ShakeMetrics(Record):
+    """What a shake did (T015, B016), seen from the bartender's side: up/down on screen is
+    up/down, left/right is front/back. A stroke is one throw that turns back; lengths are in
+    logical px. Observations only, judged later (T019)."""
+
+    active_ms: int = Field(ge=0)  # time between strokes, pauses left out
+    strokes_up_down: int = Field(ge=0)
+    strokes_front_back: int = Field(ge=0)
+    reach_up_down: float = Field(ge=0)  # mean stroke length
+    reach_front_back: float = Field(ge=0)
+    circularity: float = Field(ge=0, le=1)  # 1: round loops, 0: straight strokes
+    levels: int = Field(ge=0)  # how many heights the front/back strokes turn at
+
+
 class PreparationEvent(Record):
     """One observed action on a drink, in simulation ms. Observations only: recipe targets are
     never copied in as actuals (DATA_MODELS)."""
@@ -101,6 +115,7 @@ class PreparationEvent(Record):
     vessel_id: ID | None = None  # where it went: the jigger, the shaker or the glass
     rotations: float | None = Field(default=None, ge=0)  # stirring
     intensity: float | None = Field(default=None, ge=0, le=1)  # shaking
+    shake: ShakeMetrics | None = None  # shaking (T015)
 
     @model_validator(mode="after")
     def _valid(self) -> "PreparationEvent":

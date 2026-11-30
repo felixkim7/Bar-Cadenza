@@ -120,8 +120,8 @@ def test_any_vessel_can_be_poured_into_and_the_jigger_tipped_into_any(catalogue)
     v.finish_pour(S)
     assert v.target is None and v.bottle is None
     assert v.vessels["glass"].contents == {"lemon_juice": 20_000}
-    assert v.start_mix(S)  # the drink is in the glass
-    v.end_mix(2 * S)
+    assert v.start_stir(S)  # the drink is in the glass: hold the glass to stir it (T015)
+    v.end_stir(2 * S)
     v.pick_bottle("gin")
     v.aim("jigger")
     v.start_pour(2 * S)

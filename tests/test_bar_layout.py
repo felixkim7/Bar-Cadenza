@@ -1,4 +1,4 @@
-"""T009: the composed bar keeps tools clear of the panels, and its text fits in ko and en."""
+"""T009/T013: the composed bar keeps tools clear of the panels, and its text fits in ko and en."""
 
 import pygame
 import pytest
@@ -17,6 +17,18 @@ from bar_cadenza.scenes.shell import (
 )
 
 FOCUS_MARKER = 40  # ButtonList draws its focus triangle inside this margin
+NOTICES = [
+    "need_ingredient",
+    "added",
+    "all_added",
+    "served",
+    "recipe_locked",
+    "already_served",
+    "no_guest",
+    "guest_left",
+    "mood.pleased",
+    "mood.disappointed",
+]
 
 
 def open_bar(app, lang):
@@ -36,7 +48,8 @@ def test_panels_buttons_and_typing_never_cover_a_tool(new_app):
     assert tools.keys() == TOOLS.keys()
     for asset, hit in tools.values():
         assert asset.layer == "props" and hit.collidelist(ui) == -1, asset.asset_id
-    assert bar.stir_rect == tools["prop_shaker_idle"][1]  # hold the shaker itself to mix
+    assert bar.mix_rect == tools["prop_shaker_idle"][1]  # hold the shaker itself to mix
+    assert all(r.collidelist([RECIPE_RECT, FIELD_RECT]) == -1 for r in bar.buttons.rects())
 
 
 @pytest.mark.parametrize("lang", ["ko", "en"])
@@ -49,25 +62,39 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
     assert app.font.size(t("bar.transcript"))[0] <= TRANSCRIPT_RECT.width - 2 * PAD
 
     width = RECIPE_RECT.width - 2 * PAD
-    rows = [(font, _wrapped(font, text, width)) for font, _, text in recipe_lines(app)]
-    assert (
-        sum(font.get_linesize() * len(lines) for font, lines in rows)
-        <= RECIPE_RECT.height - 2 * PAD
-    )
-    assert all(font.size(line)[0] <= width for font, lines in rows for line in lines)
+    bar.visit.available = list(app.catalogue.recipes)  # every recipe, locked ones too
+    for recipe_id in [*app.catalogue.recipes, None]:
+        if recipe_id:
+            bar.visit.recipe_id = recipe_id
+        lines = recipe_lines(app, bar.visit if recipe_id else None)  # None: no guest tonight
+        rows = [(font, _wrapped(font, text, width)) for font, _, text in lines]
+        height = sum(font.get_linesize() * len(lines) for font, lines in rows)
+        assert height <= RECIPE_RECT.height - 2 * PAD, recipe_id
+        assert all(font.size(line)[0] <= width for font, lines in rows for line in lines)
 
+    name = bar.guest_name()
     longest = {"phase": "departing", "drink": "assembling", "talk": "response_available"}
+    drinks = [getattr(r.name, lang) for r in app.catalogue.recipes.values()]
     tags = [  # one-line labels on plates across the top or above a tool
         t("bar.state", **longest, input="text_entry"),
-        f"{t('bar.prop_shaker')} · {t('bar.stir')} · {t('bar.stirred', seconds='999.9')}",
-        t("bar.shift_time", time="99:59"),
-        t("bar.need_ingredient"),
-        t("bar.added"),
-        t("bar.served"),
+        *(
+            f"{t('bar.prop_shaker')} · {t(f'bar.hold.{m}')} · {t('bar.mixed', seconds='999.9')}"
+            for m in ("shake", "stir")
+        ),
+        *(t("bar.served_glass", drink=drink) for drink in drinks),
     ]
     assert all(small.size(text)[0] + 16 <= 1280 for text in tags)
+    # Status lines sit between the conversation and the recipe card without covering them.
+    gap = RECIPE_RECT.left - TRANSCRIPT_RECT.right
+    status = [t("bar.shift_time", time="99:59"), t("save.done"), t("save.failed")]
+    status += [t(f"bar.{k}", name=name) for k in NOTICES]
+    assert all(small.size(text)[0] + 16 <= gap for text in status), status
 
-    message = t("bar.you", text="오늘은 좀 긴 하루였어요, 그래도 여기 오니까 마음이 놓이네요. " * 3)
+    message = t(
+        "bar.guest",
+        name=name,
+        text="오늘은 좀 긴 하루였어요, 그래도 여기 오니까 마음이 놓이네요. " * 3,
+    )
     lines = _wrapped(small, message, TRANSCRIPT_RECT.width - 2 * PAD)
     assert len(lines) > 1 and all(
         small.size(line)[0] <= TRANSCRIPT_RECT.width - 2 * PAD for line in lines

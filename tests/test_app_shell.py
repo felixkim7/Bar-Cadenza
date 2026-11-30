@@ -137,10 +137,11 @@ def test_shift_boundaries_save_and_continue_restores_language_and_shift(app, lan
     assert app.scene.notice == "save.done" and load_save(app.save_path) == Session(lang, 1)
     click(app, "open")
     click(app, "close")  # the shift is over: a reload starts shift 2
-    assert app.scene.notice == "save.done" and load_save(app.save_path) == Session(lang, 2)
+    saved = Session(lang, 2, visited={"shift1-margot_hale"})  # closing ended her visit
+    assert app.scene.notice == "save.done" and load_save(app.save_path) == saved
     click(app, "menu")
     click(app, "continue")
-    assert isinstance(app.scene, PreShift) and app.session == Session(lang, 2)
+    assert isinstance(app.scene, PreShift) and app.session == saved
 
 
 def test_continue_reports_an_unreadable_save_and_leaves_it(app):

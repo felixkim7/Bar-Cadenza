@@ -1,4 +1,5 @@
-"""T011: save round trip, schema version, missing/damaged/newer saves and failed writes."""
+"""T011: save round trip, schema version, missing/damaged/newer saves and failed writes.
+T013: finished visits are stored once per encounter."""
 
 import os
 import sqlite3
@@ -6,6 +7,7 @@ import stat
 
 import pytest
 
+from bar_cadenza.domain.encounter import Outcome, VisitRecord
 from bar_cadenza.domain.session import Session
 from bar_cadenza.persistence import saves
 from bar_cadenza.persistence.saves import (
@@ -14,8 +16,11 @@ from bar_cadenza.persistence.saves import (
     create_save,
     latest_save,
     load_save,
+    record_visit,
     write_save,
 )
+
+VISIT = VisitRecord("shift1-margot_hale", 1, "margot_hale", "bees_knees", Outcome.PLEASED)
 
 
 def rows(path, sql):
@@ -161,4 +166,48 @@ def test_only_the_listed_fields_are_stored(tmp_path, monkeypatch):
     assert columns == {
         "progress": ["save_id", "shift"],
         "saves": ["save_id", "language", "content_version", "created_at", "updated_at"],
+        "visits": [
+            "encounter_id",
+            "save_id",
+            "shift",
+            "character_id",
+            "recipe_id",
+            "outcome",
+            "finished_at",
+        ],
     }
+
+
+def test_a_finished_visit_is_stored_once_and_comes_back_on_load(tmp_path):
+    path = create_save(tmp_path, Session("ko"))
+    assert record_visit(path, VISIT) is True
+    assert record_visit(path, VISIT) is False  # a repeat changes nothing
+    assert rows(path, "SELECT encounter_id, shift, recipe_id, outcome FROM visits") == [
+        ("shift1-margot_hale", 1, "bees_knees", "pleased")
+    ]
+    assert load_save(path) == Session("ko", visited={"shift1-margot_hale"})
+    unserved = VisitRecord("shift2-margot_hale", 2, "margot_hale", None, Outcome.NOT_SERVED)
+    record_visit(path, unserved)
+    assert load_save(path).visited == {"shift1-margot_hale", "shift2-margot_hale"}
+
+
+def test_a_t011_save_gains_the_visits_table_on_load(tmp_path, monkeypatch):
+    monkeypatch.setattr(saves, "MIGRATIONS", saves.MIGRATIONS[:1])
+    monkeypatch.setattr(saves, "SCHEMA_VERSION", 1)
+    path = create_save(tmp_path, Session("en", shift=4))  # as T011 wrote it
+    monkeypatch.undo()
+    assert rows(path, "PRAGMA user_version") == [(1,)]
+    assert load_save(path) == Session("en", shift=4)
+    assert rows(path, "PRAGMA user_version") == [(SCHEMA_VERSION,)]
+    assert record_visit(path, VISIT) and load_save(path).visited == {VISIT.encounter_id}
+
+
+def test_a_visit_that_cannot_be_stored_fails_and_changes_nothing(tmp_path):
+    path = create_save(tmp_path, Session("ko", shift=2))
+    stamp = rows(path, "SELECT updated_at FROM saves")
+    bad = VisitRecord("shift0-x", 0, "x", None, Outcome.NOT_SERVED)  # refused by the schema
+    with pytest.raises(SaveError) as caught:
+        record_visit(path, bad)
+    assert caught.value.reason == "failed"
+    assert rows(path, "SELECT count(*) FROM visits") == [(0,)]
+    assert rows(path, "SELECT updated_at FROM saves") == stamp

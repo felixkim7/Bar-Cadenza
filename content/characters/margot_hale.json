@@ -30,5 +30,63 @@
       "portrait_id": "character_test_patron_neutral",
       "provenance": "Provisional authored guest (T012), written to match the user's temporary patron art. Name, age and story are proposals for the user to review."
     }
+  ],
+  "visits": [
+    {
+      "visit_id": "margot_hale_first_visit",
+      "character_id": "margot_hale",
+      "revealed": {
+        "likes": ["citrus"],
+        "dislikes": ["bitter"],
+        "favorite_spirits": ["gin"]
+      },
+      "before_serving": [
+        {
+          "en": "Double shift on the switchboard. Eleven hours of \"Hold, please\" and \"Connecting you now.\"",
+          "ko": "교환대에서 두 교대를 연달아 했어요. 열한 시간 내내 \"잠시만요\", \"연결해 드릴게요\"만 했죠."
+        },
+        {
+          "en": "Everyone is in a hurry and nobody says thank you. You'd think I was part of the wiring.",
+          "ko": "다들 급하고, 고맙다는 사람은 없어요. 제가 배선의 일부인 줄 아나 봐요."
+        },
+        {
+          "en": "I sewed this dress myself, you know. Three Sundays. It's the one thing I made this week that I'm proud of.",
+          "ko": "이 드레스, 제가 직접 지었어요. 일요일 세 번이 걸렸죠. 이번 주에 만든 것 중에 자랑스러운 건 이것뿐이에요."
+        }
+      ],
+      "waiting": {
+        "en": "Take your time. I'm not going anywhere until I've had that drink.",
+        "ko": "천천히 하세요. 그 한 잔 마시기 전엔 아무 데도 안 가요."
+      },
+      "reactions": {
+        "pleased": {
+          "en": "Oh, that's lovely. Bright, just like I asked. You were listening.",
+          "ko": "어머, 좋네요. 부탁한 대로 상큼해요. 제 말을 잘 들어 주셨네요."
+        },
+        "poor_fit": {
+          "en": "Hm. It's nicely made, but it isn't quite what I asked for.",
+          "ko": "음. 잘 만들긴 했는데, 제가 부탁한 거랑은 좀 다르네요."
+        },
+        "unfinished": {
+          "en": "Hm. It tastes like it isn't quite finished.",
+          "ko": "음. 아직 덜 된 맛이 나네요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "Sometimes I think about opening a little dress shop. Then I remember the rent, and I put the headset back on.",
+          "ko": "가끔 작은 양장점을 열면 어떨까 생각해요. 그러다 월세가 떠오르면, 다시 헤드셋을 쓰죠."
+        },
+        {
+          "en": "Thank you for listening. It's nice to talk to someone who doesn't put me on hold.",
+          "ko": "들어 주셔서 고마워요. 저를 대기시키지 않는 사람이랑 얘기하니 좋네요."
+        }
+      ],
+      "farewell": {
+        "en": "I should catch the last streetcar home. Good night, and thank you.",
+        "ko": "막차 끊기기 전에 들어가 봐야겠어요. 좋은 밤 보내세요, 고마웠어요."
+      },
+      "provenance": "Provisional offline script (T013) for the user to review. Replies follow in order, whatever the player types; live dialogue comes with T024-T026."
+    }
   ]
 }

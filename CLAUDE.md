@@ -17,7 +17,7 @@ Read only relevant detail documents; do not load the whole pack every turn.
 - Conversations may continue during preparation and after serving.
 - Score conversation as well as drinks; precise rubric and weights are provisional until calibrated.
 - Follow docs/ART_DIRECTION.md: Western flat-color cartoon people/props, painted animation backgrounds, limited Art Deco influence. Oxblood/burgundy/navy/charcoal; emerald sparingly.
-- 1920s–1930s speakeasy mood is confirmed. Strict historical accuracy is an open choice.
+- 1920s–1930s Prohibition speakeasy look and atmosphere is confirmed. Guests' stories, drinks and brands may be modern, up to the present day; no period-accuracy check (D027).
 
 ## Work procedure
 - Implement one task at a time in dependency order. No independent agent delegation unless the user requests it.

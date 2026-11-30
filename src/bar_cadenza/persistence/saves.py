@@ -1,4 +1,5 @@
-"""Save files (T011): SQLite schema and migrations, metadata/language and a minimal snapshot.
+"""Save files (T011): SQLite schema and migrations, metadata/language and a minimal snapshot;
+finished visits since T013.
 
 Each new game is its own file in the per-user saves folder, so a damaged or newer-version
 save is never overwritten by another game. Every operation is one transaction: a failure
@@ -15,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+from bar_cadenza.domain.encounter import VisitRecord
 from bar_cadenza.domain.session import Session
 
 SUFFIX = ".sqlite3"
@@ -33,6 +35,17 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
         """CREATE TABLE progress (
             save_id TEXT PRIMARY KEY REFERENCES saves (save_id),
             shift INTEGER NOT NULL CHECK (shift >= 1)
+        ) STRICT""",
+    ),
+    (  # T013: finished visits, one row per encounter
+        """CREATE TABLE visits (
+            encounter_id TEXT PRIMARY KEY,
+            save_id TEXT NOT NULL REFERENCES saves (save_id),
+            shift INTEGER NOT NULL CHECK (shift >= 1),
+            character_id TEXT NOT NULL,
+            recipe_id TEXT,
+            outcome TEXT NOT NULL,
+            finished_at TEXT NOT NULL
         ) STRICT""",
     ),
 )
@@ -89,9 +102,37 @@ def load_save(path: Path) -> Session:
             if len(rows) != 1:
                 raise SaveError("unreadable", path, f"expected one save record, found {len(rows)}")
             language, shift = rows[0]
-            return Session(language=language, shift=shift)
+            visited = {eid for (eid,) in db.execute("SELECT encounter_id FROM visits")}
+            return Session(language=language, shift=shift, visited=visited)
     except (OSError, sqlite3.Error, ValueError) as exc:  # ValueError: a value Session refuses
         raise SaveError("unreadable", path, exc) from exc
+
+
+def record_visit(path: Path, visit: VisitRecord) -> bool:
+    """Store a finished visit once (DATA_MODELS: idempotent, keyed by encounter_id). Returns
+    False if it was already stored, which changes nothing."""
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            now = datetime.now(UTC).isoformat(timespec="seconds")
+            row = (
+                visit.encounter_id,
+                visit.shift,
+                visit.character_id,
+                visit.recipe_id,
+                visit.outcome.value,
+                now,
+            )
+            added = db.execute(
+                "INSERT INTO visits VALUES (?, (SELECT save_id FROM saves), ?, ?, ?, ?, ?)"
+                " ON CONFLICT (encounter_id) DO NOTHING",
+                row,
+            ).rowcount
+            if added:
+                db.execute("UPDATE saves SET updated_at = ?", (now,))
+            return added == 1
+    except (OSError, sqlite3.Error) as exc:
+        raise SaveError("failed", path, exc) from exc
 
 
 def write_save(path: Path, session: Session) -> None:

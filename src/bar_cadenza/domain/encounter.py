@@ -186,6 +186,26 @@ class Order(Record):
             raise InvalidOrder(f"order {self.order_id}: " + "; ".join(problems))
 
 
+class Outcome(StrEnum):
+    """How a visit's drink went. T013 sets it with a simple check; T019 evaluates properly."""
+
+    PLEASED = "pleased"
+    POOR_FIT = "poor_fit"
+    UNFINISHED = "unfinished"
+    NOT_SERVED = "not_served"
+
+
+@dataclass(frozen=True)
+class VisitRecord:
+    """A finished visit as it is saved (T013), keyed by its encounter."""
+
+    encounter_id: str
+    shift: int
+    character_id: str
+    recipe_id: str | None  # what was served; None if nothing was
+    outcome: Outcome
+
+
 @dataclass
 class Encounter:
     """One visit. `revision` changes on every player turn and on close; a reply carrying an

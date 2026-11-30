@@ -17,12 +17,14 @@ from bar_cadenza.app.assets import AssetError, AssetStore, Manifest, load_manife
 from bar_cadenza.app.clock import NS_PER_S, SimClock
 from bar_cadenza.app.paths import resource_root, user_data_dir
 from bar_cadenza.domain.catalogue import Catalogue, ContentError, build_catalogue
+from bar_cadenza.domain.encounter import VisitRecord
 from bar_cadenza.domain.session import LANGUAGES, Language, Session
 from bar_cadenza.persistence.saves import (
     SaveError,
     create_save,
     latest_save,
     load_save,
+    record_visit,
     write_save,
 )
 from bar_cadenza.scenes.shell import MainMenu
@@ -79,8 +81,8 @@ def load_catalogue(root: Path) -> Catalogue:
         raise StartupError(f"Cannot read content: {exc}") from exc
     except ContentError as exc:
         raise StartupError(f"Invalid content:\n{exc}") from exc
-    if not (catalogue.recipes and catalogue.characters):
-        raise StartupError(f"No recipes or guests found in {', '.join(CONTENT_DIRS)}")
+    if not (catalogue.recipes and catalogue.visits):
+        raise StartupError(f"No recipes or guests (visits) found in {', '.join(CONTENT_DIRS)}")
     return catalogue
 
 
@@ -122,8 +124,8 @@ class App:
         self.running = True
         self.scene = MainMenu(self)
 
-    # Saves happen at shift boundaries (DATA_MODELS): when a game starts and when a shift ends.
-    # Each returns the locale key of the notice to show.
+    # Saves happen at shift boundaries and safe encounter checkpoints (DATA_MODELS): when a game
+    # starts, when a visit ends and when a shift ends. Each returns the notice's locale key.
     def new_game(self, language: Language) -> str:
         self.session, self.save_path = Session(language=language), None
         return self.save_game(self.session)
@@ -140,13 +142,21 @@ class App:
         self.save_path = path
         return None
 
-    def save_game(self, snapshot: Session) -> str:
+    def finish_visit(self, visit: VisitRecord) -> str:
+        """A finished visit is saved once, keyed by its encounter, so a reload never replays
+        it. Leaving mid-visit saves nothing: the visit starts over."""
+        self.session.visited.add(visit.encounter_id)
+        return self.save_game(self.session, visit)
+
+    def save_game(self, snapshot: Session, visit: VisitRecord | None = None) -> str:
         """On failure the game goes on with its progress in memory; it never claims a save."""
         try:
             if self.save_path is None:
                 self.save_path = create_save(self.saves, snapshot)
-            else:
+            elif visit is None:
                 write_save(self.save_path, snapshot)
+            if visit is not None:
+                record_visit(self.save_path, visit)
         except SaveError as exc:
             log.warning("cannot save: %s", exc)
             return f"save.{exc.reason}"

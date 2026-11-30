@@ -246,11 +246,13 @@ def test_a_drink_appends_observations_and_sums_what_was_measured():
         drink.record(PreparationEvent(**(POUR | {"event_id": "p4"})))
 
 
-def test_domain_modules_import_without_pygame():
+def test_domain_and_systems_modules_import_without_pygame():
     code = (
-        "import importlib, pkgutil, sys, bar_cadenza.domain as d\n"
-        "for m in pkgutil.iter_modules(d.__path__):\n"
-        "    importlib.import_module(f'bar_cadenza.domain.{m.name}')\n"
+        "import importlib, pkgutil, sys\n"
+        "for pkg in ('domain', 'systems'):\n"
+        "    path = importlib.import_module(f'bar_cadenza.{pkg}').__path__\n"
+        "    for m in pkgutil.iter_modules(path):\n"
+        "        importlib.import_module(f'bar_cadenza.{pkg}.{m.name}')\n"
         "sys.exit('pygame' in sys.modules)\n"
     )
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0

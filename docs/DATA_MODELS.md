@@ -33,6 +33,10 @@ Use stable ASCII snake_case IDs. Display strings never act as primary keys. Use 
 | Progress | save_id, XP, level, unlocked IDs, stock, money ledger, relationship references |
 | SaveMetadata | save_id, selected_language, schema_version, content_version, timestamps |
 
+T013 additions:
+- **`VisitScript`** (content, `visits` list): an offline guest's lines in order. It holds the order (named recipe, or none for a recommendation), the preferences the guest's opening line reveals, lines before serving, a waiting line, three reactions (pleased, poor_fit, unfinished), lines after serving and a farewell, all in ko and en. Its character, recipe and ingredient references are checked at startup.
+- **`Outcome` and `VisitRecord`** (`domain/encounter.py`): how the drink went and what a finished visit saves. The outcome is a simple check until the T019 evaluation.
+
 ## AI request envelope
 `request_id`, `encounter_id`, `conversation_revision`, `kind`, `language`, `context`, `output_contract_version`. Context includes stable identity, private facts as private, known/revealed facts, relevant memory, recent turns, and a bounded game snapshot. Server/provider errors never masquerade as dialogue text.
 
@@ -48,7 +52,10 @@ Tables: saves, character_profiles, character_states, encounters, dialogue_turns,
 T011 baseline (B013):
 - **File layout:** one SQLite file per save.
 - **Schema version:** held in `PRAGMA user_version` instead of a schema_migrations table.
-- **Tables so far:** `saves` (save_id, language, content_version, created_at, updated_at) and `progress` (save_id, shift).
+- **Tables so far:**
+  - `saves` (save_id, language, content_version, created_at, updated_at);
+  - `progress` (save_id, shift);
+  - `visits` (T013, migration 2): encounter_id, save_id, shift, character_id, served recipe_id, outcome, finished_at. One row per finished visit, written once (`record_visit`); a reload never replays a visit listed there.
 - **Growth:** later tasks add tables and columns as appended migrations. Use foreign keys and transactions. Profile snapshots must stay available for saved visits even if authored content changes. Store structured event payloads as versioned JSON where useful; avoid dozens of tables for transient animation state.
 
 ## Save boundaries

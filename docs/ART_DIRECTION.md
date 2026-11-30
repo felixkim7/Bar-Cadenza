@@ -10,7 +10,7 @@ User decision dated 2026-11-26. This supersedes the exploratory Art Deco/pixel/v
 | Environment | Classic 2D animation background painting with limited Art Deco editorial influence |
 | Foreground UI | Flat, clean geometry; highest contrast where feedback is needed |
 | Rendering | 2D raster, layered for selective movement and interaction |
-| Period/mood | 1920s–1930s speakeasy; intimate, theatrical, sophisticated, lived-in |
+| Period/mood | 1920s–1930s speakeasy; intimate, theatrical, sophisticated, lived-in. This is the bar's look; guests, drinks and brands may be modern (D027) |
 
 ## Palette
 Primary: oxblood, burgundy, navy blue, charcoal, supporting dark wood tones. Highlights: aged brass and warm amber. Emerald appears sparingly and never leads the room.

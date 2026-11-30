@@ -14,9 +14,10 @@ from bar_cadenza.scenes.shell import (
     PAD,
     RECIPE_RECT,
     SCENE,
-    SHAKE_FOLLOW,
+    SHAKE_AREA,
     SHAKE_METER,
     STAGE,
+    TIN,
     TOOLS,
     TRANSCRIPT_RECT,
     Bar,
@@ -83,6 +84,7 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
         reach_front_back=99,
         circularity=1,
         levels=3,
+        pattern="circular",
     )
     mixed = [  # shaken (a row, T015) and stirred (its row comes with T016)
         PreparationEvent(
@@ -121,11 +123,12 @@ def test_panels_buttons_and_typing_never_cover_a_tool(new_app):
     assert tools.keys() == TOOLS.keys()
     for asset, hit in tools.values():
         assert asset.layer == "props" and hit.collidelist(ui) == -1, asset.asset_id
-    assert bar.mix_rect == tools["prop_shaker_idle"][1]  # hold the shaker itself to mix
+    assert bar.mix_rect == tools[TIN][1]  # hold the open tin to shake
     assert all(r.collidelist([RECIPE_RECT, FIELD_RECT]) == -1 for r in bar.buttons.rects())
     assert bar.vessel_rects()["glass"].collidelist(ui) == -1
-    reach = bar.mix_rect.inflate(2 * SHAKE_FOLLOW[0] + 8, 0)  # the held shaker and its outline
-    assert SHAKE_METER.collidelist([*ui, reach]) == -1 and STAGE.contains(SHAKE_METER)
+    # The shaker in hand stays between the panels, and its outline clear of the meter.
+    assert STAGE.contains(SHAKE_AREA) and STAGE.contains(SHAKE_METER)
+    assert SHAKE_METER.collidelist([*ui, SHAKE_AREA.inflate(8, 8)]) == -1
 
 
 @pytest.mark.parametrize("vessel", ["jigger", "shaker", "glass"])
@@ -170,8 +173,9 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
     assert small.size(t("bar.state", **longest, input="text_entry"))[0] + 16 <= 1280
     tags = [  # one-line labels on plates across the top or above a tool, between the panels
         f"{t('bar.prop_shaker')} · {t('bar.hold.shake')} · {t('bar.shake_time', seconds='999.9')}",
-        *(  # while shaking: every style, three levels (T015)
-            f"{t('bar.shaking', seconds='999.9')} · {style}" for style in styles
+        *(  # while shaking: every style, three levels, or how to shake (T015)
+            f"{t('bar.shaking', seconds='999.9')} · {style}"
+            for style in [*styles, t("bar.shake_hint")]
         ),
         *(
             f"{getattr(g.name, lang)} · {t('bar.hold.stir')} · {t('bar.stirred', seconds='999.9')}"

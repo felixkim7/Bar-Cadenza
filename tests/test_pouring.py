@@ -12,9 +12,9 @@ from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
     POUR_ANCHOR,
     REACH_NS,
-    SHAKER,
     TAPER_NS,
     TILT_NS,
+    TIN,
     TIP_HOLD_NS,
     TIP_NS,
     ZOOM_NS,
@@ -279,11 +279,11 @@ def test_a_full_glass_fills_its_top_oval_too():
         assert dst.get_at((10, 11))[0] > 0
 
 
-def test_overflow_runs_from_the_opening_and_the_shaker_tin_under_its_strainer(new_app):
+def test_overflow_runs_from_the_opening_of_a_glass_or_the_open_shaker_tin(new_app):
     bar = bar_at(new_app)
     left, right, y, _ = bar.rim("shaker")
-    home = bar.homes[SHAKER]
-    assert (left - home.x, right - home.x, y - home.y) == pytest.approx((7, 57, 70), abs=0.1)
+    home = bar.homes[TIN]
+    assert (left - home.x, right - home.x, y - home.y) == pytest.approx((5, 56, 10.5), abs=0.1)
     asset, rect = bar.glass_place()
     x, top, w, h = asset.surface
     assert bar.rim("glass")[:3] == (rect.x + x, rect.x + x + w, rect.y + top + h / 2)

@@ -99,6 +99,7 @@ class ShakeMetrics(Record):
     reach_front_back: float = Field(ge=0)
     circularity: float = Field(ge=0, le=1)  # 1: round loops, 0: straight strokes
     levels: int = Field(ge=0)  # how many heights the front/back strokes turn at
+    pattern: Literal["up_down", "front_back", "diagonal", "circular"]  # shaken longest
 
 
 class PreparationEvent(Record):

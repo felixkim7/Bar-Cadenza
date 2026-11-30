@@ -49,12 +49,14 @@ PAUSE_EVENTS = {pygame.WINDOWFOCUSLOST, pygame.WINDOWMINIMIZED}  # D022: unseen 
 # Bar layout (T009, UI_DESIGN baseline): guest in the middle, tools on the work surface,
 # conversation on the left, recipe and actions on the right, typing over the cabinets.
 SCENE = "bar"  # assets/manifest.json
-SHAKER = "prop_shaker_idle"
+SHAKER = "prop_shaker_idle"  # the whole shaker, in hand while shaking
+TIN = "prop_shaker_tin_idle"  # on the counter: the open tin, poured into
+SHAKER_PARTS = (TIN, "prop_shaker_strainer_idle", "prop_shaker_cap_idle")  # the top beside it
 JIGGER = "prop_jigger_idle"
 TOOLS = {  # interactable props and their name keys; only these get hover feedback
     "prop_bottle_tanqueray_no_ten_idle": "bar.prop_gin",
     JIGGER: "bar.prop_jigger",
-    SHAKER: "bar.prop_shaker",
+    TIN: "bar.prop_shaker",
 }
 PAD = 14
 COLUMN_GAP = 8  # between a recipe card row's name and its right-aligned amount
@@ -63,9 +65,10 @@ RECIPE_RECT = pygame.Rect(924, 44, 340, 332)
 FIELD_RECT = pygame.Rect(16, 604, 1248, 108)
 STAGE = pygame.Rect(TRANSCRIPT_RECT.right, 0, RECIPE_RECT.left - TRANSCRIPT_RECT.right, 720)
 ROOM_DIM = (200, 200, 200)  # multiply the room by ~78% so the guest and tools read first
-# Shaking (T015, B016): the held shaker lifts and follows the pointer, this far at most.
-SHAKE_LIFT = 24
-SHAKE_FOLLOW = (70, 120, 10)  # px: front/back either way, up, down
+# Shaking (T015, B016): picked up, the shaker comes up to the middle of SHAKE_AREA and follows
+# the pointer's movement anywhere in it; set down, it goes back over the tin.
+SHAKE_AREA = pygame.Rect(372, 150, 520, 420)  # between the panels, clear of the meter
+SHAKE_NS = 250_000_000  # to come up, or to go back down
 SHAKE_METER = pygame.Rect(900, 470, 10, 108)  # how hard, past the shaker's reach (code-drawn UI)
 GLASS_AT = (692, 580)  # the recipe's glass stands on the counter in front of the guest
 GAUGE = pygame.Rect(636, 510, 10, 70)  # the jigger's fill level, beside it (code-drawn UI)
@@ -93,6 +96,12 @@ def _toward(value: float, on: bool, dt: int, duration: int) -> float:
 
 def _part(t: int, start: int, duration: int) -> float:
     return min(max((t - start) / duration, 0.0), 1.0)
+
+
+def _standing(asset: Asset, at: tuple[int, int]) -> pygame.Rect:
+    """`asset`'s display rect with its anchor on scene point `at`."""
+    (w, h), (ax, ay) = asset.display, asset.anchor
+    return pygame.Rect(round(at[0] - ax * w), round(at[1] - ay * h), w, h)
 
 
 def tip_motion(t: int) -> tuple[float, float, float]:
@@ -230,9 +239,11 @@ class Bar:
     pour zooms out and puts the bottle back. A full jigger is picked up and clicked onto a
     vessel to tip it in.
 
-    Shaking (T015, B016): with nothing picked, hold the shaker and move the pointer; it lifts
-    and follows, a meter beside it shows how hard, and every pointer position is measured
-    (systems/shaking.py). Holding the glass stirs it, timed only, until T016."""
+    Shaking (T015, B016): the shaker stands open on the counter (the tin, its top beside it),
+    so pours go into the tin. With nothing picked, hold the tin and move the pointer: the
+    whole shaker comes up to the middle of the bar and follows, a meter beside it shows how
+    hard, and every pointer position is measured (systems/shaking.py). Holding the glass
+    stirs it, timed only, until T016."""
 
     def __init__(self, app: App) -> None:
         self.app = app
@@ -244,7 +255,11 @@ class Bar:
         self.field = TextField()
         placed = app.assets.placed(SCENE)
         hits = {a.asset_id: pygame.Rect(a.hit).move(r.topleft) for a, r in placed if a.hit}
-        self.mix_rect, self.jigger_rect = hits[SHAKER], hits[JIGGER]
+        self.mix_rect, self.jigger_rect = hits[TIN], hits[JIGGER]
+        shaker = app.assets.manifest.by_id[SHAKER]  # in hand, it stands where the tin does
+        tin_at = next(p.at for p in app.assets.manifest.scenes[SCENE] if p.asset == TIN)
+        self.shaker_home = _standing(shaker, tin_at)
+        self.shaker_rect = pygame.Rect(shaker.hit).move(self.shaker_home.topleft)
         self.bottle_rects = {  # bottles with art on the counter; all are on the recipe card
             i: hits[d.asset_id] for i, d in app.catalogue.ingredients.items() if d.asset_id in hits
         }
@@ -266,6 +281,7 @@ class Bar:
         self.shaken = ("", "")  # the last shake's seconds and style, for its notice
         self.pointer: tuple[int, int] = (0, 0)  # the last pointer point (logical)
         self._shake_from = (0, 0)  # where the pointer picked the shaker up
+        self._shaker_back: tuple[int, tuple[int, int]] | None = None  # set down: when, from
         self.show_state = False
         # The pour view's motion, each 0..1 in game time: zoom, bottle brought over, tilt.
         self.zoom = self.reach = self.tilt = 0.0
@@ -332,6 +348,7 @@ class Bar:
             if spilled := visit.end_pour(now):
                 self.notice, self.spilled_ul = "bar.spilled", spilled
         elif kind == "release" and value == "vessel:shaker" and visit and visit.shake:
+            self._shaker_back = (now, self.shaker_offset(now))
             self._set_down(visit.end_shake(now))
         elif kind == "release" and value == "vessel:glass" and visit is not None:
             visit.end_stir(now)
@@ -384,11 +401,12 @@ class Bar:
             self.notice = "bar.pick_bottle"
 
     def _set_down(self, shaken) -> None:
-        """The shaker is set down: say how long and how it was shaken, or that it was not."""
+        """The shaker is set down: say how long the drink has been shaken in all and how this
+        time, or that it was not."""
         if shaken is None:
             self.notice = "bar.not_shaken"
             return
-        seconds = _s(shaken.shake.active_ms)
+        seconds = _s(self.visit.mixed_ms(self.app.sim.sim_ns, Technique.SHAKE))
         self.notice, self.shaken = (
             "bar.shaken",
             (seconds, self.style_text(shaken.shake, shaken.intensity)),
@@ -487,8 +505,7 @@ class Bar:
         asset = self.app.assets.manifest.by_id[
             self.app.catalogue.glasses[self._glass_id()].asset_id
         ]
-        (w, h), (ax, ay) = asset.display, asset.anchor
-        return asset, pygame.Rect(round(GLASS_AT[0] - ax * w), round(GLASS_AT[1] - ay * h), w, h)
+        return asset, _standing(asset, GLASS_AT)
 
     def _glass_id(self) -> str:
         return self.visit.recipe.glass_id if self.visit else next(iter(self.app.catalogue.glasses))
@@ -545,11 +562,11 @@ class Bar:
     def rim(self, vessel: str) -> tuple[float, float, float, float]:
         """`vessel`'s rim (left x, right x, y), where overflow runs from, and the counter it
         stands on (y), in scene coordinates: from its manifest `surface` oval, else the top of
-        its `liquid` outline (the shaker's tin, under the strainer), else its hit region."""
+        its `liquid` outline, else its hit region. The shaker's is its open tin's."""
         if vessel == "glass":
             asset, rect = self.glass_place()
         else:
-            asset_id = JIGGER if vessel == "jigger" else SHAKER
+            asset_id = JIGGER if vessel == "jigger" else TIN
             asset, rect = self.app.assets.manifest.by_id[asset_id], self.homes[asset_id]
         base = rect.y + asset.anchor[1] * asset.display[1]
         if asset.surface:
@@ -633,7 +650,7 @@ class Bar:
         """The room, guest, counter and props, at the camera's art scale."""
         app, visit, s = self.app, self.visit, cam.scale
         away = app.catalogue.ingredients[self.shown].asset_id if self.shown else None
-        shaking = visit is not None and visit.shake is not None
+        lifted = self.shaker_offset(now)
         puddled = visit is None
         for asset, rect in app.assets.placed(SCENE):
             image_id = asset.asset_id
@@ -646,8 +663,8 @@ class Bar:
                 image_id = visit.guest.expressions.get(visit.expression, visit.guest.portrait_id)
             if image_id == away or (self.tip and image_id == JIGGER):
                 continue  # drawn where it is being poured
-            if shaking and image_id == SHAKER:
-                rect = rect.move(self.shake_offset())
+            if lifted and image_id in SHAKER_PARTS:
+                continue  # put together, in hand
             dst.blit(app.assets.image(image_id, s), cam.point(rect.topleft, s))
             if asset.layer == "room":
                 dst.fill(ROOM_DIM, special_flags=pygame.BLEND_RGB_MULT)
@@ -655,8 +672,11 @@ class Bar:
             return
         surface = self._draw_glass(dst, cam, now)
         self._draw_gauge(dst, cam)
+        if lifted:  # in hand, over the counter and its tools
+            at = self.shaker_home.move(lifted).topleft
+            dst.blit(app.assets.image(SHAKER, s), cam.point(at, s))
         self._draw_shake_meter(dst, cam, now)
-        self._draw_brim(dst, cam)
+        self._draw_brim(dst, cam, lifted)
         self._draw_overflow(dst, cam, now)
         self._draw_bottle(dst, cam, surface)
         self._draw_jigger(dst, cam, surface, now)
@@ -673,20 +693,22 @@ class Bar:
                 width = self.vessel_rects()[vessel].width + puddle_width(ul)
                 draw_puddle(dst, center, width * s, color, s)
 
-    def _draw_brim(self, dst, cam: Camera) -> None:
-        """A nearly full jigger shows its liquid at the rim: it is opaque, so this is how a
-        player sees it about to overflow."""
-        jigger, s = self.visit.vessels["jigger"], cam.scale
-        width = brim(jigger.total_ul / jigger.capacity_ul)
-        asset = self.app.assets.manifest.by_id[JIGGER]
-        if not width or self.tip or not asset.surface:
-            return
-        (x, y, w, h), place = asset.surface, self.homes[JIGGER]
-        box = pygame.Rect(0, 0, round(w * width * s), round(h * s))
-        box.center = cam.point((place.x + x + w / 2, place.y + y + h / 2), s)
-        color = mixed_color(jigger.contents, self._colors())
-        pygame.draw.ellipse(dst, shade(color), box)
-        pygame.draw.ellipse(dst, color, box.inflate(-2 * s, -2 * s))
+    def _draw_brim(self, dst, cam: Camera, lifted) -> None:
+        """A nearly full jigger or shaker tin shows its liquid at the rim: they are opaque, so
+        this is how a player sees one about to overflow."""
+        s = cam.scale
+        for vessel, asset_id, away in (("jigger", JIGGER, self.tip), ("shaker", TIN, lifted)):
+            held = self.visit.vessels[vessel]
+            width = brim(held.total_ul / held.capacity_ul)
+            asset = self.app.assets.manifest.by_id[asset_id]
+            if not width or away or not asset.surface:
+                continue
+            (x, y, w, h), place = asset.surface, self.homes[asset_id]
+            box = pygame.Rect(0, 0, round(w * width * s), round(h * s))
+            box.center = cam.point((place.x + x + w / 2, place.y + y + h / 2), s)
+            color = mixed_color(held.contents, self._colors())
+            pygame.draw.ellipse(dst, shade(color), box)
+            pygame.draw.ellipse(dst, color, box.inflate(-2 * s, -2 * s))
 
     def _draw_overflow(self, dst, cam: Camera, now: int) -> None:
         """Liquid running over an overflowing vessel's rim, down both sides to the counter;
@@ -736,12 +758,24 @@ class Bar:
             pygame.draw.line(dst, CHAMPAGNE, (rect.x - 4 * s, y), (rect.right + 3 * s, y), 2 * s)
         pygame.draw.rect(dst, HONEY_GARLIC, rect, s)
 
-    def shake_offset(self) -> tuple[int, int]:
-        """The held shaker follows the pointer from where it was picked up, lifted off the
-        counter (the whole shaker image until its parts' art, B016)."""
-        (x, y), (x0, y0) = self.pointer, self._shake_from
-        reach, up, down = SHAKE_FOLLOW
-        return min(max(x - x0, -reach), reach), min(max(y - y0, -up), down) - SHAKE_LIFT
+    def shaker_offset(self, now: int) -> tuple[int, int] | None:
+        """Where the whole shaker is, from its place over the tin. In hand it comes up to the
+        middle of SHAKE_AREA and follows the pointer's movement anywhere in it; set down, it
+        goes back. None: it stands open on the counter, the tin with its top beside it."""
+        visit = self.visit
+        if visit and visit.shake:
+            (x, y), (x0, y0) = self.pointer, self._shake_from
+            up, hit = ease(_part(now, visit.shake.start_ns, SHAKE_NS)), self.shaker_rect
+            dx = (SHAKE_AREA.centerx - hit.centerx) * up + x - x0
+            dy = (SHAKE_AREA.centery - hit.centery) * up + y - y0
+            moved = hit.move(round(dx), round(dy)).clamp(SHAKE_AREA)
+            return moved.x - hit.x, moved.y - hit.y
+        if self._shaker_back:
+            start, (dx, dy) = self._shaker_back
+            down = 1 - ease(_part(now, start, SHAKE_NS))
+            if down > 0:
+                return round(dx * down), round(dy * down)
+        return None
 
     def _draw_shake_meter(self, dst, cam: Camera, now: int) -> None:
         """While shaking: how hard, over the last second."""
@@ -823,8 +857,8 @@ class Bar:
         if target is None:
             return
         rect = cam.rect(self.vessel_rects().get(target) or self.bottle_rects[target])
-        if target == "shaker" and visit.shake:  # it is in the hand, lifted
-            rect = rect.move(self.shake_offset())
+        if target == "shaker" and visit.shake:  # in hand
+            rect = cam.rect(self.shaker_rect.move(self.shaker_offset(now)))
         pygame.draw.rect(screen, WHISKEY_SOUR, rect.inflate(8, 8), 4 if held else 2, 6)
         _tag(screen, small, self.tool_label(target, now), (rect.centerx, rect.top - 8))
 
@@ -846,12 +880,12 @@ class Bar:
                 return f"{label} · {app.t('bar.hold.stir')} · {stirred}"
             return label
         label = app.t(f"bar.prop_{name}")
-        if name == "shaker" and visit and visit.shake:
+        if name == "shaker" and visit and visit.shake:  # in hand: all the shaking so far
             shake = visit.shake
-            if not shake.active_ms:
-                return f"{label} · {app.t('bar.shake_hint')}"
-            shaking = app.t("bar.shaking", seconds=_s(shake.active_ms))  # it is in hand
-            return f"{shaking} · {self.style_text(shake.metrics(), shake.intensity)}"
+            shaking = app.t("bar.shaking", seconds=_s(visit.mixed_ms(now, Technique.SHAKE)))
+            if live := shake.live(now):  # how it is being shaken now
+                return f"{shaking} · {self.style_text(live, shake.intensity_now(now))}"
+            return f"{shaking} · {app.t('bar.shake_hint')}"
         if name == "shaker" and visit:
             shaken = app.t("bar.shake_time", seconds=_s(visit.mixed_ms(now, Technique.SHAKE)))
             return f"{label} · {app.t('bar.hold.shake')} · {shaken}"

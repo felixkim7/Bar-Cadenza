@@ -11,7 +11,7 @@ import pytest
 
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.session import Session
-from bar_cadenza.scenes.shell import SHAKE_LIFT, Bar
+from bar_cadenza.scenes.shell import SHAKE_AREA, SHAKE_NS, Bar
 from bar_cadenza.systems.shaking import MAX_STROKE, Shake, style
 
 S = 1_000_000_000
@@ -146,6 +146,44 @@ def test_the_live_meter_follows_the_last_second():
     shake = shaken(up_down(3, 50), 2)
     assert shake.intensity_now(2 * S) == pytest.approx(shake.intensity, abs=0.1)
     assert shake.intensity_now(4 * S) == 0  # stopped: the meter falls back
+    assert shake.live(4 * S) is None  # and there is no style to show
+
+
+def switched(first, second, seconds, then):
+    """`first` for `seconds`, then `second` for `then` seconds, from where `first` ended."""
+    end = first(seconds)
+
+    def at(t):
+        if t <= seconds:
+            return first(t)
+        x, y = second(t - seconds)
+        return x - AT[0] + end[0], y - AT[1] + end[1]
+
+    return at
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "expected"),
+    [
+        (up_down(3, 50), front_back(3, 50), "front_back"),
+        (front_back(3, 50), up_down(3, 50), "up_down"),
+        (up_down(3, 50), circle(2, 50), "circular"),
+        (circle(2, 50), front_back(3, 50), "front_back"),
+    ],
+)
+def test_the_live_style_shows_a_change_within_a_second(first, second, expected):
+    shake = shaken(switched(first, second, 4, 1), 5)
+    assert shake.live(5 * S).pattern == expected  # one second after the change
+    assert shake.metrics().pattern != expected  # the hold was mostly the first
+
+
+def test_a_hold_is_the_pattern_shaken_longest_not_a_mix():
+    mostly_front = shaken(switched(up_down(3, 50), front_back(3, 50), 1.5, 3), 4.5)
+    mostly_up = shaken(switched(up_down(3, 50), front_back(3, 50), 3, 1.5), 4.5)
+    half = shaken(switched(up_down(3, 50), front_back(3, 50), 2, 2), 4)
+    assert mostly_front.metrics().pattern == "front_back"
+    assert mostly_up.metrics().pattern == "up_down"
+    assert half.metrics().pattern in ("up_down", "front_back")  # never "diagonal"
 
 
 # --- in the game ---
@@ -189,22 +227,56 @@ def shake_in_game(app, path, seconds, fps=60, release=True):
         app.frame([E(pygame.MOUSEBUTTONUP, pos=center, button=1)], 0)
 
 
-def test_the_shaker_lifts_follows_the_pointer_and_is_set_down_with_how_it_was_shaken(new_app):
+def test_the_shaker_comes_up_follows_the_pointer_and_is_set_down_with_how_it_was_shaken(
+    new_app,
+):
     app = new_app
     bar = bar_with_drink(app)
+    assert bar.shaker_offset(app.sim.sim_ns) is None  # the open tin, its top beside it
     shake_in_game(app, up_down(3, 50), 2, release=False)
-    shake = bar.visit.shake
+    shake, now = bar.visit.shake, app.sim.sim_ns
     assert shake is not None and bar.router.captured == "vessel:shaker"
-    dx, dy = bar.shake_offset()
-    assert dx == 0 and -50 - SHAKE_LIFT <= dy <= 10 - SHAKE_LIFT  # lifted, following
-    assert bar.tool_label("shaker", app.sim.sim_ns).startswith("Shaking 1.")
-    assert "Up–down" in bar.tool_label("shaker", app.sim.sim_ns)
-    assert shake.intensity_now(app.sim.sim_ns) > 0.3  # the meter is up
+    held = bar.shaker_rect.move(bar.shaker_offset(now))  # up in the middle, following
+    assert held.centerx == SHAKE_AREA.centerx
+    assert held.centery - SHAKE_AREA.centery == bar.pointer[1] - bar.mix_rect.centery
+    assert bar.tool_label("shaker", now).startswith("Shaking 1.")
+    assert "Up–down" in bar.tool_label("shaker", now)
+    assert shake.intensity_now(now) > 0.3  # the meter is up
     app.frame([E(pygame.MOUSEBUTTONUP, pos=(1200, 20), button=1)], 0)
     event = bar.visit.drink.events[-1]
     assert event.action is Technique.SHAKE and event.shake.strokes_up_down >= 10
     assert bar.visit.shake is None and bar.notice == "bar.shaken"
     assert bar.status_lines(app.sim.sim_ns)[-1].startswith("Shaken 1.")
+    assert bar.shaker_offset(app.sim.sim_ns) is not None  # going back down
+    app.frame([], SHAKE_NS)
+    assert bar.shaker_offset(app.sim.sim_ns) is None  # open on the counter again
+
+
+def test_the_shaker_goes_anywhere_in_the_shaking_area_and_no_further(new_app):
+    app = new_app
+    bar = bar_with_drink(app)
+    center = bar.mix_rect.center
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=center, button=1)], 0)
+    app.frame([], SHAKE_NS)  # up in the middle
+    for dx, dy in ((-200, -100), (200, 100), (0, 0), (-1000, -1000), (1000, 1000)):
+        app.frame([E(pygame.MOUSEMOTION, pos=(center[0] + dx, center[1] + dy))], 0)
+        held = bar.shaker_rect.move(bar.shaker_offset(app.sim.sim_ns))
+        assert SHAKE_AREA.contains(held)
+        if abs(dx) < 1000:  # as far as the pointer moved
+            assert held.center == (SHAKE_AREA.centerx + dx, SHAKE_AREA.centery + dy)
+
+
+def test_the_time_shown_is_all_the_shaking_so_far(new_app):
+    app = new_app
+    bar = bar_with_drink(app)
+    shake_in_game(app, up_down(3, 50), 2)
+    first = bar.visit.mixed_ms(app.sim.sim_ns, Technique.SHAKE)
+    shake_in_game(app, up_down(3, 50), 1, release=False)
+    seconds = f"{(bar.visit.shake.active_ms + first) / 1000:.1f}"
+    assert bar.tool_label("shaker", app.sim.sim_ns).startswith(f"Shaking {seconds} s")
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=(1200, 20), button=1)], 0)
+    assert bar.status_lines(app.sim.sim_ns)[-1].startswith(f"Shaken {seconds} s")
+    assert bar.tool_label("shaker", app.sim.sim_ns).endswith(f"Shaken {seconds} s")
 
 
 def test_holding_the_shaker_still_records_nothing(new_app):

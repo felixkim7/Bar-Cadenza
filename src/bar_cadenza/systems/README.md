@@ -6,4 +6,4 @@ Gameplay coordination. Follow docs/ARCHITECTURE.md: no pygame, no provider SDK c
 
 `pouring.py` (T014): vessels with a capacity, and a held pour whose amount comes from the total game time held, so frame rate never changes it (B015).
 
-`shaking.py` (T015): one hold of the shaker read from the pointer on two axes (up/down, front/back): strokes, active time, intensity, circularity and levels, the same at any frame rate, and the style (pattern, levels, strength) read from them (B016).
+`shaking.py` (T015): one hold of the shaker read from the pointer on two axes (up/down, front/back): strokes, active time, intensity, circularity and levels, the same at any frame rate, and the style (pattern, levels, strength) read from them: live from the last second, and for the hold as the pattern shaken longest (B016).

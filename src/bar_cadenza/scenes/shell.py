@@ -51,6 +51,7 @@ TOOLS = {  # interactable props and their name keys; only these get hover feedba
     SHAKER: "bar.prop_shaker",
 }
 PAD = 14
+COLUMN_GAP = 8  # between a recipe card row's name and its right-aligned amount
 TRANSCRIPT_RECT = pygame.Rect(16, 44, 340, 548)
 RECIPE_RECT = pygame.Rect(924, 44, 340, 332)
 FIELD_RECT = pygame.Rect(16, 604, 1248, 108)
@@ -77,6 +78,10 @@ def _toward(value: float, on: bool, dt: int, duration: int) -> float:
 
 
 _liquid_rows = lru_cache(maxsize=16)(liquid_rows)
+
+
+def _ml(ul: int) -> str:
+    return f"{ul / 1000:.1f}"
 
 
 def _draw_frame(app: App, screen, title: str, subtitle: str = "", placeholder=False) -> None:
@@ -208,6 +213,7 @@ class Bar:
         self.router = InputRouter(self.field, FIELD_RECT, self.buttons, {})
         self.notice: str | None = None if self.visit else "bar.no_guest"
         self.save_notice: str | None = None
+        self.spilled_ul = 0  # the last pour's overflow, for its notice
         self.show_state = False
         # The pour view's motion, each 0..1 in game time: zoom, bottle brought over, tilt.
         self.zoom = self.reach = self.tilt = 0.0
@@ -265,8 +271,8 @@ class Bar:
         elif kind == "hold":
             self._hold(value, now)
         elif kind == "release" and value == "pour" and visit is not None:
-            if visit.end_pour(now):
-                self.notice = "bar.spilled"
+            if spilled := visit.end_pour(now):
+                self.notice, self.spilled_ul = "bar.spilled", spilled
         elif kind == "release" and value == "vessel:shaker" and visit is not None:
             visit.end_mix(now)
         elif kind == "button":
@@ -616,7 +622,7 @@ class Bar:
 
     def jigger_amount(self) -> str:
         jigger = self.visit.vessels["jigger"]
-        return f"{jigger.total_ul / 1000:.1f}/{jigger.capacity_ul / 1000:g} ml"
+        return f"{_ml(jigger.total_ul)}/{jigger.capacity_ul / 1000:g} ml"
 
     def pour_label(self) -> str:
         """The pour view's label: the jigger shows what it holds; a free pour into the shaker
@@ -634,11 +640,18 @@ class Bar:
         return getattr(definition.name, self.app.session.language)
 
     def _draw_status(self, screen, now: int) -> None:
+        for i, line in enumerate(self.status_lines(now)):
+            _tag(screen, self.app.small_font, line, (CENTER_X, 38 + i * 36))
+
+    def status_lines(self, now: int) -> list[str]:
+        """The one-line plates across the top, between the panels."""
         app, visit, name = self.app, self.visit, self.guest_name()
         minutes, seconds = divmod((now - self.opened_ns) // NS_PER_S, 60)
         lines = [app.t("bar.shift_time", time=f"{minutes:02d}:{seconds:02d}")]
         if self.here and visit.target:
             lines.append(self.pour_label())
+            if visit.pour and visit.pour.spilled_ul:  # the overflow as it happens (D028)
+                lines.append(app.t("bar.spilled", ml=_ml(visit.pour.spilled_ul)))
         if self.show_state and visit:
             drink = visit.drink.state if visit.drink else DrinkState.EMPTY
             enc, context = visit.encounter, self.router.context
@@ -648,9 +661,8 @@ class Bar:
         # An expression without a portrait is said in words.
         if self.here and visit.expression not in ("neutral", *visit.guest.expressions):
             lines.append(app.t(f"bar.mood.{visit.expression}", name=name))
-        lines += [app.t(key, name=name) for key in (self.notice, self.save_notice) if key]
-        for i, line in enumerate(lines):
-            _tag(screen, app.small_font, line, (CENTER_X, 38 + i * 36))
+        values = {"name": name, "ml": _ml(self.spilled_ul)}
+        return lines + [app.t(key, **values) for key in (self.notice, self.save_notice) if key]
 
     def _draw_transcript(self, screen) -> None:
         """Newest lines at the bottom; older ones scroll off the top."""
@@ -679,10 +691,10 @@ class Bar:
 
     def _recipe_layout(self) -> list[tuple[pygame.font.Font, tuple, str, str | None, tuple]]:
         """The recipe card's wrapped rows: (font, color, text, ingredient ID, top-left)."""
-        rect, y, rows = RECIPE_RECT, RECIPE_RECT.y + PAD, []
+        y, rows = RECIPE_RECT.y + PAD, []
         for font, color, text, iid in recipe_lines(self.app, self.visit):
-            for row in _wrapped(font, text, rect.width - 2 * PAD):
-                rows.append((font, color, row, iid, (rect.x + PAD, y)))
+            for row in _card_rows(font, text):
+                rows.append((font, color, row, iid, (RECIPE_RECT.x + PAD, y)))
                 y += font.get_linesize()
         return rows
 
@@ -691,8 +703,14 @@ class Bar:
         comes with T018. A click on an ingredient picks its bottle."""
         pygame.draw.rect(screen, CHAMPAGNE, RECIPE_RECT, border_radius=8)
         pygame.draw.rect(screen, HONEY_GARLIC, RECIPE_RECT, 2, border_radius=8)
+        screen.set_clip(RECIPE_RECT)  # an absurdly long pour report stays off the buttons
         for font, color, row, _, at in self._recipe_layout():
-            screen.blit(font.render(row, True, color), at)
+            name, _, amount = row.partition("\t")
+            screen.blit(font.render(name, True, color), at)
+            if amount:
+                label = font.render(amount, True, color)
+                screen.blit(label, label.get_rect(topright=(RECIPE_RECT.right - PAD, at[1])))
+        screen.set_clip(None)
 
 
 def recipe_lines(
@@ -700,25 +718,64 @@ def recipe_lines(
 ) -> list[tuple[pygame.font.Font, tuple[int, int, int], str, str | None]]:
     """The recipe card: the chosen recipe; each ingredient's target (→ marks the picked
     bottle, else ■ once some is in the drink; the amount poured stays hidden, D028); method
-    and glass. The last field is the row's ingredient ID."""
+    and glass. Once served, what went in (D028): each ingredient's ml and how far over (+)
+    or under (-) its target, anything not in the recipe, the total and what spilled; these
+    rows are "name\\tamount", the amount right-aligned. The last field is the row's
+    ingredient ID."""
     t, lang, catalogue, small = app.t, app.session.language, app.catalogue, app.small_font
+
+    def called(definition) -> str:
+        return getattr(definition.name, lang)
+
     if visit is None:
         return [
             (small, HONEY_GARLIC, t("bar.recipe_book"), None),
             (small, BALSAMICO, t("bar.no_guest"), None),
         ]
-    recipe, added = visit.recipe, visit.drink.additions if visit.drink else {}
+    recipe, drink = visit.recipe, visit.drink
+    added = drink.additions if drink else {}
+    targets = {i.ingredient_id: i.volume_ul for i in recipe.ingredients}
+    if visit.served:
+        targets |= {iid: 0 for iid in added if iid not in targets}  # not in the recipe
+
+        def against(poured: int, target: int) -> str:
+            return f"{_ml(poured)} ({(poured - target) / 1000:+.1f})"
+
+        lines = [
+            (app.font, BALSAMICO, called(recipe), None),
+            (small, HONEY_GARLIC, f"{t('bar.pour_report')}\tml (±)", None),
+        ]
+        for iid, target in targets.items():
+            row = f"{called(catalogue.ingredients[iid])}\t{against(added.get(iid, 0), target)}"
+            lines.append((small, BALSAMICO, row, iid))
+        total = against(sum(added.values()), sum(targets.values()))
+        spilled = _ml(sum(drink.spills.values()))
+        return [
+            *lines,
+            (small, HONEY_GARLIC, f"{t('bar.pour_total')}\t{total}", None),
+            (small, HONEY_GARLIC, f"{t('bar.pour_spilled')}\t{spilled}", None),
+        ]
     page = f"{visit.available.index(visit.recipe_id) + 1}/{len(visit.available)}"
     lines = [(small, HONEY_GARLIC, f"{t('bar.recipe_book')} · {page}", None)]
-    lines.append((app.font, BALSAMICO, getattr(recipe.name, lang), None))
-    for item in recipe.ingredients:
-        iid = item.ingredient_id
+    lines.append((app.font, BALSAMICO, called(recipe), None))
+    for iid, target in targets.items():
         mark = "→" if iid == visit.bottle else "■" if iid in added else "□"
-        name = getattr(catalogue.ingredients[iid].name, lang)
-        lines.append((small, BALSAMICO, f"{mark} {item.volume_ul / 1000:g} ml {name}", iid))
-    glass = getattr(catalogue.glasses[recipe.glass_id].name, lang)
+        row = f"{mark} {target / 1000:g} ml {called(catalogue.ingredients[iid])}"
+        lines.append((small, BALSAMICO, row, iid))
+    glass = called(catalogue.glasses[recipe.glass_id])
     lines.append((small, HONEY_GARLIC, f"{t(f'bar.method.{recipe.method}')} · {glass}", None))
     return lines
+
+
+def _card_rows(font: pygame.font.Font, text: str) -> tuple[str, ...]:
+    """A recipe card line wrapped to the card. A "name\\tamount" line keeps its amount on the
+    first row; the name wraps beside it."""
+    width = RECIPE_RECT.width - 2 * PAD
+    name, tab, amount = text.partition("\t")
+    if not tab:
+        return _wrapped(font, text, width)
+    rows = _wrapped(font, name, width - font.size(amount)[0] - COLUMN_GAP)
+    return (f"{rows[0]}\t{amount}", *rows[1:])
 
 
 @lru_cache(maxsize=1024)

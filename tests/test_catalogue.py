@@ -236,13 +236,16 @@ def test_preparation_events_reject_negative_or_incomplete_observations(change, m
 def test_a_drink_appends_observations_and_sums_what_went_into_it():
     drink = Drink("shift1-guest1-d1", DrinkState.ASSEMBLING)
     tip = {"action": "transfer", "vessel_id": "shaker"}
-    drink.record(PreparationEvent(**(POUR | {"vessel_id": "jigger"})))  # not in the drink yet
+    overflow = {"vessel_id": "jigger", "spilled_ul": 5_000}
+    drink.record(PreparationEvent(**(POUR | overflow)))  # not in the drink yet
     drink.record(PreparationEvent(**(POUR | tip | {"event_id": "t1"})))
     drink.record(PreparationEvent(**(POUR | tip | {"event_id": "t2", "amount_ul": 31_500})))
     lime = {"event_id": "t3", "ingredient_id": "lime_juice", "amount_ul": 24_000}
-    drink.record(PreparationEvent(**(POUR | lime | {"vessel_id": "shaker"})))  # a free pour
+    lime |= {"vessel_id": "shaker", "spilled_ul": 1_000}
+    drink.record(PreparationEvent(**(POUR | lime)))  # a free pour
     drink.record(PreparationEvent(event_id="s1", action="shake", start_ms=5_000, end_ms=17_000))
     assert drink.additions == {"white_rum": 61_500, "lime_juice": 24_000}
+    assert drink.spills == {"white_rum": 5_000, "lime_juice": 1_000}  # never in the drink
     with pytest.raises(ValueError, match="already has event 'p1'"):
         drink.record(PreparationEvent(**POUR))  # a repeated event never counts twice
     drink.state = DrinkState.SERVED

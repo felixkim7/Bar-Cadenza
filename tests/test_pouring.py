@@ -262,3 +262,31 @@ def test_the_recorded_amount_is_what_the_player_poured_not_the_recipe(new_app):
     click(app, "vessel:jigger")
     assert bar.notice == "bar.pick_bottle"  # the jigger is empty
     app.frame([], 0)  # the glass draws its lemon juice
+
+    click_button(app, "serve")  # now the card shows what went in, over (+) or under (-)
+    card = [text for *_, text, _ in recipe_lines(app, visit)]
+    assert card == [
+        "Bee's Knees",
+        "What went in\tml (±)",
+        "Gin\t30.0 (-30.0)",
+        "Fresh lemon juice\t60.0 (+37.5)",
+        "Honey syrup\t20.0 (-2.5)",
+        "Total\t110.0 (+5.0)",
+        "Spilled\t20.0",
+    ]
+
+
+def test_an_overflow_shows_how_much_spilled_as_it_happens(new_app):
+    app = new_app
+    bar = bar_at(app)
+    click(app, "row:gin")
+    click(app, "vessel:jigger")
+    press(app, "pour")
+    for _ in range(6):
+        app.frame([], S // 2)  # 60 ml: the jigger is full, nothing spilled yet
+    assert not any("Spilled" in line for line in bar.status_lines(0))
+    app.frame([], S // 2)
+    app.frame([], S // 2)
+    assert "Spilled 20.0 ml." in bar.status_lines(0)
+    release(app)  # the same line stays as the notice
+    assert bar.status_lines(0).count("Spilled 20.0 ml.") == 1

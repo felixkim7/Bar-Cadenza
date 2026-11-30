@@ -140,6 +140,15 @@ class Drink:
                 totals[e.ingredient_id] += e.amount_ul
         return dict(totals)
 
+    @property
+    def spills(self) -> dict[str, int]:
+        """µl per ingredient that overflowed a vessel, poured from a bottle or the jigger."""
+        totals: Counter[str] = Counter()
+        for e in self.events:
+            if e.spilled_ul:
+                totals[e.ingredient_id] += e.spilled_ul
+        return dict(totals)
+
 
 class InvalidOrder(ValueError):
     pass

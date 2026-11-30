@@ -1,10 +1,13 @@
 """T009/T013: the composed bar keeps tools clear of the panels, and its text fits in ko and en."""
 
+from types import SimpleNamespace
+
 import pygame
 import pytest
 
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
+    COLUMN_GAP,
     FIELD_RECT,
     PAD,
     RECIPE_RECT,
@@ -12,6 +15,7 @@ from bar_cadenza.scenes.shell import (
     TOOLS,
     TRANSCRIPT_RECT,
     Bar,
+    _card_rows,
     _wrapped,
     recipe_lines,
 )
@@ -38,6 +42,42 @@ def open_bar(app, lang):
     app.session = Session(language=lang)
     app.go(Bar(app))
     return app.scene
+
+
+def assert_card_fits(lines, height=True):
+    """The recipe card's rows, wrapped, fit inside it; a right-aligned amount never touches
+    its row's name."""
+    width = RECIPE_RECT.width - 2 * PAD
+    rows = [(font, _card_rows(font, text)) for font, _, text, _ in lines]
+    if height:
+        total = sum(font.get_linesize() * len(wrapped) for font, wrapped in rows)
+        assert total <= RECIPE_RECT.height - 2 * PAD, lines[0][2]
+    for font, wrapped in rows:
+        for row in wrapped:
+            name, _, amount = row.partition("\t")
+            gap = COLUMN_GAP if amount else 0
+            assert font.size(name)[0] + gap + font.size(amount)[0] <= width, row
+
+
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_the_served_card_fits_every_recipe(new_app, lang):
+    """Once served, the card lists each ingredient's ml and how far over or under, plus the
+    longest-named ingredient poured in by mistake, the total and the spill. At up to 99.9 ml
+    each it fits on one row apiece; at 999.9 ml long names wrap beside their amount."""
+    app = new_app
+    open_bar(app, lang)
+    ingredients, small = app.catalogue.ingredients, app.small_font
+    longest = sorted(ingredients, key=lambda i: -small.size(getattr(ingredients[i].name, lang))[0])
+    for recipe in app.catalogue.recipes.values():
+        used = [i.ingredient_id for i in recipe.ingredients]
+        extra = next(i for i in longest if i not in used)
+        for ul in (99_900, 999_900):
+            drink = SimpleNamespace(additions=dict.fromkeys([*used, extra], ul), spills={extra: ul})
+            lines = recipe_lines(app, SimpleNamespace(served=True, recipe=recipe, drink=drink))
+            assert_card_fits(lines, height=ul < 100_000)
+            (row,) = [text for *_, text, iid in lines if iid == extra]
+            ml = f"{ul / 1000:.1f}"
+            assert row.endswith(f"\t{ml} (+{ml})")  # not in the recipe: all of it is over
 
 
 def test_panels_buttons_and_typing_never_cover_a_tool(new_app):
@@ -80,16 +120,11 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
     assert small.size(t("bar.chat_hint"))[0] <= FIELD_RECT.width - 2 * 12
     assert app.font.size(t("bar.transcript"))[0] <= TRANSCRIPT_RECT.width - 2 * PAD
 
-    width = RECIPE_RECT.width - 2 * PAD
     bar.visit.available = list(app.catalogue.recipes)  # every recipe, locked ones too
     for recipe_id in [*app.catalogue.recipes, None]:
         if recipe_id:
             bar.visit.recipe_id = recipe_id
-        lines = recipe_lines(app, bar.visit if recipe_id else None)  # None: no guest tonight
-        rows = [(font, _wrapped(font, text, width)) for font, _, text, _ in lines]
-        height = sum(font.get_linesize() * len(lines) for font, lines in rows)
-        assert height <= RECIPE_RECT.height - 2 * PAD, recipe_id
-        assert all(font.size(line)[0] <= width for font, lines in rows for line in lines)
+        assert_card_fits(recipe_lines(app, bar.visit if recipe_id else None))  # None: no guest
 
     name = bar.guest_name()
     longest = {"phase": "departing", "drink": "assembling", "talk": "response_available"}
@@ -113,7 +148,7 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
     # Status lines sit between the conversation and the recipe card without covering them.
     gap = RECIPE_RECT.left - TRANSCRIPT_RECT.right
     status = [t("bar.shift_time", time="99:59"), t("save.done"), t("save.failed")]
-    status += [t(f"bar.{k}", name=name) for k in NOTICES] + pour_labels
+    status += [t(f"bar.{k}", name=name, ml="999.9") for k in NOTICES] + pour_labels
     assert all(small.size(text)[0] + 16 <= gap for text in status), status
 
     message = t(

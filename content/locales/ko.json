@@ -64,6 +64,9 @@
   "bar.mood.disappointed": "{name} 씨는 실망한 표정입니다.",
   "bar.transferred": "지거를 비웠습니다.",
   "bar.pick_bottle": "병을 고른 뒤 따를 곳을 고르세요.",
-  "bar.spilled": "넘쳤습니다.",
+  "bar.spilled": "{ml} ml 흘렸습니다.",
+  "bar.pour_report": "들어간 양",
+  "bar.pour_total": "합계",
+  "bar.pour_spilled": "흘림",
   "bar.jigger_picked": "지거를 비울 곳을 고르세요."
 }

@@ -22,7 +22,7 @@ T009 assembles one scene, one patron, a bottle, jigger, shaker and dialogue/reci
 ### Layout
 - **Guest:** in the middle; the art is placed bottom-centre at (640, 600), and the rail hides about the bottom 28%.
 - **Conversation transcript:** left, (16, 44, 340×548).
-- **Recipe card:** right, (924, 44, 340×352), on Champagne paper. Actions sit below it.
+- **Recipe card:** right, (1060, 44, 204×332), on Champagne paper; a longer card scrolls (D030). Actions sit below it, the same width.
 - **Typing field:** across the bottom, (16, 604, 1248×108).
 - **Room:** drawn at about 78% brightness, so the guest and tools read first.
 - **No overlap:** panels, buttons and the field never overlap a tool (tested).
@@ -38,6 +38,15 @@ Supply each image at no less than 2× its logical display size; larger is fine. 
 | Bottle | 70×210 | 140×420 or larger, 1:3 | |
 | Shaker | 64×160 | 128×320 or larger, 2:5 | |
 | Jigger | 38×70 | 6:11 | |
+| Work station (T017, `bg_well`) | 1280×720 | 2560×1440 | Opaque; looking down at about 45° under the bar top; anchor top-left. |
+| Back bar (T017B, `bg_back_bar`) | 2560×720 | 5120×1440 | Opaque; two screens wide, the back wall's shelves; anchor top-left. Bottles are separate sprites at 70% of their counter size (supplied: Bar_Cadenza_Backbar.png). |
+| Fridges (T017B, `bg_left_fridge`, `bg_right_fridge`) | 1280×720 | 2560×1440 | Opaque; each open fridge seen from the work station (Left_Fridge_Open.png, Right_Fridge_Open.png): bottles, cartons, cans and jars on its wire shelves (60%), the right one's glasses on its bottom shelf; anchor top-left. |
+| Speed rack (T017B) | — | — | Painted into the work station (well.png): its bottom row of bins; bottles stand in them at 75% of their counter size. |
+| Ice scoop, tongs (T017) | 110×45, 110×30 | 220×90, 220×60 | Side view, working end on the left (pivot there: they tip it down into a vessel). |
+| Julep strainer (T017) | 100×35 | 200×70 | Side view; sits in the mixing glass's rim (pivot) when it strains. |
+| Garnishes (T017) | 40×40 | 80×80 | Side view as it sits on a glass's rim (lemon twist, orange twist, lime wedge, lemon wedge, orange wedge, cocktail cherry, green olive; a rim coating such as the Tajín rim is a straight horizontal strip, scaled to the glass's rim and bent round it in code); anchor where it touches the rim (a wedge's slit). Margins are fine: the manifest sizes the canvas so the object is the right size. |
+| Garnish containers (T017) | — | — | Painted into the work station (well.png): six open compartments along its top. |
+| Ice (T017) | big cube 35×35, small cube 18×18, crushed 128×128 | 70×70, 36×36, 256×256 | Clear or translucent; three small-cube variants; crushed is a seamless tile. Laid out in code inside see-through vessels. |
 
 ### Anchors
 - **Room:** top-left (0, 0).
@@ -61,6 +70,7 @@ All new art follows this. The current images are temporary drafts and are not re
 - The hover and selection outline in Whiskey Sour, with the tool name.
 - The shaker while shaken (T015, B016): the whole shaker image held at the pointer by the point grabbed and going back, and its intensity meter. On the counter the shaker stands open: the tin, with the strainer and cap each in its own spot beside it (the user's part art); closing arcs the strainer, then the cap, onto the tin, and opening or serving moves them back (D029). In hand, the whole shaker image is rotated about the point grabbed as it hangs and swings (B016).
 - The bar spoon while stirring (T016, B017): it rises out of its holder when picked, arcs over to the stirred vessel and back, and goes round inside it (the lying-down spoon art rotated upright about its bowl, `pivot`, which rests at the holder's `pivot` on the counter); the guide ring, its arc and dead middle, and the speed meter.
+- The views and panels (T017, D030): the tilt down to the work station (the view moves down; the work station is drawn below the counter), the arrows on the panels and for looking down and up, and the panels' strips.
 - The missing-asset placeholder.
 - The pour view (T014, D028): the zoom, the bottle's move and tilt (the upright art rotated about its pivot), the pour stream and the liquid in a glass, in each ingredient's colour; overflow running down a vessel, its puddle on the counter and a brimming jigger's or full glass's surface. The user may replace the stream and liquid with art later.
 

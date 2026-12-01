@@ -124,10 +124,11 @@ class AssetStore:
     def __init__(self, root: Path, manifest: Manifest, font: pygame.font.Font) -> None:
         self.root, self.manifest, self.font = root, manifest, font
         self.diagnostics: list[str] = []
-        self._cache: dict[tuple[str, int], pygame.Surface] = {}
+        self._cache: dict[tuple[str, float], pygame.Surface] = {}
 
-    def image(self, asset_id: str, scale: int = 1) -> pygame.Surface:
-        """The image at `scale` × its display size (2 for the zoomed view)."""
+    def image(self, asset_id: str, scale: float = 1) -> pygame.Surface:
+        """The image at `scale` × its display size (2 for the zoomed view), resampled once
+        from its file, so a smaller one stays sharp."""
         if (surface := self._cache.get((asset_id, scale))) is None:
             asset = self.manifest.by_id[asset_id]
             surface = self._load(asset) if scale == 1 else self._load(asset, scale, quiet=True)
@@ -160,10 +161,10 @@ class AssetStore:
         log.warning(message)
         self.diagnostics.append(message)
 
-    def _load(self, asset: Asset, scale: int = 1, quiet: bool = False) -> pygame.Surface:
+    def _load(self, asset: Asset, scale: float = 1, quiet: bool = False) -> pygame.Surface:
         """`quiet`: the scale-1 load already reported any problem with this file."""
         path = self.root / asset.file
-        size = (asset.display[0] * scale, asset.display[1] * scale)
+        size = (round(asset.display[0] * scale), round(asset.display[1] * scale))
         try:
             image = pygame.image.load(path).convert_alpha()
         except (OSError, pygame.error) as exc:

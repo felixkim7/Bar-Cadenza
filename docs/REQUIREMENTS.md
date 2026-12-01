@@ -39,4 +39,5 @@ All implementation requirements initially **not_verified**. R032/R033 include ex
 | R033 | Portrait strategy — decision-gated | Select prepared/modular/runtime strategy; never require synchronous generation on arrival. | T035, T036 | not_verified |
 | R034 | Suggested replies — later phase | Optional localized suggestions preserve free typing and remain player-editable/selectable. | T038 | not_verified |
 | R035 | Content provenance | Import reports record sources/variants and reject invalid references; asset licenses tracked. | T008, T010, T012, T039, T040, T041, T042 | not_verified |
+| R037 | Bar views | The work station and back bar are reached from the default view and back without stopping time; what they hold (ice, garnishes, glasses, bottles, juices) is used from there; the panels shrink and expand (D030). | T017, T017B | not_verified |
 | R036 | Task-by-task development | Each completed task has acceptance evidence, status update and a reproducible checkpoint. | T001, T046 | not_verified |

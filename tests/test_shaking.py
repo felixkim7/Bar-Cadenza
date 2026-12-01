@@ -9,6 +9,7 @@ import math
 
 import pygame
 import pytest
+from conftest import click_away, strain_in_game
 
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.session import Session
@@ -202,7 +203,7 @@ def bar_with_drink(app, lang="en", closed=True) -> Bar:
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pour, button=1)], 0)
     app.frame([], S)
     app.frame([E(pygame.MOUSEBUTTONUP, pos=pour, button=1)], 0)
-    tap(app, button(bar, "finish"))
+    click_away(app)
     app.frame([], S // 2)  # the view zooms back out
     if closed:  # strainer, then cap (D029)
         tap(app, button(bar, "shaker"))
@@ -323,7 +324,9 @@ def test_the_strainer_goes_on_first_then_the_cap_and_they_come_off_the_other_way
     assert top.strainer.progress(4 * close) == 1  # the strainer stays to strain through
 
 
-def test_the_shaker_is_closed_to_shake_and_open_to_pour_and_serving_takes_its_cap_off(new_app):
+def test_the_shaker_is_closed_to_shake_and_open_to_pour_and_straining_takes_its_cap_off(
+    new_app,
+):
     app = new_app
     bar = bar_with_drink(app, closed=False)
     visit, top = bar.visit, bar.visit.shaker_top
@@ -351,8 +354,8 @@ def test_the_shaker_is_closed_to_shake_and_open_to_pour_and_serving_takes_its_ca
     shake_in_game(app, up_down(3, 50), 2)
     app.frame([], SHAKE_NS)
     assert bar.notice == "bar.shaken" and top.is_closed(app.sim.sim_ns)  # set down closed
-    tap(app, button(bar, "serve"))
-    assert not top.cap.on and top.strainer.on  # only the cap comes off
+    strain_in_game(app)  # a click on it takes only the cap off (D031)
+    assert not top.cap.on and top.strainer.on
     app.frame([], CAP_NS)
     now = app.sim.sim_ns
     assert bar.top_rect("prop_shaker_cap_idle", now) == cap  # back beside the tin
@@ -441,3 +444,16 @@ def test_the_shaker_hangs_from_where_it_was_grabbed_and_lands_upright(new_app):
     assert abs(metrics[22].active_ms - metrics[146].active_ms) <= 1
     same = {"active_ms": 0}
     assert metrics[22].model_copy(update=same) == metrics[146].model_copy(update=same)
+
+
+def test_a_click_to_strain_takes_the_cap_off_once_the_shaker_is_back_down(new_app):
+    """Picking the closed shaker lifts it for a moment; its cap comes off only once it is back
+    on the counter, so the whole move shows, as when it is opened."""
+    app = new_app
+    bar = bar_with_drink(app)
+    tap(app, bar.router.holds["vessel:shaker"].center)  # a click: to strain
+    cap, now = bar.visit.shaker_top.cap, app.sim.sim_ns
+    assert bar.visit.source == "shaker" and not cap.on
+    assert cap.progress(now + SHAKE_NS) == 1  # still on while the shaker goes back down
+    assert 0 < cap.progress(now + SHAKE_NS + CAP_NS // 2) < 1  # then it comes off
+    assert cap.progress(now + SHAKE_NS + CAP_NS) == 0

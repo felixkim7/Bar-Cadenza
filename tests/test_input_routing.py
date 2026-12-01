@@ -2,6 +2,7 @@
 
 import pygame
 import pytest
+from conftest import click_away, strain_in_game
 
 from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.domain.encounter import DrinkState, InputContext, Talk
@@ -125,14 +126,14 @@ def press(app, name):
 
 
 def fill(app):
-    """Pick the gin bottle on the counter, then the shaker, pour for 100 ms and finish."""
-    press(app, "bottle:gin")
+    """Pick the gin from the recipe card (its bottle comes to the counter), then the shaker, pour for 100 ms and finish."""
+    press(app, "row:gin")
     press(app, "vessel:shaker")
     pos = app.scene.router.holds["pour"].center
     app.frame([down(pos)], 0)
     app.frame([], 100 * MS)
     app.frame([up(pos)], 0)
-    click(app, "finish")
+    click_away(app)
     app.frame([], 300 * MS)  # the view zooms back out
 
 
@@ -161,6 +162,7 @@ def test_time_runs_while_typing_mixing_and_waiting_and_talk_spans_mixing_and_ser
     # shaking: from the first turn (t0) to the last (the 17th position, 1.6 s later)
     assert scene.visit.mixed_ms(bar.sim.sim_ns) == 1_600 and scene.router.captured is None
     assert scene.notice == "bar.shaken"
+    strain_in_game(bar)
     click(bar, "serve")
     assert scene.visit.drink.state is DrinkState.SERVED and scene.notice == "bar.served"
     bar.frame([text("또"), key(pygame.K_RETURN)], 0)  # talk continues after serving

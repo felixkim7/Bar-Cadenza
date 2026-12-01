@@ -9,11 +9,12 @@ import random
 
 import pygame
 import pytest
+from conftest import click_away, glass_on, strain_in_game
 
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import DrinkState, Outcome, Talk
 from bar_cadenza.domain.session import Session
-from bar_cadenza.scenes.shell import LIFT_NS, SPOON_NS, ZOOM_NS, Bar
+from bar_cadenza.scenes.shell import ICE_DRAG, LIFT_NS, SPOON_NS, ZOOM_NS, Bar
 from bar_cadenza.systems.stirring import DEAD_ZONE, MAX_GAP_MS, Stir
 from bar_cadenza.systems.visit import MIN_MIX_MS, REPLY_DELAY_NS, Visit, script_for_shift
 
@@ -142,13 +143,14 @@ def bar_with_drink(app, vessel="mixing_glass", lang="en") -> Bar:
     app.session = Session(language=lang)
     app.go(Bar(app))
     bar = app.scene
+    glass_on(bar.visit)
     for name in ("row:gin", f"vessel:{vessel}"):
         tap(app, bar.router.holds[name].center)
     pour = bar.router.holds["pour"].center
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pour, button=1)], 0)
     app.frame([], S)
     app.frame([E(pygame.MOUSEBUTTONUP, pos=pour, button=1)], 0)
-    tap(app, button(bar, "finish"))
+    click_away(app)
     app.frame([], S // 2)
     return bar
 
@@ -232,8 +234,11 @@ def test_the_spoon_stirs_only_a_glass_with_something_in_it(new_app):
     tap(app, bar.router.holds["vessel:glass"].center)  # still in hand; the glass is empty
     assert bar.notice == "bar.nothing_to_stir" and bar.visit.stir is None
     tap(app, bar.router.holds["spoon"].center)  # put back
-    tap(app, bar.router.holds["vessel:mixing_glass"].center)  # nothing picked
-    assert bar.notice == "bar.pick_first" and not bar.visit.mixing
+    tap(app, bar.router.holds["vessel:mixing_glass"].center)  # nothing picked: to strain
+    assert bar.visit.source == "mixing_glass" and not bar.visit.mixing
+    tap(app, bar.router.holds["vessel:mixing_glass"].center)  # put down
+    tap(app, bar.router.holds["vessel:glass"].center)  # nothing picked, nothing in it
+    assert bar.notice == "bar.pick_first" and bar.visit.source is None
     tap(app, bar.mix_rect.center)  # the shaker is empty: nothing to shake
     assert bar.notice == "bar.shaker_empty"
 
@@ -287,11 +292,12 @@ def test_the_clock_and_conversation_keep_running_while_stirring(new_app):
     assert app.sim.sim_ns - t0 == (2 + REPLY_DELAY_NS // (100 * MS)) * 100 * MS
 
 
-def test_serving_pours_the_mixing_glass_into_the_glass_and_the_card_shows_the_stir(new_app):
+def test_straining_pours_the_mixing_glass_into_the_glass_and_the_card_shows_the_stir(new_app):
     app = new_app
     bar = bar_with_drink(app)
     stir_in_game(app, 2, 2.5)
     turns = int(bar.visit.drink.events[-1].rotations)
+    strain_in_game(app, "mixing_glass")
     tap(app, button(bar, "serve"))
     visit = bar.visit
     assert visit.vessels["mixing_glass"].total_ul == 0
@@ -308,6 +314,7 @@ def test_a_stirred_drink_counts_as_mixed_once_it_has_gone_round_long_enough(new_
         v = Visit(catalogue, script_for_shift(catalogue, 1), 1, "en")
         while v.recipe_id != "old_fashioned":  # built and stirred in its glass
             v.next_recipe()
+        glass_on(v)
         now = 0
         for item in v.recipe.ingredients:
             v.pick_bottle(item.ingredient_id)
@@ -324,3 +331,22 @@ def test_a_stirred_drink_counts_as_mixed_once_it_has_gone_round_long_enough(new_
         v.end_stir(now)
         assert (v.mixed_ms(now) >= MIN_MIX_MS) is (seconds == 4)
         assert v.serve(now) is outcome  # she asked for gin; stirred too briefly is unfinished
+
+
+def test_stirred_ice_goes_round_with_the_spoon_then_coasts(new_app):
+    """Ice in the mixing glass goes round the way the spoon does, slower, and keeps going a
+    little once the stir stops, then stops (T017)."""
+    app = new_app
+    bar = bar_with_drink(app)
+    bar.visit.pick_ice("small")
+    assert bar.visit.add_ice("mixing_glass", app.sim.sim_ns)
+    still = bar.ice_heap("mixing_glass")[0][0][2]
+    stir_in_game(app, 1, 1)  # one turn
+    turned = bar.ice_turn["mixing_glass"]
+    assert 0 < turned < math.tau * ICE_DRAG and bar.ice_spin > 0
+    assert bar.ice_heap("mixing_glass")[0][0][2] != still  # its cubes moved round
+    app.frame([], S // 5)
+    assert bar.ice_turn["mixing_glass"] > turned  # coasting
+    for _ in range(10):
+        app.frame([], S)
+    assert bar.ice_spin < 1e-12  # stopped

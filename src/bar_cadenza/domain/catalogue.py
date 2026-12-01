@@ -11,7 +11,7 @@ No pygame and no file I/O here: callers pass the text.
 
 import json
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
@@ -22,12 +22,23 @@ Text = Annotated[str, Field(min_length=1)]
 Microliters = Annotated[int, Field(gt=0)]  # 1 ml = 1,000 µl
 
 Category = Literal[
-    "spirit", "liqueur", "wine", "bitters", "juice", "syrup", "mixer", "dairy", "egg", "garnish"
-]
+    "spirit",
+    "liqueur",
+    "wine",
+    "bitters",
+    "aromatic",
+    "juice",
+    "syrup",
+    "mixer",
+    "dairy",
+    "egg",
+    "garnish",
+    "other",
+]  # aromatic: flower waters, extracts; other: what fits nowhere else (coffee, sauces)
 # Controlled vocabulary, so a guest's dislikes and a recipe's profile can be compared (T019).
 Flavor = Literal[
     "sweet", "sour", "bitter", "dry", "citrus", "fruity", "herbal", "floral", "spicy", "smoky",
-    "creamy", "nutty", "strong", "light", "refreshing",
+    "creamy", "nutty", "strong", "light", "refreshing", "savory",
 ]  # fmt: skip
 Ice = Literal["none", "mixing_only", "cubes", "crushed"]
 # Allowlisted expressions (ASSET_SPEC); a portrait per expression is optional art.
@@ -72,6 +83,36 @@ class IngredientDefinition(Record):
     color: str | None = Field(default=None, pattern=r"^#[0-9a-f]{6}$")
     asset_id: ID | None = None
     provenance: Text
+
+
+Place = Literal["back_bar", "speed_rack", "left_fridge", "right_fridge"]
+SHELVES: dict[str, int] = {  # shelves per place
+    "back_bar": 12,
+    "speed_rack": 1,
+    "left_fridge": 3,
+    "right_fridge": 2,
+}
+
+
+class BottleDefinition(Record):
+    """A bottle, can or pourer away from the counter (T017B, D030): which ingredient it pours
+    and where it stands. A place's shelves hold their bottles in file order. The back bar's
+    0-5 are its left half and 6-11 its right: in each, the top shelf left of the pillar, then
+    right of it, then the middle shelf's and the bottom's. The right fridge's glasses stand
+    below its two shelves. The counter's bottles are each ingredient's own asset_id, placed
+    by the bar scene."""
+
+    bottle_id: ID
+    ingredient_id: ID
+    asset_id: ID
+    place: Place
+    shelf: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def _on_a_shelf(self) -> "BottleDefinition":
+        if self.shelf >= SHELVES[self.place]:
+            raise ValueError(f"the {self.place} has shelves 0 to {SHELVES[self.place] - 1}")
+        return self
 
 
 class GlassDefinition(Record):
@@ -178,6 +219,7 @@ class ContentFile(Record):
     recipes: tuple[RecipeDefinition, ...] = ()
     characters: tuple[CharacterProfile, ...] = ()
     visits: tuple[VisitScript, ...] = ()
+    bottles: tuple[BottleDefinition, ...] = ()
 
 
 ID_FIELDS = {
@@ -186,6 +228,7 @@ ID_FIELDS = {
     "recipes": "recipe_id",
     "characters": "character_id",
     "visits": "visit_id",
+    "bottles": "bottle_id",
 }
 
 
@@ -196,6 +239,7 @@ class Catalogue:
     recipes: dict[str, RecipeDefinition]
     characters: dict[str, CharacterProfile]
     visits: dict[str, VisitScript]
+    bottles: dict[str, BottleDefinition] = field(default_factory=dict)
 
 
 class ContentError(ValueError):
@@ -291,6 +335,9 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
             if problem := check(iid):
                 yield kind, rid, where + f"avoid: {problem}"
 
+    for bid, bottle in c.bottles.items():
+        if problem := check(bottle.ingredient_id):  # a garnish's is its jar
+            yield "bottles", bid, f"bottle {bid!r}: {problem}"
     for cid, character in c.characters.items():
         yield from preferences("characters", cid, f"character {cid!r}: ", character.preferences)
     for vid, visit in c.visits.items():

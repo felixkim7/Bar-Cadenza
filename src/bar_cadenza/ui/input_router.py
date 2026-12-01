@@ -4,7 +4,8 @@ The chat field keeps keyboard focus while the mouse works tools, so the player c
 mix at once. While the field has focus every key goes to it, so text keys (letters, Space,
 Enter) never trigger a control. Tab moves keyboard focus between the field and the buttons.
 A pointer press on a hold control captures the pointer; the release ends the action wherever
-it happens, and so does losing window focus (the release may never arrive).
+it happens, and so does losing window focus (the release may never arrive). A left press on
+nothing at all (no control, field or button) is a miss.
 """
 
 import pygame
@@ -18,6 +19,7 @@ _TEXT = {pygame.KEYDOWN, pygame.TEXTINPUT, pygame.TEXTEDITING}
 _LOST = {pygame.WINDOWFOCUSLOST, pygame.WINDOWMINIMIZED}
 
 # ("send", text) | ("button" | "modal", action) | ("hold" | "release", control name)
+# | ("miss", "")
 Routed = tuple[str, str] | None
 
 
@@ -76,8 +78,11 @@ class InputRouter:
             if t == pygame.MOUSEBUTTONUP and event.button == 1:
                 return self.release()  # inside or outside the control
             return None
-        if t == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            for name, rect in self.holds.items():
+        on_button = t == pygame.MOUSEBUTTONDOWN and any(
+            r.collidepoint(event.pos) for r in self.buttons.rects()
+        )
+        if t == pygame.MOUSEBUTTONDOWN and event.button == 1 and not on_button:
+            for name, rect in self.holds.items():  # under a button: the button is over it
                 if rect.collidepoint(event.pos):
                     self.captured = name
                     return ("hold", name)
@@ -94,4 +99,6 @@ class InputRouter:
             return None
         if (action := self.buttons.handle(event)) is not None:
             return ("button", action)
+        if t == pygame.MOUSEBUTTONDOWN and event.button == 1 and not on_button:
+            return ("miss", "")
         return None

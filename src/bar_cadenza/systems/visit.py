@@ -16,8 +16,10 @@ with the tongs or a scoop of small cubes or crushed ice, put into the shaker (wh
 the mixing glass or the glass; shaking or stirring with ice melts water into the drink.
 Straining is its own step (D031): pick the shaker (its cap comes off, its strainer stays on)
 or the mixing glass (a julep strainer goes on), then the glass, and hold to pour; the ice
-stays behind. Serving hands over the glass. The reaction is a simple check until the
-evaluation of T019.
+stays behind. Each drink starts with no glass (D031): one is chosen at the work station and
+can be changed while it holds nothing; garnishes come from there too and go on the glass.
+Serving hands over the glass. The reaction is a simple check until the evaluation of T019,
+which judges the glass and garnish too.
 """
 
 from dataclasses import dataclass
@@ -144,6 +146,8 @@ class Visit:
         self.bottle: str | None = None  # the picked bottle (an ingredient ID)
         self.ice: IceKind | None = None  # the tongs or scoop in hand, with this ice (T017)
         self.source: str | None = None  # the vessel picked to strain from (D031)
+        self.garnish: str | None = None  # in hand, to put on the glass (an ingredient ID)
+        self.glass_id: str | None = None  # the glass chosen for the drink (D031)
         self.tipping = False  # the full jigger is picked up, to tip into a vessel
         self.target: str | None = None  # the vessel poured into: the pour view is open
         self.pour: Pour | Strain | None = None
@@ -151,9 +155,9 @@ class Visit:
             "jigger": Vessel("jigger", JIGGER_UL),
             "shaker": Vessel("shaker", TIN_UL),
             "mixing_glass": Vessel("mixing_glass", MIXING_GLASS_UL),
+            "glass": Vessel("glass", 0),  # no glass yet: nothing goes in
         }
         self.shaker_top = ShakerTop()  # open: the strainer and cap beside the tin
-        self._set_glass()
         # The guest arrives, sits down and orders.
         self._guest_says(self.guest.opening)
         self.encounter.read_reply()  # the guest's line is on screen; the player's turn
@@ -177,7 +181,10 @@ class Visit:
         return self.catalogue.recipes[self.recipe_id]
 
     def can_pour_into(self, vessel: str, now_ns: int) -> bool:
-        """The shaker takes a pour or a tipped jigger only while it is open (D029)."""
+        """The shaker takes a pour, a tipped jigger or ice only while it is open (D029); the
+        glass once there is one (D031)."""
+        if vessel == "glass":
+            return self.glass_id is not None
         return vessel != "shaker" or self.shaker_top.is_open(now_ns)
 
     @property
@@ -245,12 +252,23 @@ class Visit:
             raise InvalidTransition("the drink is already started")
         i = self.available.index(self.recipe_id)
         self.recipe_id = self.available[(i + 1) % len(self.available)]
-        self._set_glass()
 
-    def _set_glass(self) -> None:
-        """The recipe's glass stands on the counter (choosing a glass: T017)."""
-        glass = self.catalogue.glasses[self.recipe.glass_id]
-        self.vessels["glass"] = Vessel(glass.glass_id, glass.capacity_ul)
+    def choose_glass(self, glass_id: str) -> None:
+        """Put a glass from the work station on the counter (D031), whatever the recipe
+        says; one already there goes back, if it holds nothing. Whatever was in hand is put
+        down."""
+        self._check_open()
+        glass = self.catalogue.glasses.get(glass_id)
+        if glass is None:
+            raise ValueError(f"unknown glass {glass_id!r}")
+        held = self.vessels["glass"]
+        if held.total_ul or held.ice or (self.drink and self.drink.garnishes):
+            raise InvalidTransition("the glass holds the drink")
+        if self.pouring or self.mixing or self.target == "glass":
+            raise InvalidTransition("the glass is in use")
+        self.put_down()
+        self.glass_id = glass_id
+        self.vessels["glass"] = Vessel(glass_id, glass.capacity_ul)
 
     @property
     def pouring(self) -> bool:
@@ -304,7 +322,7 @@ class Visit:
             self.spoon = spoon
 
     def put_down(self) -> None:
-        self.bottle = self.ice = self.source = None
+        self.bottle = self.ice = self.source = self.garnish = None
         self.tipping = self.spoon = False
 
     def pick_ice(self, kind: IceKind) -> None:
@@ -324,7 +342,7 @@ class Visit:
         if self.ice is None or vessel not in ICED:
             raise InvalidTransition("no ice in hand, or not where ice goes")
         if not self.can_pour_into(vessel, now_ns):
-            raise InvalidTransition("the shaker is closed")
+            raise InvalidTransition("the shaker is closed, or there is no glass")
         into = self.vessels[vessel]
         if not add_ice(into, self.ice):
             return False
@@ -334,6 +352,31 @@ class Visit:
             Technique.ADD_ICE, ms, ms, amount=ICE_UL[self.ice], vessel=into.vessel_id, ice=self.ice
         )
         self.ice = None
+        return True
+
+    def pick_garnish(self, garnish_id: str) -> None:
+        """Take a garnish from its container at the work station, for the glass (D031)."""
+        self._check_open()
+        found = self.catalogue.ingredients.get(garnish_id)
+        if found is None or found.category != "garnish":
+            raise ValueError(f"unknown garnish {garnish_id!r}")
+        if not self.pouring:
+            self.put_down()
+            self.garnish = garnish_id
+
+    def add_garnish(self, vessel: str, now_ns: int) -> bool:
+        """Put the garnish in hand on the glass, recorded as it goes on; False if that
+        garnish is on it already (still in hand)."""
+        self._check_open()
+        if self.garnish is None or vessel != "glass" or self.glass_id is None:
+            raise InvalidTransition("no garnish in hand, or no glass for it")
+        if self.drink and self.garnish in self.drink.garnishes:
+            return False
+        if self.drink is None:  # a garnish first: the drink is started
+            self._assemble(now_ns)
+        ms = now_ns // NS_PER_MS
+        self._record(Technique.GARNISH, ms, ms, self.garnish, vessel=self.glass_id)
+        self.garnish = None
         return True
 
     def can_strain(self, vessel: str) -> bool:
@@ -361,12 +404,12 @@ class Visit:
         while open), or the vessel picked to strain to the glass: the pour view."""
         self._check_open()
         if self.source is not None:
-            if vessel != "glass":
+            if vessel != "glass" or self.glass_id is None:
                 raise InvalidTransition("strain into the glass")
         elif self.bottle is None:
             raise InvalidTransition("no bottle is picked")
         elif not self.can_pour_into(vessel, now_ns):
-            raise InvalidTransition("the shaker is closed")
+            raise InvalidTransition("the shaker is closed, or there is no glass")
         self.target = vessel
 
     def start_pour(self, now_ns: int) -> bool:
@@ -433,7 +476,7 @@ class Visit:
         if not self.tipping or vessel == "jigger":
             raise InvalidTransition("the jigger is not picked up")
         if not self.can_pour_into(vessel, now_ns):
-            raise InvalidTransition("the shaker is closed")
+            raise InvalidTransition("the shaker is closed, or there is no glass")
         self.tipping, self.target = False, vessel
         self._assemble(now_ns)
         ms, into, moved = now_ns // NS_PER_MS, self.vessels[vessel], 0
@@ -567,6 +610,7 @@ class Visit:
         if self.drink.state is not DrinkState.READY:
             self.encounter.move_drink(DrinkState.READY)
         self._record(Technique.SERVE, now_ns // NS_PER_MS, now_ns // NS_PER_MS)
+        self.drink.glass_id = self.glass_id
         drink = self.encounter.move_drink(DrinkState.SERVED)
         self.outcome = react(self.recipe, drink, self.order)
         self.expression = "pleased" if self.outcome is Outcome.PLEASED else "disappointed"

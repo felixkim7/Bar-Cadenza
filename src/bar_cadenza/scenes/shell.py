@@ -16,7 +16,13 @@ import pygame
 
 from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.domain.catalogue import Technique
-from bar_cadenza.domain.encounter import DrinkState, Encounter, ShakeMetrics, Talk
+from bar_cadenza.domain.encounter import (
+    DrinkState,
+    Encounter,
+    InvalidTransition,
+    ShakeMetrics,
+    Talk,
+)
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
 from bar_cadenza.systems.shaking import style
 from bar_cadenza.systems.stirring import DEAD_ZONE, FULL_SPEED
@@ -93,7 +99,7 @@ ROOM_DIM = (200, 200, 200)  # multiply the room by ~78% so the guest and tools r
 SHAKE_AREA = pygame.Rect(372, 150, 520, 430)  # between the panels, down to the counter
 SHAKE_NS = 250_000_000  # to go back down
 SHAKE_METER = pygame.Rect(900, 470, 10, 108)  # how hard, past the shaker's reach (code-drawn UI)
-GLASS_AT = (692, 580)  # the recipe's glass stands on the counter in front of the guest
+GLASS_AT = (692, 580)  # the chosen glass stands on the counter in front of the guest
 GAUGE = pygame.Rect(636, 510, 10, 70)  # the jigger's fill level, beside it (code-drawn UI)
 COUNTER_Y = 578  # the work surface the props stand on
 # The pour view (T014, B015). Times are game time.
@@ -149,6 +155,13 @@ TOOL_TILT = 50  # degrees: the scoop or tongs tip their left end down into the v
 JULEP = "prop_julep_strainer_idle"  # the mixing glass's strainer (D031)
 STRAIN_ART = {"shaker": TIN, "mixing_glass": MIXING_GLASS}  # tilted about their rim
 CLICK_NS = 300_000_000  # a press on the closed shaker let go sooner, unshaken, is a click
+# Garnish containers and the glass rack at the work station (T017 round 2, D031), in its scene,
+# under the ice well: the first of each row; the rest follow in catalogue order. Provisional
+# until measured from the user's painting; outlined and named on screen meanwhile.
+# ponytail: one row each fits four garnishes and three glasses between the panels; more
+# need the painting's layout.
+GARNISH_ROW = pygame.Rect(374, 330, 164, 90)  # wide enough for "Cocktail cherry"
+GLASS_ROW = pygame.Rect(392, 430, 156, 155)
 
 
 def _toward(value: float, on: bool, dt: int, duration: int) -> float:
@@ -406,6 +419,13 @@ class Bar:
         self.shown: str | None = None  # the bottle out of its place
         self.lifted: str | None = None  # the vessel out of its place, strained from (T017)
         self.ice_shown, self.ice_into = "small", "glass"  # the ice last taken, and where to
+        catalogue = app.catalogue
+        garnishes = [i for i, d in catalogue.ingredients.items() if d.category == "garnish"]
+        step = GARNISH_ROW.w + 4
+        self.garnish_spots = {g: GARNISH_ROW.move(i * step, 0) for i, g in enumerate(garnishes)}
+        step = GLASS_ROW.w + 6
+        self.glass_spots = {g: GLASS_ROW.move(i * step, 0) for i, g in enumerate(catalogue.glasses)}
+        self.garnish_shown = next(iter(garnishes), None)  # the garnish last taken
         self.tip: Tip | None = None  # the jigger being tipped, while it is out of its place
         # The spoon's motion, each 0..1 in game time: risen out of its holder, come over to the
         # vessel it stirs (or stirred), and the angle its bowl was last seen at.
@@ -534,6 +554,18 @@ class Bar:
             visit.pick_ice(what)
             self.ice_shown = what
             self.look(False)
+        elif kind == "garnish":  # from its container; back up with it in hand
+            visit.pick_garnish(what)
+            self.garnish_shown = what
+            self.look(False)
+        elif kind == "glass":  # from the rack onto the counter, then back up
+            try:
+                visit.choose_glass(what)
+            except InvalidTransition:
+                self.notice = "bar.glass_in_use"
+            else:
+                self.notice = "bar.glass_chosen"
+                self.look(False)
         elif kind == "vessel":
             self._press_vessel(what, now)
         elif kind == "spoon":
@@ -549,11 +581,10 @@ class Bar:
         while open and shaken while closed (D029); while its parts move, a press on it does
         nothing."""
         visit, moving = self.visit, self.visit.shaker_top.moving(now)
-        if visit.ice or visit.source:
+        if visit.ice or visit.source or visit.garnish:
             self._press_finishing(vessel, now)
         elif (visit.bottle or visit.tipping) and not visit.can_pour_into(vessel, now):
-            if not moving:
-                self.notice = "bar.shaker_closed"
+            self.notice = self._shut(vessel, moving)
         elif visit.bottle:
             visit.aim(vessel, now)
         elif visit.tipping and vessel == "jigger":
@@ -590,25 +621,44 @@ class Bar:
                 self.notice = "bar.shaker_empty" if empty else "bar.close_first"
         elif visit.can_strain(vessel):  # the mixing glass, with nothing picked
             visit.pick_source(vessel, now)
-        else:  # the glass, or an empty mixing glass, with nothing picked
-            self.notice = "bar.pick_first"
+        else:  # the glass (or its empty place), or an empty mixing glass, with nothing picked
+            no_glass = vessel == "glass" and visit.glass_id is None
+            self.notice = "bar.no_glass" if no_glass else "bar.pick_first"
+
+    def _shut(self, vessel: str, moving: bool) -> str | None:
+        """Why `vessel` takes nothing now: no glass chosen yet, or the shaker's top is on
+        (nothing said while its parts move)."""
+        if vessel == "glass":
+            return "bar.no_glass"
+        return None if moving else "bar.shaker_closed"
 
     def _press_finishing(self, vessel: str, now: int) -> None:
-        """With ice in hand, a click tips one more into the vessel; with a vessel picked to
-        strain, a click on the glass brings it over (on itself, puts it down) (T017)."""
+        """With ice in hand, a click tips it into the vessel; with a garnish, puts it on the
+        glass; with a vessel picked to strain, a click on the glass brings it over (on
+        itself, puts it down) (T017)."""
         visit = self.visit
         if visit.source:
             if vessel == visit.source:
                 visit.put_down()
+            elif vessel == "glass" and visit.glass_id is None:
+                self.notice = "bar.no_glass"
             elif vessel == "glass":
                 visit.aim("glass", now)
             else:
                 self.notice = "bar.strain_where"
+        elif visit.garnish:
+            if vessel != "glass":
+                self.notice = "bar.garnish_where"
+            elif visit.glass_id is None:
+                self.notice = "bar.no_glass"
+            else:
+                self.notice = (
+                    "bar.garnished" if visit.add_garnish(vessel, now) else "bar.garnish_on"
+                )
         elif vessel not in ICED:
             self.notice = "bar.ice_where"
         elif not visit.can_pour_into(vessel, now):
-            if not visit.shaker_top.moving(now):
-                self.notice = "bar.shaker_closed"
+            self.notice = self._shut(vessel, visit.shaker_top.moving(now))
         elif (kind := visit.ice) and visit.add_ice(vessel, now):  # the tool tips it in, goes back
             self.notice = "bar.ice_added"
             self.tip = Tip(
@@ -680,7 +730,9 @@ class Bar:
             else:
                 visit.close_shaker(now)
         elif action == "serve":  # hands over the glass (D031)
-            if not visit.vessels["glass"].total_ul:
+            if visit.glass_id is None:
+                self.notice = "bar.no_glass"
+            elif not visit.vessels["glass"].total_ul:
                 held = any(visit.vessels[v].total_ul for v in STRAINED_FROM)
                 self.notice = "bar.strain_first" if held else "bar.need_ingredient"
             else:
@@ -754,8 +806,13 @@ class Bar:
         they are scrolled into view."""
         cam, vessels = self.camera(), self.vessel_rects()
         holds = {f"panel:{p}": self.arrow_rect(p) for p in PANELS}
-        if self.down == 1 and self.view == WELL:  # the ice well; the counter is out of reach
-            holds |= {f"ice:{k}": cam.rect(r.move(0, SCREEN.h)) for k, r in WELL_SPOTS.items()}
+        if self.down == 1 and self.view == WELL:  # the work station; the counter is out of reach
+            for kind, spots in (
+                ("ice", WELL_SPOTS),
+                ("garnish", self.garnish_spots),
+                ("glass", self.glass_spots),
+            ):
+                holds |= {f"{kind}:{k}": cam.rect(r.move(0, SCREEN.h)) for k, r in spots.items()}
         elif self.down:  # tilting
             pass
         elif self.visit and self.visit.target:
@@ -798,14 +855,17 @@ class Bar:
 
     # --- where things are, in scene coordinates ---
     def glass_place(self) -> tuple[Asset, pygame.Rect]:
-        """The recipe's glass and its rect, standing at GLASS_AT on the counter."""
+        """The glass on the counter and its rect, standing at GLASS_AT; before one is
+        chosen, the recipe's, for where it goes."""
         asset = self.app.assets.manifest.by_id[
             self.app.catalogue.glasses[self._glass_id()].asset_id
         ]
         return asset, _standing(asset, GLASS_AT)
 
     def _glass_id(self) -> str:
-        return self.visit.recipe.glass_id if self.visit else next(iter(self.app.catalogue.glasses))
+        if self.visit is None:
+            return next(iter(self.app.catalogue.glasses))
+        return self.visit.glass_id or self.visit.recipe.glass_id
 
     def vessel_rects(self) -> dict[str, pygame.Rect]:
         """Where each vessel is pressed; the shaker with its top on is the whole of it."""
@@ -1154,10 +1214,20 @@ class Bar:
                 pygame.draw.line(dst, color, *ends, 2 * s)
 
     def _draw_glass(self, dst, cam: Camera, now: int) -> float:
-        """The recipe's glass and its contents; returns the liquid's surface (scene y)."""
+        """The chosen glass, its contents and garnishes; returns the liquid's surface (scene
+        y). No glass chosen: its place stays empty."""
         (asset, rect), s = self.glass_place(), cam.scale
+        if self.visit.glass_id is None:
+            return rect.bottom
         dst.blit(self.app.assets.image(asset.asset_id, s), cam.point(rect.topleft, s))
-        return self._draw_contents(dst, cam, "glass", now)
+        surface = self._draw_contents(dst, cam, "glass", now)
+        _, right, y, _ = self.rim("glass")
+        by_id, drink = self.app.assets.manifest.by_id, self.visit.drink
+        for i, garnish in enumerate(drink.garnishes if drink else ()):  # on its rim, rightmost
+            art = by_id[self.app.catalogue.ingredients[garnish].asset_id]  # first, then leftward
+            at = _standing(art, (right - i * art.display[0] * 0.6, y))
+            dst.blit(self.app.assets.image(art.asset_id, s), cam.point(at.topleft, s))
+        return surface
 
     def _draw_contents(self, dst, cam: Camera, vessel: str, now: int) -> float:
         """A see-through vessel's contents drawn in code (D028), over its image: its tinted
@@ -1222,17 +1292,29 @@ class Bar:
         dst.set_clip(None)
 
     def _draw_well(self, screen, cam: Camera) -> None:
-        """The ice well's compartments, outlined and named (code-drawn UI) while the work
-        station's art is a placeholder; the one under the pointer lights up."""
-        pointer = pygame.mouse.get_pos()
-        for kind, spot in WELL_SPOTS.items():
+        """The ice well's compartments, the garnish containers and the glass rack, outlined
+        and named (code-drawn UI) while the work station's art is a placeholder; the rack
+        shows each glass. What is under the pointer, in hand or on the counter lights up."""
+        app, visit, pointer = self.app, self.visit if self.here else None, pygame.mouse.get_pos()
+        catalogue, by_id = app.catalogue, app.assets.manifest.by_id
+        spots = [
+            (spot, app.t(f"bar.ice.{k}"), visit and visit.ice == k)
+            for k, spot in WELL_SPOTS.items()
+        ]
+        for g, spot in self.garnish_spots.items():
+            spots.append((spot, self._name(catalogue.ingredients[g]), visit and visit.garnish == g))
+        for g, spot in self.glass_spots.items():
+            spots.append((spot, self._name(catalogue.glasses[g]), visit and visit.glass_id == g))
+            art = by_id[catalogue.glasses[g].asset_id]
+            at = _standing(art, (spot.centerx, spot.bottom - 38)).move(0, SCREEN.h)
+            screen.blit(app.assets.image(art.asset_id), cam.point(at.topleft))
+        for spot, label, held in spots:
             rect = cam.rect(spot.move(0, SCREEN.h))
-            lit = rect.collidepoint(pointer) or (self.here and self.visit.ice == kind)
+            lit = rect.collidepoint(pointer) or held
             pygame.draw.rect(
                 screen, WHISKEY_SOUR if lit else HONEY_GARLIC, rect, 4 if lit else 2, 8
             )
-            label = self.app.t(f"bar.ice.{kind}")
-            _tag(screen, self.app.small_font, label, (rect.centerx, rect.bottom - 8))
+            _tag(screen, app.small_font, label, (rect.centerx, rect.bottom - 8))
 
     def _draw_gauge(self, dst, cam: Camera) -> None:
         """The jigger's fill level; the tick marks what the recipe still needs of the bottle."""
@@ -1446,12 +1528,17 @@ class Bar:
 
     def tool_label(self, name: str, now: int) -> str:
         app, visit = self.app, self.visit
+        if name == "glass" and visit and visit.glass_id is None:
+            return app.t("bar.glass_spot")
         if name in self.bottle_rects:
             return self._name(app.catalogue.ingredients[name])
         if name == "spoon":
             how = "picked" if visit and visit.spoon else "pick"
             return f"{app.t('bar.prop_spoon')} · {app.t(f'bar.spoon.{how}')}"
-        empty_handed = visit and not (visit.bottle or visit.tipping or visit.spoon or visit.ice)
+        held = visit and (
+            visit.bottle or visit.tipping or visit.spoon or visit.ice or visit.garnish
+        )
+        empty_handed = visit and not held
         if name in STIRRED_IN:
             label = self.vessel_name(name)
             if visit and visit.spoon and visit.vessels[name].total_ul:
@@ -1548,6 +1635,9 @@ class Bar:
             lines.append(app.t("bar.ice_in_hand", ice=app.t(f"bar.ice.{visit.ice}")))
         elif self.here and visit.source:
             lines.append(app.t("bar.strain_picked", vessel=self.vessel_name(visit.source)))
+        elif self.here and visit.garnish:
+            garnish = self._name(app.catalogue.ingredients[visit.garnish])
+            lines.append(app.t("bar.garnish_in_hand", garnish=garnish))
         if self.show_state and visit:
             drink = visit.drink.state if visit.drink else DrinkState.EMPTY
             enc, context = visit.encounter, self.router.context
@@ -1562,7 +1652,9 @@ class Bar:
         values = {"name": name, "ml": _ml(self.spilled_ul), "seconds": seconds}
         values |= {"style": how, "turns": how}  # the shake's style or the turns stirred
         values |= {"ice": app.t(f"bar.ice.{self.ice_shown}")}
-        values |= {"vessel": self.vessel_name(self.ice_into)}
+        values |= {"vessel": self.vessel_name(self.ice_into), "glass": self.vessel_name("glass")}
+        if self.garnish_shown:
+            values["garnish"] = self._name(app.catalogue.ingredients[self.garnish_shown])
         if self.tip and notice == self.tip.notice and not tip_motion(now - self.tip.start_ns)[2]:
             notice = None  # a tip's notice waits until the jigger pours
         return lines + [app.t(key, **values) for key in (notice, self.save_notice) if key]
@@ -1684,6 +1776,11 @@ def recipe_lines(
             (small, HONEY_GARLIC, f"{t('bar.pour_total')}\t{total}", None),
             (small, HONEY_GARLIC, f"{t('bar.pour_spilled')}\t{spilled}", None),
         ]
+        glass = called(catalogue.glasses[drink.glass_id]) if drink.glass_id else "-"
+        lines.append((small, HONEY_GARLIC, f"{t('bar.report_glass')}\t{glass}", None))
+        if drink.garnishes:  # the glass and garnish (T017)
+            names = ", ".join(called(catalogue.ingredients[g]) for g in drink.garnishes)
+            lines.append((small, HONEY_GARLIC, f"{t('bar.report_garnish')}\t{names}", None))
         if drink.dilution_ul:  # melted ice (T017)
             lines.append(
                 (small, HONEY_GARLIC, f"{t('bar.report_melted')}\t{_ml(drink.dilution_ul)}", None)
@@ -1708,8 +1805,10 @@ def recipe_lines(
         mark = "→" if iid == visit.bottle else "■" if iid in added else "□"
         row = f"{mark} {target / 1000:g} ml {called(catalogue.ingredients[iid])}"
         lines.append((small, BALSAMICO, row, iid))
-    glass = called(catalogue.glasses[recipe.glass_id])
-    lines.append((small, HONEY_GARLIC, f"{t(f'bar.method.{recipe.method}')} · {glass}", None))
+    finish = [t(f"bar.method.{recipe.method}"), called(catalogue.glasses[recipe.glass_id])]
+    if recipe.garnish_id:
+        finish.append(called(catalogue.ingredients[recipe.garnish_id]))
+    lines.append((small, HONEY_GARLIC, " · ".join(finish), None))
     return lines
 
 

@@ -318,6 +318,50 @@
       "state": "idle",
       "source": "to be supplied by the user (D023, D031)",
       "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_garnish_lemon_twist",
+      "file": "props/garnishes/lemon_twist.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [40, 40],
+      "anchor": [0.5, 0.75],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_garnish_orange_twist",
+      "file": "props/garnishes/orange_twist.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [40, 40],
+      "anchor": [0.5, 0.75],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_garnish_lime_wedge",
+      "file": "props/garnishes/lime_wedge.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [40, 40],
+      "anchor": [0.5, 0.75],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_garnish_cocktail_cherry",
+      "file": "props/garnishes/cocktail_cherry.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [40, 40],
+      "anchor": [0.5, 0.75],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
     }
   ],
   "scenes": {

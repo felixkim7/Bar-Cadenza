@@ -119,5 +119,15 @@
   "bar.strain_first": "먼저 음료를 잔에 걸러 따르세요.",
   "bar.hold.strain": "누른 채 걸러 따르기",
   "bar.click.strain": "눌러서 거르기",
-  "bar.report_melted": "녹은 얼음"
+  "bar.report_melted": "녹은 얼음",
+  "bar.no_glass": "먼저 작업대에서 잔을 고르세요 (↓).",
+  "bar.glass_spot": "잔 자리: 작업대에서 잔을 고르세요 (↓)",
+  "bar.glass_chosen": "{glass} 준비됨.",
+  "bar.glass_in_use": "잔에 이미 음료가 있습니다.",
+  "bar.garnish_in_hand": "{garnish}: 잔을 누르세요.",
+  "bar.garnish_where": "가니시는 잔에 올립니다.",
+  "bar.garnished": "{garnish}: 잔에 올렸습니다.",
+  "bar.garnish_on": "이미 잔에 올린 가니시입니다.",
+  "bar.report_glass": "잔",
+  "bar.report_garnish": "가니시"
 }

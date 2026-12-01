@@ -4,6 +4,7 @@ says."""
 
 import pygame
 import pytest
+from conftest import glass_on
 
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
@@ -47,7 +48,8 @@ def catalogue():
 
 
 def new_visit(catalogue) -> Visit:
-    return Visit(catalogue, script_for_shift(catalogue, 1), 1, "en")
+    """A visit with the recipe's glass on the counter (D031)."""
+    return glass_on(Visit(catalogue, script_for_shift(catalogue, 1), 1, "en"))
 
 
 def poured(rate, steps_ns) -> Pour:
@@ -145,6 +147,7 @@ def test_any_vessel_can_be_poured_into_and_the_jigger_tipped_into_any(catalogue)
 def bar_at(app) -> Bar:
     app.session = Session(language="en")
     app.go(Bar(app))
+    glass_on(app.scene.visit)
     return app.scene
 
 
@@ -437,6 +440,7 @@ def test_the_recorded_amount_is_what_the_player_poured_not_the_recipe(new_app):
         "Honey syrup\t20.0 (-2.5)",
         "Total\t110.0 (+5.0)",
         "Spilled\t20.0",
+        "Glass\tCoupe",  # the one it was served in (T017)
     ]
 
 

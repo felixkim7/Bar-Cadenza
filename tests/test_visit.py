@@ -7,7 +7,7 @@ import socket
 
 import pygame
 import pytest
-from conftest import strain, strain_in_game
+from conftest import glass_in_game, glass_on, strain, strain_in_game
 
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
@@ -37,8 +37,10 @@ def catalogue():
     return load_catalogue(resource_root())
 
 
-def new_visit(catalogue, lang="en", shift=1) -> Visit:
-    return Visit(catalogue, script_for_shift(catalogue, shift), shift, lang)
+def new_visit(catalogue, lang="en", shift=1, glass=True) -> Visit:
+    """A visit; with `glass`, the recipe's glass is on the counter (D031)."""
+    visit = Visit(catalogue, script_for_shift(catalogue, shift), shift, lang)
+    return glass_on(visit) if glass else visit
 
 
 def pour(visit, ingredient_id, amount_ul, now=0) -> int:
@@ -308,6 +310,10 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
     }
     shake_in_game(app, 3.5)
     assert bar.notice == "bar.shaken"
+    click(app, "serve")
+    assert bar.notice == "bar.no_glass" and not bar.visit.served
+    glass_in_game(app)  # the coupe, from the work station's rack
+    assert bar.visit.glass_id == "coupe" and bar.view == "bar"
     click(app, "serve")
     assert bar.notice == "bar.strain_first" and not bar.visit.served
     strain_in_game(app)

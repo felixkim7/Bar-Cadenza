@@ -138,6 +138,8 @@ class PreparationEvent(Record):
         poured = (Technique.MEASURE, Technique.TRANSFER)
         if self.action in (*poured, Technique.GARNISH) and self.ingredient_id is None:
             raise ValueError(f"a {self.action} event needs ingredient_id")
+        if self.action is Technique.GARNISH and self.vessel_id is None:
+            raise ValueError("a garnish event needs vessel_id")
         if self.action in poured and self.amount_ul is None:
             raise ValueError(f"a {self.action} event needs amount_ul")
         if self.action is Technique.ADD_ICE and None in (self.ice, self.amount_ul, self.vessel_id):
@@ -155,6 +157,7 @@ class Drink:
     drink_id: str
     state: DrinkState = DrinkState.EMPTY
     events: list[PreparationEvent] = field(default_factory=list)
+    glass_id: str | None = None  # the glass it was served in, chosen by the player (T017)
 
     def record(self, event: PreparationEvent) -> None:
         if self.state in TERMINAL_DRINK:
@@ -173,6 +176,11 @@ class Drink:
             if poured_in or e.action is Technique.TRANSFER:
                 totals[e.ingredient_id] += e.amount_ul
         return dict(totals)
+
+    @property
+    def garnishes(self) -> list[str]:
+        """The garnishes put on the glass, in order (T017)."""
+        return [e.ingredient_id for e in self.events if e.action is Technique.GARNISH]
 
     @property
     def dilution_ul(self) -> int:

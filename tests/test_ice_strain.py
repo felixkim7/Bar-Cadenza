@@ -4,7 +4,7 @@ systems/ice.py; straining as its own step, its ice left behind; Serve hands over
 
 import pygame
 import pytest
-from conftest import E, strain
+from conftest import E, glass_in_game, strain
 from test_visit import S, new_visit, pour, shake
 
 from bar_cadenza.app.main import load_catalogue
@@ -115,6 +115,7 @@ def test_in_the_bar_ice_from_the_well_then_a_strained_pour(new_app):
     app.go(Bar(app))
     app.frame([], 0)
     bar = app.scene
+    glass_in_game(app)  # the coupe, from the rack (D031)
 
     def tap(name):
         at = bar.router.holds[name].center

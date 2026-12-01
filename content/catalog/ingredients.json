@@ -143,6 +143,7 @@
       "category": "garnish",
       "abv_fraction": 0,
       "flavor_tags": ["citrus"],
+      "asset_id": "prop_garnish_lemon_twist",
       "provenance": "T012 fixture."
     },
     {
@@ -151,6 +152,7 @@
       "category": "garnish",
       "abv_fraction": 0,
       "flavor_tags": ["citrus"],
+      "asset_id": "prop_garnish_orange_twist",
       "provenance": "T012 fixture."
     },
     {
@@ -159,6 +161,7 @@
       "category": "garnish",
       "abv_fraction": 0,
       "flavor_tags": ["citrus"],
+      "asset_id": "prop_garnish_lime_wedge",
       "provenance": "T012 fixture."
     },
     {
@@ -167,6 +170,7 @@
       "category": "garnish",
       "abv_fraction": 0,
       "flavor_tags": ["sweet", "fruity"],
+      "asset_id": "prop_garnish_cocktail_cherry",
       "provenance": "T012 fixture."
     }
   ]

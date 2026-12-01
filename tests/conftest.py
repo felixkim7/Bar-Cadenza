@@ -9,6 +9,7 @@ import pytest
 from bar_cadenza.app.assets import load_manifest
 from bar_cadenza.app.main import LOGICAL_SIZE, MANIFEST, App, load_catalogue, load_strings
 from bar_cadenza.app.paths import resource_root
+from bar_cadenza.scenes.shell import VIEW_NS
 from bar_cadenza.systems.pouring import STRAIN_RATE_UL_PER_S
 from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
 
@@ -29,9 +30,30 @@ def new_app(monkeypatch, tmp_path):
     pygame.display.quit()
 
 
+def glass_on(visit):
+    """The recipe's glass on the counter, as if chosen at the work station (D031), unless
+    one is there already."""
+    if visit.glass_id is None:
+        visit.choose_glass(visit.recipe.glass_id)
+    return visit
+
+
+def glass_in_game(app, glass_id=None) -> None:
+    """In the bar: down to the work station, click a glass in the rack (the recipe's by
+    default); the view comes back up."""
+    bar = app.scene
+    app.frame([E(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0, unicode="", scancode=0)], VIEW_NS)
+    app.frame([], 0)
+    at = bar.router.holds[f"glass:{glass_id or bar.visit.recipe.glass_id}"].center
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=at, button=1)], 0)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=at, button=1)], VIEW_NS)
+    app.frame([], 0)
+
+
 def strain(visit, now, vessel="shaker") -> int:
-    """Pick `vessel` (the shaker's cap comes off), aim it at the glass and hold until it is
-    empty; returns the time after."""
+    """Pick `vessel` (the shaker's cap comes off), aim it at the glass (the recipe's, unless
+    one is chosen) and hold until it is empty; returns the time after."""
+    glass_on(visit)
     visit.pick_source(vessel, now)
     now += max(CAP_NS, STRAINER_NS)
     visit.aim("glass", now)
@@ -43,8 +65,10 @@ def strain(visit, now, vessel="shaker") -> int:
 
 
 def strain_in_game(app, vessel="shaker") -> None:
-    """In the bar: click `vessel`, then the glass, and hold until it is empty."""
+    """In the bar: click `vessel`, then the glass (the recipe's, unless one is chosen), and
+    hold until it is empty."""
     bar = app.scene
+    glass_on(bar.visit)
     for name in (f"vessel:{vessel}", "vessel:glass"):
         at = bar.router.holds[name].center
         app.frame([E(pygame.MOUSEBUTTONDOWN, pos=at, button=1)], 0)

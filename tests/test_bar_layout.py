@@ -130,6 +130,8 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
                 spills={extra: ul},
                 events=[mixed],
                 dilution_ul=ul,
+                glass_id="highball",
+                garnishes=["cocktail_cherry", "orange_twist"],
             )
             lines = recipe_lines(app, SimpleNamespace(served=True, recipe=recipe, drink=drink))
             assert_card_fits(lines)

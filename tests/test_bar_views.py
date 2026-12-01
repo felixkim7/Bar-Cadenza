@@ -6,6 +6,7 @@ to one line at the bottom, and expand again."""
 
 import pygame
 import pytest
+from conftest import glass_on
 
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
@@ -29,6 +30,7 @@ def open_bar(app, lang="en") -> Bar:
     app.session = Session(language=lang)
     app.go(Bar(app))
     app.frame([], 0)
+    glass_on(app.scene.visit)
     return app.scene
 
 

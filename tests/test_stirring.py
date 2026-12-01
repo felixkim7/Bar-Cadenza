@@ -9,7 +9,7 @@ import random
 
 import pygame
 import pytest
-from conftest import strain_in_game
+from conftest import glass_on, strain_in_game
 
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import DrinkState, Outcome, Talk
@@ -143,6 +143,7 @@ def bar_with_drink(app, vessel="mixing_glass", lang="en") -> Bar:
     app.session = Session(language=lang)
     app.go(Bar(app))
     bar = app.scene
+    glass_on(bar.visit)
     for name in ("row:gin", f"vessel:{vessel}"):
         tap(app, bar.router.holds[name].center)
     pour = bar.router.holds["pour"].center
@@ -313,6 +314,7 @@ def test_a_stirred_drink_counts_as_mixed_once_it_has_gone_round_long_enough(new_
         v = Visit(catalogue, script_for_shift(catalogue, 1), 1, "en")
         while v.recipe_id != "old_fashioned":  # built and stirred in its glass
             v.next_recipe()
+        glass_on(v)
         now = 0
         for item in v.recipe.ingredients:
             v.pick_bottle(item.ingredient_id)

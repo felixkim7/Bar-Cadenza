@@ -119,5 +119,15 @@
   "bar.strain_first": "Strain the drink into the glass first.",
   "bar.hold.strain": "Hold to strain",
   "bar.click.strain": "Click to strain",
-  "bar.report_melted": "Melted ice"
+  "bar.report_melted": "Melted ice",
+  "bar.no_glass": "Choose a glass at the work station first (↓).",
+  "bar.glass_spot": "The glass goes here: choose one at the work station (↓)",
+  "bar.glass_chosen": "{glass} on the counter.",
+  "bar.glass_in_use": "The glass already holds the drink.",
+  "bar.garnish_in_hand": "{garnish} in hand: click the glass.",
+  "bar.garnish_where": "Garnish goes on the glass.",
+  "bar.garnished": "{garnish} on the glass.",
+  "bar.garnish_on": "That garnish is already on the glass.",
+  "bar.report_glass": "Glass",
+  "bar.report_garnish": "Garnish"
 }

@@ -45,7 +45,9 @@ def test_ice_goes_where_it_can(catalogue):
     for vessel in ("jigger", "nowhere"):
         with pytest.raises(InvalidTransition):
             v.add_ice(vessel, 0)
-    assert v.add_ice("shaker", 0) and v.add_ice("shaker", 0)  # the scoop stays in hand
+    assert v.add_ice("shaker", 0) and v.ice is None  # the scoop goes back once it is in
+    v.pick_ice("small")
+    assert v.add_ice("shaker", 0)
     event = v.drink.events[-1]
     assert (
         event.action is Technique.ADD_ICE
@@ -54,6 +56,7 @@ def test_ice_goes_where_it_can(catalogue):
     )
     assert event.vessel_id == "shaker" and v.vessels["shaker"].ice_ul == 2 * ICE_UL["small"]
     assert v.drink.state is DrinkState.ASSEMBLING
+    v.pick_ice("big")
     v.pick_bottle("gin")
     assert v.ice is None  # one thing in hand at a time
     v.pick_ice("big")
@@ -129,8 +132,9 @@ def test_in_the_bar_ice_from_the_well_then_a_strained_pour(new_app):
     bar.draw(app.screen)  # the scoop tipping it in
     app.frame([], TIP_NS)
     assert bar.visit.vessels["mixing_glass"].ice_ul == ICE_UL["small"]
-    tap("row:gin")  # the scoop goes back
-    assert bar.visit.ice is None and bar.visit.bottle == "gin"
+    assert bar.visit.ice is None  # the scoop went back
+    tap("row:gin")
+    assert bar.visit.bottle == "gin"
     tap("vessel:mixing_glass")
     app.frame([], S)
     at = bar.router.holds["pour"].center

@@ -609,8 +609,7 @@ class Bar:
         elif not visit.can_pour_into(vessel, now):
             if not visit.shaker_top.moving(now):
                 self.notice = "bar.shaker_closed"
-        elif visit.add_ice(vessel, now):  # recorded now; the scoop or tongs tip it in
-            kind = visit.ice
+        elif (kind := visit.ice) and visit.add_ice(vessel, now):  # the tool tips it in, goes back
             self.notice = "bar.ice_added"
             self.tip = Tip(
                 now, vessel, (0, 0, 0), ICE_UL[kind], 0, self.notice, ICE_TOOL[kind], kind
@@ -916,20 +915,32 @@ class Bar:
         if self.lifted is None or self.focus is None:
             return None
         art = self._tilting(STRAIN_ART[self.lifted])
-        return self._pose(art, self.focus, self.reach, self.tilt)
+        return self._pose(art, self.focus, self.reach, self.tilt, mouth=self._source_mouth())
 
-    def _pose(self, asset, vessel: str, reach: float, tilt: float, degrees=POUR_ANGLE):
+    def _source_mouth(self) -> tuple[float, float]:
+        """Where the vessel strained from pours, in its art's pixels: the strainer's top on
+        the shaker; the mixing glass's spout, which leads (its art is drawn mirrored)."""
+        by_id = self.app.assets.manifest.by_id
+        if self.lifted == "shaker":
+            home, on, top = self.homes[TIN], self._on_shaker[STRAINER], by_id[STRAINER].pivot
+            return on.x + top[0] - home.x, on.y + top[1] - home.y
+        art = by_id[MIXING_GLASS]
+        return art.display[0] - art.pivot[0], art.pivot[1]
+
+    def _pose(self, asset, vessel: str, reach: float, tilt: float, degrees=POUR_ANGLE, mouth=None):
         """Mouth and tilt of something poured from: from its place on the counter, beside
         `vessel` (brought over), then over its rim (tilted). Art without a pivot has no
-        place, so it starts beside the vessel."""
+        place, so it starts beside the vessel. `mouth` (its art's pixels) overrides the
+        pivot."""
         rim = self.vessel_rects()[vessel]
-        h, ay, py = (asset.display[1], asset.anchor[1], asset.pivot[1]) if asset else (210, 1, 37)
+        pivot = mouth or (asset.pivot if asset else None)
+        h, ay, py = (asset.display[1], asset.anchor[1], pivot[1]) if asset else (210, 1, 37)
         near = (rim.left - 36, COUNTER_Y - ay * h + py)  # upright on the counter beside it
         pour = (rim.centerx - 4, rim.top - POUR_LIFT)
         home = near
         if asset is not None and asset.asset_id in self.homes:
             place = self.homes[asset.asset_id]
-            home = (place.x + asset.pivot[0], place.y + asset.pivot[1])
+            home = (place.x + pivot[0], place.y + pivot[1])
         r, t = ease(reach), ease(tilt)
         mouth = [home[k] + (near[k] - home[k]) * r for k in (0, 1)]
         mouth = [mouth[k] + (pour[k] - mouth[k]) * t for k in (0, 1)]
@@ -1350,16 +1361,24 @@ class Bar:
         if pose is None:
             return
         by_id, s, (rim, angle) = self.app.assets.manifest.by_id, cam.scale, pose
-        art = by_id[STRAIN_ART[self.lifted]]
+        art, mouth, image = (
+            by_id[STRAIN_ART[self.lifted]],
+            self._source_mouth(),
+            self.app.assets.image,
+        )
         at = cam.point(rim, s)
-        blit_tilted(dst, self.app.assets.image(art.asset_id, s), _scaled(art.pivot, s), at, angle)
-        if self.lifted == "shaker":  # its strainer, where it sits on the tin, goes along
-            home, on = self.homes[TIN], self._on_shaker[STRAINER]
-            pivot = (home.x + art.pivot[0] - on.x, home.y + art.pivot[1] - on.y)
-            blit_tilted(dst, self.app.assets.image(STRAINER, s), _scaled(pivot, s), at, angle)
-        else:  # the julep strainer sits in its rim
-            julep = by_id[JULEP]
-            blit_tilted(dst, self.app.assets.image(JULEP, s), _scaled(julep.pivot, s), at, angle)
+        if self.lifted == "shaker":  # the tin, and its strainer (its top the mouth) on it
+            blit_tilted(dst, image(TIN, s), _scaled(mouth, s), at, angle)
+            blit_tilted(dst, image(STRAINER, s), _scaled(by_id[STRAINER].pivot, s), at, angle)
+        else:  # turned so its spout leads, the julep strainer in its rim (pivot at the middle)
+            glass = pygame.transform.flip(image(MIXING_GLASS, s), True, False)
+            blit_tilted(dst, glass, _scaled(mouth, s), at, angle)
+            julep, (x, y, w, h) = by_id[JULEP], art.surface
+            middle = (
+                julep.pivot[0] + mouth[0] - (art.display[0] - x - w / 2),
+                julep.pivot[1] + mouth[1] - y - h / 2,
+            )
+            blit_tilted(dst, image(JULEP, s), _scaled(middle, s), at, angle)
         held = self.visit.vessels[self.lifted].contents
         if self.visit.pouring and self.tilt > STREAM_FROM and held:
             color = mixed_color(held, self._colors())

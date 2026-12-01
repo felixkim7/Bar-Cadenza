@@ -308,8 +308,8 @@ class Visit:
         self.tipping = self.spoon = False
 
     def pick_ice(self, kind: IceKind) -> None:
-        """Take the tongs with a big cube, or the scoop with small cubes or crushed ice; it
-        stays in hand, so each vessel clicked gets one more (T017)."""
+        """Take the tongs with a big cube, or the scoop with small cubes or crushed ice, for
+        one vessel (T017)."""
         self._check_open()
         if kind not in ICE_UL:
             raise ValueError(f"unknown ice {kind!r}")
@@ -318,8 +318,8 @@ class Visit:
             self.ice = kind
 
     def add_ice(self, vessel: str, now_ns: int) -> bool:
-        """Put the ice in hand into `vessel` (the shaker only while open); False if there is
-        no room for it. Recorded as it goes in."""
+        """Put the ice in hand into `vessel` (the shaker only while open), then the tool goes
+        back; False if there is no room for it (still in hand). Recorded as it goes in."""
         self._check_open()
         if self.ice is None or vessel not in ICED:
             raise InvalidTransition("no ice in hand, or not where ice goes")
@@ -333,6 +333,7 @@ class Visit:
         self._record(
             Technique.ADD_ICE, ms, ms, amount=ICE_UL[self.ice], vessel=into.vessel_id, ice=self.ice
         )
+        self.ice = None
         return True
 
     def can_strain(self, vessel: str) -> bool:

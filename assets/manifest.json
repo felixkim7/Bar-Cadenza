@@ -105,6 +105,7 @@
       "layer": "props",
       "display": [71, 55],
       "anchor": [0.5, 0.96],
+      "pivot": [36, 5],
       "state": "idle",
       "source": "ChatGPT image, supplied by the user (D023)",
       "license": "temporary test art, not for release"
@@ -128,7 +129,7 @@
       "display": [64, 99],
       "anchor": [0.5, 0.996],
       "hit": [0, 0, 58, 99],
-      "pivot": [32, 4],
+      "pivot": [2, 4],
       "liquid": [[9, 6], [55, 6], [55, 85], [9, 85]],
       "surface": [9, 2, 46, 6],
       "state": "idle",

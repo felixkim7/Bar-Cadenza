@@ -8,6 +8,7 @@ A scene has handle(event) and draw(screen); it switches scenes with app.go(...).
 from __future__ import annotations
 
 import math
+import random
 from dataclasses import replace
 from functools import lru_cache
 from typing import TYPE_CHECKING, NamedTuple
@@ -136,12 +137,12 @@ UP_SHIFT = 22  # the status plates sit this much lower at the work station, unde
 PANELS = ("transcript", "recipe", "field")
 ARROW = 22  # px: a panel's shrink/expand arrow, in its top-right corner
 TAB_W = ARROW + 16  # the conversation and recipe card shrink sideways to a tab this wide
-# Ice (T017, D031). The ice well's compartments at the work station, in its scene: provisional
-# until measured from the user's painting (bg_well); named on screen meanwhile.
+# Ice (T017, D031). The ice well's compartments at the work station, in its scene, measured
+# from the user's painting (bg_well); the user's ice art is heaped in them over it.
 WELL_SPOTS = {
-    "big": pygame.Rect(392, 200, 156, 120),
-    "small": pygame.Rect(554, 200, 156, 120),
-    "crushed": pygame.Rect(716, 200, 156, 120),
+    "big": pygame.Rect(348, 215, 192, 106),
+    "small": pygame.Rect(548, 215, 190, 106),
+    "crushed": pygame.Rect(744, 215, 186, 106),
 }
 SCOOP, TONGS = "prop_ice_scoop_idle", "prop_ice_tongs_idle"
 ICE_TOOL = {"big": TONGS, "small": SCOOP, "crushed": SCOOP}
@@ -151,17 +152,38 @@ ICE_ART = {
     "crushed": ("prop_ice_crushed",),
 }
 CUBES = {"big": 1, "small": 4, "crushed": 0}  # cubes drawn per piece of ICE_UL
+ICE_CELL = {
+    "big": 34,
+    "small": 17,
+}  # a cube's visible size: the layout's step (its art has margins)
 TOOL_TILT = 50  # degrees: the scoop or tongs tip their left end down into the vessel
+# The ice the scoop or tongs carry: each piece's place from the tool's pivot (its working
+# end), in display px, unrotated. Tipped, they leave it in this order, the first at the hold's
+# start, and fall onto their place in the vessel. As many cubes as CUBES; crushed ice in clumps.
+CARRIED = {
+    "big": ((15, 0),),  # gripped between the tongs' jaws
+    "small": ((12, -5), (28, -7), (44, -6), (22, -16)),  # heaped in the scoop's bowl
+    "crushed": ((12, -4), (24, -7), (36, -7), (48, -5), (30, -13)),
+}
+ICE_FALL_NS = 250_000_000  # a piece's fall from the tool to its place
+ICE_ARC, HOVER = 110, 24  # px: the tool rises over the counter's props, then hovers over the rim
+CLUMP = 14  # px: a clump of crushed ice, cut round from its texture
+ICE_READY = (987, COUNTER_Y)  # ice in hand: its scoop or tongs lie on the counter here
+# At the work station the scoop and tongs rest on the drip grate in front of the ice well
+# (where their anchor rests), and its ice is heaped bigger: the painting is closer than the bar.
+WELL_TOOLS = {TONGS: (445, 422), SCOOP: (868, 422)}
+WELL_SCALE = 1.5  # the well's ice and tools, × their size at the bar
 JULEP = "prop_julep_strainer_idle"  # the mixing glass's strainer (D031)
 STRAIN_ART = {"shaker": TIN, "mixing_glass": MIXING_GLASS}  # tilted about their rim
 CLICK_NS = 300_000_000  # a press on the closed shaker let go sooner, unshaken, is a click
-# Garnish containers and the glass rack at the work station (T017 round 2, D031), in its scene,
-# under the ice well: the first of each row; the rest follow in catalogue order. Provisional
-# until measured from the user's painting; outlined and named on screen meanwhile.
-# ponytail: one row each fits four garnishes and three glasses between the panels; more
-# need the painting's layout.
-GARNISH_ROW = pygame.Rect(374, 330, 164, 90)  # wide enough for "Cocktail cherry"
-GLASS_ROW = pygame.Rect(392, 430, 156, 155)
+# Garnishes and glasses at the work station (T017 round 2, D031), in its scene, measured from
+# the user's painting (bg_well): its six compartments along the top hold the garnishes, in
+# catalogue order; the glasses stand in its bottom row of eight bins, from the fourth on.
+# ponytail: six garnishes and five glasses fit; more need the painting's layout (or the
+# fridge, T017B).
+GARNISH_SPOTS = [pygame.Rect(362 + i * 93, 120, 88, 70) for i in range(6)]
+GLASS_SPOTS = [pygame.Rect(round(317 + i * 80.6), 405, 80, 150) for i in range(3, 8)]
+GLASS_FLOOR = 530  # the bins' floor, where the glasses stand
 
 
 def _toward(value: float, on: bool, dt: int, duration: int) -> float:
@@ -172,6 +194,23 @@ def _toward(value: float, on: bool, dt: int, duration: int) -> float:
 
 def _part(t: int, start: int, duration: int) -> float:
     return min(max((t - start) / duration, 0.0), 1.0)
+
+
+@lru_cache(maxsize=64)
+def _clump(tile: pygame.Surface, size: int, k: int) -> pygame.Surface:
+    """A round clump of crushed ice, cut from its texture (the k-th place in it)."""
+    clump = pygame.Surface((size, size), pygame.SRCALPHA)
+    pygame.draw.ellipse(clump, (255, 255, 255), clump.get_rect())
+    room = max(tile.get_width() - size, 1)
+    clump.blit(tile, (-(k * 37 % room), -(k * 53 % room)), special_flags=pygame.BLEND_RGBA_MULT)
+    return clump
+
+
+@lru_cache(maxsize=None)
+def _fitted(image: pygame.Surface, w: int, h: int) -> pygame.Surface:
+    """`image` shrunk to fit w×h (never enlarged); kept, since its image is the cache's."""
+    k = min(1, w / image.get_width(), h / image.get_height())
+    return pygame.transform.smoothscale_by(image, k) if k < 1 else image
 
 
 def _standing(asset: Asset, at: tuple[int, int]) -> pygame.Rect:
@@ -370,6 +409,9 @@ class Bar:
         self.field = TextField()
         placed = app.assets.placed(SCENE)
         self.homes = {a.asset_id: r for a, r in placed}
+        for tool in (SCOOP, TONGS):  # ice in hand: its tool lies ready on the counter (T017)
+            self.homes[tool] = _standing(app.assets.manifest.by_id[tool], ICE_READY)
+        self._well_ice: tuple[pygame.Surface, pygame.Rect] | None = None  # laid out once
         hits = {a.asset_id: pygame.Rect(a.hit).move(r.topleft) for a, r in placed if a.hit}
         self.mix_rect, self.jigger_rect = hits[TIN], hits[JIGGER]
         self.mixing_glass_rect = hits[MIXING_GLASS]
@@ -393,7 +435,6 @@ class Bar:
         }
         items = [
             ("recipe", t("bar.next_recipe")),
-            ("finish", t("bar.finish_pour")),
             ("shaker", t("bar.close_shaker")),  # or "Open shaker" once closed (D029)
             ("serve", t("bar.serve")),
             ("close", t("bar.close")),
@@ -421,10 +462,8 @@ class Bar:
         self.ice_shown, self.ice_into = "small", "glass"  # the ice last taken, and where to
         catalogue = app.catalogue
         garnishes = [i for i, d in catalogue.ingredients.items() if d.category == "garnish"]
-        step = GARNISH_ROW.w + 4
-        self.garnish_spots = {g: GARNISH_ROW.move(i * step, 0) for i, g in enumerate(garnishes)}
-        step = GLASS_ROW.w + 6
-        self.glass_spots = {g: GLASS_ROW.move(i * step, 0) for i, g in enumerate(catalogue.glasses)}
+        self.garnish_spots = dict(zip(garnishes, GARNISH_SPOTS))
+        self.glass_spots = dict(zip(catalogue.glasses, GLASS_SPOTS))
         self.garnish_shown = next(iter(garnishes), None)  # the garnish last taken
         self.tip: Tip | None = None  # the jigger being tipped, while it is out of its place
         # The spoon's motion, each 0..1 in game time: risen out of its holder, come over to the
@@ -503,6 +542,15 @@ class Bar:
         if kind == "send":  # the field sends only while the guest can answer
             visit.say(value, now)
             self._sync_field()
+        elif kind == "miss":  # a click on nothing, not on a panel: out of the pour view
+            panels = (self.transcript_rect(), self.recipe_rect())
+            if (
+                visit
+                and visit.target
+                and self.pointer
+                and not any(p.collidepoint(self.pointer) for p in panels)
+            ):
+                visit.finish_pour(now)
         elif kind == "hold" and value.startswith("panel:"):
             self.shrunk ^= {value.removeprefix("panel:")}
         elif kind == "hold" and value == "look":
@@ -517,7 +565,7 @@ class Bar:
             click = now - visit.shake.start_ns < CLICK_NS
             shaken = visit.end_shake(now)
             if shaken is None and click and visit.can_strain("shaker"):  # a click: to strain
-                visit.pick_source("shaker", now)
+                visit.pick_source("shaker", now + SHAKE_NS)  # its cap comes off once it is down
                 self.notice = None
             else:
                 self._set_down(shaken)
@@ -721,9 +769,6 @@ class Bar:
                 self.card_scroll = 0
             else:
                 self.notice = "bar.recipe_locked"
-        elif action == "finish":
-            if not visit.finish_pour(now):
-                self.notice = "bar.pick_bottle"
         elif action == "shaker":  # nothing while its parts move or it is in hand
             if visit.shaker_top.strainer.on:
                 visit.open_shaker(now)
@@ -967,8 +1012,10 @@ class Bar:
         if self.tip is None:
             return None
         reach, tilt, _ = tip_motion(now - self.tip.start_ns)
-        angle = -TOOL_TILT if self.tip.ice else POUR_ANGLE
-        return self._pose(self._tilting(self.tip.art), self.tip.vessel, reach, tilt, angle)
+        angle, ice = (-TOOL_TILT, True) if self.tip.ice else (POUR_ANGLE, False)
+        return self._pose(
+            self._tilting(self.tip.art), self.tip.vessel, reach, tilt, angle, aloft=ice
+        )
 
     def source_pose(self) -> tuple[tuple[float, float], float] | None:
         """The vessel strained from: its rim (scene point) and tilt angle (T017)."""
@@ -987,22 +1034,36 @@ class Bar:
         art = by_id[MIXING_GLASS]
         return art.display[0] - art.pivot[0], art.pivot[1]
 
-    def _pose(self, asset, vessel: str, reach: float, tilt: float, degrees=POUR_ANGLE, mouth=None):
+    def _pose(
+        self,
+        asset,
+        vessel: str,
+        reach: float,
+        tilt: float,
+        degrees=POUR_ANGLE,
+        mouth=None,
+        aloft=False,
+    ):
         """Mouth and tilt of something poured from: from its place on the counter, beside
         `vessel` (brought over), then over its rim (tilted). Art without a pivot has no
         place, so it starts beside the vessel. `mouth` (its art's pixels) overrides the
-        pivot."""
+        pivot. `aloft` (the scoop or tongs): it comes over in an arc, above what stands on
+        the counter, to hover over the rim, then tips."""
         rim = self.vessel_rects()[vessel]
         pivot = mouth or (asset.pivot if asset else None)
         h, ay, py = (asset.display[1], asset.anchor[1], pivot[1]) if asset else (210, 1, 37)
         near = (rim.left - 36, COUNTER_Y - ay * h + py)  # upright on the counter beside it
         pour = (rim.centerx - 4, rim.top - POUR_LIFT)
+        if aloft:
+            near = (pour[0], pour[1] - HOVER)
         home = near
         if asset is not None and asset.asset_id in self.homes:
             place = self.homes[asset.asset_id]
             home = (place.x + pivot[0], place.y + pivot[1])
         r, t = ease(reach), ease(tilt)
         mouth = [home[k] + (near[k] - home[k]) * r for k in (0, 1)]
+        if aloft:
+            mouth[1] -= ICE_ARC * math.sin(math.pi * r)
         mouth = [mouth[k] + (pour[k] - mouth[k]) * t for k in (0, 1)]
         return (mouth[0], mouth[1]), -degrees * t
 
@@ -1143,6 +1204,13 @@ class Bar:
             self._draw_spoon(dst, cam)
         surfaces["glass"] = self._draw_glass(dst, cam, now)
         self._draw_gauge(dst, cam)
+        if kind := visit.ice:  # in hand: its scoop or tongs lie ready, carrying it
+            place, pivot = (
+                self.homes[ICE_TOOL[kind]],
+                app.assets.manifest.by_id[ICE_TOOL[kind]].pivot,
+            )
+            ready = (place.x + pivot[0], place.y + pivot[1])
+            self._draw_ice_tool(dst, cam, kind, ready, 0, [-1] * len(CARRIED[kind]))
         if pose := self.shaker_pose(now):  # in hand, over the counter and its tools
             (gx, gy), angle = self.grip, pose[1]
             image = app.assets.image(SHAKER, s)
@@ -1248,73 +1316,221 @@ class Bar:
         self._draw_ice(dst, cam, vessel, now)
         return surface
 
-    def shown_ice(self, vessel: str, now: int) -> dict[str, int]:
-        """µl of each kind of ice in `vessel` as drawn: less what has melted, and a scoop
-        still on its way is not in it yet on screen."""
+    def shown_ice(self, vessel: str) -> dict[str, int]:
+        """µl of each kind of ice in `vessel` as drawn: less what has melted."""
         held = self.visit.vessels[vessel]
         put = sum(held.ice.values())
-        shown = {k: ul * held.ice_ul // put for k, ul in held.ice.items()} if put else {}
-        tip = self.tip
-        if tip and tip.ice and tip.vessel == vessel and tip_motion(now - tip.start_ns)[2] < 0.5:
-            shown[tip.ice] -= tip.landed_ul
-        return shown
+        return {k: ul * held.ice_ul // put for k, ul in held.ice.items()} if put else {}
 
-    def _draw_ice(self, dst, cam: Camera, vessel: str, now: int) -> None:
-        """The ice in a see-through vessel, heaped from its bottom (the user's art; code
-        lays it out): big cubes one above another, small cubes in rows, crushed ice as a
-        band of its texture."""
-        s, box, assets = cam.scale, self.inside(vessel), self.app.assets
-        y, n, shown = box.bottom, 0, self.shown_ice(vessel, now)
-        dst.set_clip(cam.rect(box, s))
+    def ice_heap(self, vessel: str) -> tuple[list[tuple[str, str, tuple]], tuple | None]:
+        """The ice in a see-through vessel, heaped from its bottom (the user's art; code lays
+        it out): each cube (kind, art, centre) in order, big ones one above another, small
+        ones in rows; and crushed ice on top as a band of its texture, (top y, height)."""
+        box, cubes, band = self.inside(vessel), [], None
+        y, n, shown = box.bottom, 0, self.shown_ice(vessel)
         for kind in ICE_KINDS:
             ul = shown.get(kind, 0)
             if ul <= 0:
                 continue
             if kind == "crushed":
                 h = box.h * min(ul / self.visit.vessels[vessel].capacity_ul * 2, 1)
-                tile = assets.image(ICE_ART[kind][0], s)
-                band = cam.rect(pygame.FRect(box.x, y - h, box.w, h), s)
-                for tx in range(band.x, band.right, tile.get_width()):
-                    for ty in range(band.y, band.bottom, tile.get_height()):
-                        dst.blit(tile, (tx, ty))
-                y -= h
+                band, y = (y - h, h), y - h
                 continue
             count = round(ul * CUBES[kind] / ICE_UL[kind])
-            w, h = assets.manifest.by_id[ICE_ART[kind][0]].display
+            w = h = ICE_CELL[kind]
             per_row = max(int(box.w // w), 1)
             for i in range(count):
                 row, col = divmod(i, per_row)
                 left = box.centerx - min(count, per_row) * w / 2 + col * w
-                image = assets.image(ICE_ART[kind][n % len(ICE_ART[kind])], s)
-                dst.blit(image, cam.point((left, y - (row + 1) * h * 0.85), s))
+                art = ICE_ART[kind][n % len(ICE_ART[kind])]
+                cubes.append((kind, art, (left + w / 2, y - (row + 1) * h * 0.85 + h / 2)))
                 n += 1
             y -= -(-count // per_row) * h * 0.85
+        return cubes, band
+
+    def ice_falls(self, now: int) -> list[float]:
+        """Each piece of ice being tipped in, in order: how far it has fallen, 0..1 (below 0
+        it is still in the scoop or tongs, from 1 it lies in the vessel); empty: no ice tip."""
+        tip = self.tip
+        if not (tip and tip.ice):
+            return []
+        t, n = now - tip.start_ns - REACH_NS - TILT_NS, len(CARRIED[tip.ice])
+        return [(t - TIP_HOLD_NS * i // n) / ICE_FALL_NS for i in range(n)]
+
+    def _landing(self, kind: str, vessel: str) -> list[tuple[str, tuple[float, float]]]:
+        """Where each piece being tipped in comes to lie (its art and scene point): its cube in
+        the heap, on the crushed ice's top, or under the shaker's rim (its tin hides it)."""
+        offsets = [dx - 30 for dx, _ in CARRIED[kind]]  # spread about the middle
+        art = ICE_ART[kind]
+        if vessel == "shaker":
+            left, right, y, _ = self.rim(vessel)
+            return [
+                (art[i % len(art)], ((left + right) / 2 + dx, y + 40))
+                for i, dx in enumerate(offsets)
+            ]
+        (cubes, band), box = self.ice_heap(vessel), self.inside(vessel)
+        if kind == "crushed":
+            top = band[0] if band else box.bottom
+            return [(art[0], (box.centerx + dx * 0.6, top + 3)) for dx in offsets]
+        mine = [(a, at) for k, a, at in cubes if k == kind][-len(offsets) :]
+        return mine + [(art[0], (box.centerx, box.top))] * (len(offsets) - len(mine))
+
+    def _draw_ice(self, dst, cam: Camera, vessel: str, now: int) -> None:
+        """The ice heaped in a see-through vessel (`ice_heap`); what is being tipped in shows
+        as it lands (`_draw_ice_tool` draws it till then)."""
+        s, box, assets = cam.scale, self.inside(vessel), self.app.assets
+        cubes, band = self.ice_heap(vessel)
+        falls, tip = self.ice_falls(now), self.tip
+        coming = tip.ice if falls and tip.vessel == vessel else None
+        if coming in ICE_CELL:  # its new cubes, the kind's last, wait for their pieces
+            new = [i for i, c in enumerate(cubes) if c[0] == coming][-len(falls) :]
+            cubes = [c for i, c in enumerate(cubes) if i not in new or falls[new.index(i)] >= 1]
+        dst.set_clip(cam.rect(box, s))
+        if band:
+            top, h = band
+            if coming == "crushed":  # it rises as its clumps land
+                ul = self.shown_ice(vessel)["crushed"]
+                h *= max(1 - tip.landed_ul * sum(f < 1 for f in falls) / len(falls) / ul, 0)
+                top = band[0] + band[1] - h
+            tile = assets.image(ICE_ART["crushed"][0], s)
+            rect = cam.rect(pygame.FRect(box.x, top, box.w, h), s)
+            for tx in range(rect.x, rect.right, tile.get_width()):
+                for ty in range(rect.y, rect.bottom, tile.get_height()):
+                    dst.blit(tile, (tx, ty))
+        for _, art_id, centre in cubes:
+            at = _standing(assets.manifest.by_id[art_id], centre)
+            dst.blit(assets.image(art_id, s), cam.point(at.topleft, s))
+        dst.set_clip(None)
+
+    def _draw_ice_tool(self, dst, cam: Camera, kind: str, at, angle: float, falls, vessel=None):
+        """The scoop or tongs for `kind` with its pivot at `at` (scene point), turned `angle`,
+        and the ice it carries: each piece in it (its fall below 0), or falling from where it
+        left it onto its place in `vessel` (0..1; from 1 the vessel's ice draws it)."""
+        s, assets, tool = cam.scale, self.app.assets, ICE_TOOL[kind]
+        by_id = assets.manifest.by_id
+        if vessel:  # pieces leave at the hold: the tool is over the rim, fully tipped
+            hold, held_angle = self._pose(by_id[tool], vessel, 1, 1, -TOOL_TILT)
+            landing = self._landing(kind, vessel)
+        held, falling = [], []
+        for i, ((dx, dy), fall) in enumerate(zip(CARRIED[kind], falls)):
+            if fall >= 1:
+                continue
+            art = landing[i][0] if vessel else ICE_ART[kind][i % len(ICE_ART[kind])]
+            if fall < 0:
+                point = pygame.Vector2(at) + pygame.Vector2(dx, dy).rotate(-angle)
+                held.append((art, i, point, angle))
+            else:
+                start = pygame.Vector2(hold) + pygame.Vector2(dx, dy).rotate(-held_angle)
+                (x, y) = landing[i][1]
+                point = (start.x + (x - start.x) * fall, start.y + (y - start.y) * fall * fall)
+                falling.append((art, i, point, held_angle * (1 - fall)))
+
+        def pieces(which):
+            for art_id, i, point, turn in which:
+                if kind == "crushed":
+                    image = _clump(assets.image(art_id, s), CLUMP * s, i)
+                    pivot = (image.get_width() / 2, image.get_height() / 2)
+                else:
+                    image, (ax, ay) = assets.image(art_id, s), by_id[art_id].anchor
+                    pivot = (ax * image.get_width(), ay * image.get_height())
+                blit_tilted(dst, image, pivot, cam.point(point, s), turn)
+
+        image, pivot = assets.image(tool, s), by_id[tool].pivot
+        gripped = tool == TONGS  # its jaws over the cube
+        if gripped:
+            pieces(held)
+        blit_tilted(dst, image, (pivot[0] * s, pivot[1] * s), cam.point(at, s), angle)
+        if not gripped:
+            pieces(held)
+        if vessel == "shaker":  # into the tin: gone under its rim
+            dst.set_clip(
+                pygame.Rect(0, 0, dst.get_width(), cam.point((0, self.rim(vessel)[2]), s)[1])
+            )
+        pieces(falling)
         dst.set_clip(None)
 
     def _draw_well(self, screen, cam: Camera) -> None:
-        """The ice well's compartments, the garnish containers and the glass rack, outlined
-        and named (code-drawn UI) while the work station's art is a placeholder; the rack
-        shows each glass. What is under the pointer, in hand or on the counter lights up."""
+        """The ice heaped in the well, the scoop and tongs resting in front of it (unless in
+        hand or in use), the garnishes in their compartments and the glasses in their bins,
+        over the work station's painting. What is under the pointer, in hand or on the counter
+        is outlined and named."""
         app, visit, pointer = self.app, self.visit if self.here else None, pygame.mouse.get_pos()
         catalogue, by_id = app.catalogue, app.assets.manifest.by_id
+        layer, area = self._well_heap()
+        screen.blit(layer, cam.point(area.move(0, SCREEN.h).topleft))
+        away = {ICE_TOOL[visit.ice]} if visit and visit.ice else set()
+        if self.tip and self.tip.ice:
+            away.add(self.tip.art)
+        for tool, rest in WELL_TOOLS.items():
+            if tool not in away:
+                art, image = by_id[tool], app.assets.image(tool, 2)
+                w, h = round(art.display[0] * WELL_SCALE), round(art.display[1] * WELL_SCALE)
+                image = _fitted(image, w, h)
+                at = (rest[0] - art.anchor[0] * w, rest[1] + SCREEN.h - art.anchor[1] * h)
+                screen.blit(image, cam.point(at))
         spots = [
             (spot, app.t(f"bar.ice.{k}"), visit and visit.ice == k)
             for k, spot in WELL_SPOTS.items()
         ]
         for g, spot in self.garnish_spots.items():
             spots.append((spot, self._name(catalogue.ingredients[g]), visit and visit.garnish == g))
+            box = spot.move(0, SCREEN.h).inflate(-16, -16)  # fitted into its compartment
+            image = _fitted(app.assets.image(catalogue.ingredients[g].asset_id, 2), box.w, box.h)
+            screen.blit(image, image.get_rect(center=cam.point(box.center)))
         for g, spot in self.glass_spots.items():
             spots.append((spot, self._name(catalogue.glasses[g]), visit and visit.glass_id == g))
             art = by_id[catalogue.glasses[g].asset_id]
-            at = _standing(art, (spot.centerx, spot.bottom - 38)).move(0, SCREEN.h)
+            at = _standing(art, (spot.centerx, GLASS_FLOOR)).move(0, SCREEN.h)
             screen.blit(app.assets.image(art.asset_id), cam.point(at.topleft))
         for spot, label, held in spots:
             rect = cam.rect(spot.move(0, SCREEN.h))
-            lit = rect.collidepoint(pointer) or held
-            pygame.draw.rect(
-                screen, WHISKEY_SOUR if lit else HONEY_GARLIC, rect, 4 if lit else 2, 8
-            )
-            _tag(screen, app.small_font, label, (rect.centerx, rect.bottom - 8))
+            if rect.collidepoint(pointer) or held:
+                pygame.draw.rect(screen, WHISKEY_SOUR, rect, 4, 8)
+                _tag(screen, app.small_font, label, (rect.centerx, rect.bottom - 8))
+
+    def _well_heap(self) -> tuple[pygame.Surface, pygame.Rect]:
+        """The ice heaped in the well's compartments (the user's art, WELL_SCALE× its size at
+        the bar, over the painting's), back rows first, and the area it covers in the well's
+        scene: laid out once, the same at every visit."""
+        if self._well_ice is None:
+            assets, rng = self.app.assets, random.Random(17)
+            area = WELL_SPOTS["big"].unionall(list(WELL_SPOTS.values())).inflate(40, 40)
+            layer = pygame.Surface(area.size, pygame.SRCALPHA)
+
+            def put(image, centre, turn):
+                image = pygame.transform.rotate(image, turn)
+                layer.blit(image, image.get_rect(center=(centre[0] - area.x, centre[1] - area.y)))
+
+            def scaled(asset_id):  # from the 2× art
+                w, h = assets.manifest.by_id[asset_id].display
+                return _fitted(
+                    assets.image(asset_id, 2), round(w * WELL_SCALE), round(h * WELL_SCALE)
+                )
+
+            big, small, crushed = (WELL_SPOTS[k] for k in ICE_KINDS)
+            for y, xs in ((big.y + 34, (42, 96, 150)), (big.y + 70, (66, 126))):
+                for x in xs:
+                    put(
+                        scaled(ICE_ART["big"][0]),
+                        (big.x + x + rng.uniform(-6, 6), y),
+                        rng.uniform(-12, 12),
+                    )
+            spread = [
+                (
+                    rng.uniform(small.x + 18, small.right - 16),
+                    rng.uniform(small.y + 28, small.bottom - 8),
+                )
+                for _ in range(48)
+            ]
+            for x, y in sorted(spread, key=lambda p: p[1]):  # back ones first
+                put(scaled(rng.choice(ICE_ART["small"])), (x, y), rng.uniform(-40, 40))
+            tile = assets.image(ICE_ART["crushed"][0])
+            for y in range(crushed.y + 26, crushed.bottom - 6, 9):
+                for x in range(crushed.x + 16, crushed.right - 12, 11):
+                    clump = _clump(tile, 20, rng.randrange(40))
+                    put(clump, (x + rng.uniform(-3, 3), y + rng.uniform(-2, 2)), 0)
+            self._well_ice = layer, area
+        return self._well_ice
 
     def _draw_gauge(self, dst, cam: Camera) -> None:
         """The jigger's fill level; the tick marks what the recipe still needs of the bottle."""
@@ -1429,6 +1645,11 @@ class Bar:
         if pose is None:
             return
         s, (rim, angle), art = cam.scale, pose, self.tip.art
+        if self.tip.ice:  # the scoop or tongs, and the ice leaving it
+            self._draw_ice_tool(
+                dst, cam, self.tip.ice, rim, angle, self.ice_falls(now), self.tip.vessel
+            )
+            return
         if asset := self._tilting(art):
             pivot = (asset.pivot[0] * s, asset.pivot[1] * s)
             blit_tilted(dst, self.app.assets.image(art, s), pivot, cam.point(rim, s), angle)
@@ -1452,15 +1673,17 @@ class Bar:
         if self.lifted == "shaker":  # the tin, and its strainer (its top the mouth) on it
             blit_tilted(dst, image(TIN, s), _scaled(mouth, s), at, angle)
             blit_tilted(dst, image(STRAINER, s), _scaled(by_id[STRAINER].pivot, s), at, angle)
-        else:  # turned so its spout leads, the julep strainer in its rim (pivot at the middle)
+        else:  # turned so its spout leads, the julep strainer in its rim (pivot at the middle),
+            # mirrored too so its handle trails away from the spout
             glass = pygame.transform.flip(image(MIXING_GLASS, s), True, False)
             blit_tilted(dst, glass, _scaled(mouth, s), at, angle)
             julep, (x, y, w, h) = by_id[JULEP], art.surface
             middle = (
-                julep.pivot[0] + mouth[0] - (art.display[0] - x - w / 2),
+                julep.display[0] - julep.pivot[0] + mouth[0] - (art.display[0] - x - w / 2),
                 julep.pivot[1] + mouth[1] - y - h / 2,
             )
-            blit_tilted(dst, image(JULEP, s), _scaled(middle, s), at, angle)
+            strainer = pygame.transform.flip(image(JULEP, s), True, False)
+            blit_tilted(dst, strainer, _scaled(middle, s), at, angle)
         held = self.visit.vessels[self.lifted].contents
         if self.visit.pouring and self.tilt > STREAM_FROM and held:
             color = mixed_color(held, self._colors())
@@ -1629,6 +1852,8 @@ class Bar:
             lines.append(self.pour_label())
             if visit.pour and visit.pour.spilled_ul:  # the overflow as it happens (D028)
                 lines.append(app.t("bar.spilled", ml=_ml(visit.pour.spilled_ul)))
+            elif not visit.pour:
+                lines.append(app.t("bar.click_away"))
         elif self.here and visit.stir:
             lines += self.stir_lines(now)
         elif self.here and visit.ice:  # the scoop or tongs in hand

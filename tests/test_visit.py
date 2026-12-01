@@ -7,7 +7,7 @@ import socket
 
 import pygame
 import pytest
-from conftest import glass_in_game, glass_on, strain, strain_in_game
+from conftest import click_away, glass_in_game, glass_on, strain, strain_in_game
 
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
@@ -268,12 +268,12 @@ def pour_in_game(app, ingredient_id, seconds):
     press(app, f"row:{ingredient_id}")
     press(app, "vessel:jigger")
     hold(app, app.scene.router.holds["pour"].center, seconds, step=S // 8)
-    click(app, "finish")
+    click_away(app)
     app.frame([], S // 2)  # the view zooms back out
     press(app, "vessel:jigger")
     press(app, "vessel:shaker")  # the view zooms in on the shaker while the jigger tips
     notice = app.scene.notice
-    click(app, "finish")
+    click_away(app)
     app.frame([], S // 2)
     return notice
 

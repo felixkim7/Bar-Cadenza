@@ -4,7 +4,7 @@ systems/ice.py; straining as its own step, its ice left behind; Serve hands over
 
 import pygame
 import pytest
-from conftest import E, glass_in_game, strain
+from conftest import E, click_away, glass_in_game, strain
 from test_visit import S, new_visit, pour, shake
 
 from bar_cadenza.app.main import load_catalogue
@@ -12,7 +12,16 @@ from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import DrinkState, InvalidTransition
 from bar_cadenza.domain.session import Session
-from bar_cadenza.scenes.shell import SCENE, TIP_NS, VIEW_NS, Bar
+from bar_cadenza.scenes.shell import (
+    ICE_FALL_NS,
+    REACH_NS,
+    SCENE,
+    TILT_NS,
+    TIP_HOLD_NS,
+    TIP_NS,
+    VIEW_NS,
+    Bar,
+)
 from bar_cadenza.systems.ice import ICE_UL, WATER, add_ice, dilute
 from bar_cadenza.systems.pouring import Vessel
 from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
@@ -143,7 +152,7 @@ def test_in_the_bar_ice_from_the_well_then_a_strained_pour(new_app):
     app.frame([], S)
     app.frame([E(pygame.MOUSEBUTTONUP, pos=at, button=1)], 0)
     bar.draw(app.screen)  # cubes in the gin
-    bar._button("finish")
+    click_away(app)
     app.frame([], S)
     tap("vessel:mixing_glass")
     assert bar.visit.source == "mixing_glass" and "click the glass" in bar.status_lines(0)[-1]
@@ -157,3 +166,31 @@ def test_in_the_bar_ice_from_the_well_then_a_strained_pour(new_app):
     app.frame([E(pygame.MOUSEBUTTONUP, pos=at, button=1)], 0)
     assert bar.visit.vessels["glass"].contents == {"gin": 20_000}
     assert bar.visit.vessels["mixing_glass"].ice_ul == ICE_UL["small"]  # left behind
+
+
+def test_tipped_ice_falls_piece_by_piece_onto_its_place(new_app):
+    """The scoop carries its four small cubes over from the counter; tipped, they leave it
+    one by one and each falls onto its own place in the glass's heap, shown there once it
+    lands; the scoop goes back (T017)."""
+    app = new_app
+    app.session = Session(language="en")
+    app.go(Bar(app))
+    app.frame([], 0)
+    bar = app.scene
+    glass_in_game(app)
+    bar.visit.pick_ice("small")
+    bar.draw(app.screen)  # the scoop lies ready on the counter, carrying it
+    at = bar.router.holds["vessel:glass"].center
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=at, button=1)], 0)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=at, button=1)], REACH_NS + TILT_NS - 1)
+    assert [f < 0 for f in bar.ice_falls(app.sim.sim_ns)] == [True] * 4  # all in the scoop
+    app.frame([], TIP_HOLD_NS // 2 + 1)
+    bar.draw(app.screen)  # some falling, some still in it
+    falls = bar.ice_falls(app.sim.sim_ns)
+    assert 0 < falls[0] < 1 and falls[-1] < 0
+    cubes = [c for c in bar.ice_heap("glass")[0] if c[0] == "small"]
+    assert len(cubes) == 4  # the heap already has their places
+    app.frame([], TIP_HOLD_NS + ICE_FALL_NS)
+    assert all(f >= 1 for f in bar.ice_falls(app.sim.sim_ns))  # all landed
+    app.frame([], TIP_NS)
+    assert bar.tip is None and bar.ice_falls(app.sim.sim_ns) == []

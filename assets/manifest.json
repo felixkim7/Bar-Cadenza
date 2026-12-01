@@ -18,8 +18,8 @@
       "layer": "room",
       "display": [1280, 720],
       "anchor": [0.0, 0.0],
-      "source": "to be supplied by the user (D023, D030)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "character_test_patron_neutral",
@@ -233,80 +233,80 @@
       "file": "props/tools/ice_scoop_idle.png",
       "kind": "prop",
       "layer": "props",
-      "display": [110, 45],
-      "anchor": [0.5, 1.0],
-      "pivot": [14, 16],
+      "display": [116, 106],
+      "anchor": [0.5, 0.666],
+      "pivot": [4, 53],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_ice_tongs_idle",
       "file": "props/tools/ice_tongs_idle.png",
       "kind": "prop",
       "layer": "props",
-      "display": [110, 30],
-      "anchor": [0.5, 1.0],
-      "pivot": [6, 15],
+      "display": [115, 115],
+      "anchor": [0.5, 0.627],
+      "pivot": [3, 59],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_julep_strainer_idle",
       "file": "props/tools/julep_strainer_idle.png",
       "kind": "prop",
       "layer": "props",
-      "display": [100, 35],
-      "anchor": [0.5, 1.0],
-      "pivot": [28, 8],
+      "display": [94, 94],
+      "anchor": [0.5, 0.644],
+      "pivot": [24, 48],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_ice_cube_big",
       "file": "props/ice/ice_cube_big.png",
       "kind": "prop",
       "layer": "props",
-      "display": [35, 35],
-      "anchor": [0.0, 0.0],
+      "display": [37, 40],
+      "anchor": [0.492, 0.468],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_ice_cube_small_1",
       "file": "props/ice/ice_cube_small_1.png",
       "kind": "prop",
       "layer": "props",
-      "display": [18, 18],
-      "anchor": [0.0, 0.0],
+      "display": [29, 29],
+      "anchor": [0.496, 0.492],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_ice_cube_small_2",
       "file": "props/ice/ice_cube_small_2.png",
       "kind": "prop",
       "layer": "props",
-      "display": [18, 18],
-      "anchor": [0.0, 0.0],
+      "display": [27, 27],
+      "anchor": [0.498, 0.474],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_ice_cube_small_3",
       "file": "props/ice/ice_cube_small_3.png",
       "kind": "prop",
       "layer": "props",
-      "display": [18, 18],
-      "anchor": [0.0, 0.0],
+      "display": [32, 32],
+      "anchor": [0.499, 0.488],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_ice_crushed",
@@ -316,52 +316,74 @@
       "display": [128, 128],
       "anchor": [0.0, 0.0],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_garnish_lemon_twist",
       "file": "props/garnishes/lemon_twist.png",
       "kind": "prop",
       "layer": "props",
-      "display": [40, 40],
-      "anchor": [0.5, 0.75],
+      "display": [32, 48],
+      "anchor": [0.5, 0.5],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_garnish_orange_twist",
       "file": "props/garnishes/orange_twist.png",
       "kind": "prop",
       "layer": "props",
-      "display": [40, 40],
-      "anchor": [0.5, 0.75],
+      "display": [30, 45],
+      "anchor": [0.5, 0.5],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_garnish_lime_wedge",
       "file": "props/garnishes/lime_wedge.png",
       "kind": "prop",
       "layer": "props",
-      "display": [40, 40],
-      "anchor": [0.5, 0.75],
+      "display": [39, 26],
+      "anchor": [0.54, 0.46],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_garnish_cocktail_cherry",
       "file": "props/garnishes/cocktail_cherry.png",
       "kind": "prop",
       "layer": "props",
-      "display": [40, 40],
-      "anchor": [0.5, 0.75],
+      "display": [36, 24],
+      "anchor": [0.5, 0.7],
       "state": "idle",
-      "source": "to be supplied by the user (D023, D031)",
-      "license": "not supplied yet"
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_garnish_lemon_wedge",
+      "file": "props/garnishes/lemon_wedge.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [45, 30],
+      "anchor": [0.51, 0.4],
+      "state": "idle",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_garnish_orange_wedge",
+      "file": "props/garnishes/orange_wedge.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [38, 35],
+      "anchor": [0.4, 0.49],
+      "state": "idle",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
     }
   ],
   "scenes": {

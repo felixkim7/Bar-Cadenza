@@ -2,7 +2,7 @@
 
 import pygame
 import pytest
-from conftest import strain_in_game
+from conftest import click_away, strain_in_game
 
 from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.domain.encounter import DrinkState, InputContext, Talk
@@ -133,7 +133,7 @@ def fill(app):
     app.frame([down(pos)], 0)
     app.frame([], 100 * MS)
     app.frame([up(pos)], 0)
-    click(app, "finish")
+    click_away(app)
     app.frame([], 300 * MS)  # the view zooms back out
 
 

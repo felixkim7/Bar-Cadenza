@@ -9,7 +9,7 @@ import random
 
 import pygame
 import pytest
-from conftest import glass_on, strain_in_game
+from conftest import click_away, glass_on, strain_in_game
 
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import DrinkState, Outcome, Talk
@@ -150,7 +150,7 @@ def bar_with_drink(app, vessel="mixing_glass", lang="en") -> Bar:
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=pour, button=1)], 0)
     app.frame([], S)
     app.frame([E(pygame.MOUSEBUTTONUP, pos=pour, button=1)], 0)
-    tap(app, button(bar, "finish"))
+    click_away(app)
     app.frame([], S // 2)
     return bar
 

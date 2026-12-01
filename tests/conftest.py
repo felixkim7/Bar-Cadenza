@@ -38,6 +38,15 @@ def glass_on(visit):
     return visit
 
 
+AWAY = (500, 140)  # between the panels, above the counter: nothing there, even zoomed in
+
+
+def click_away(app) -> None:
+    """A click on nothing: ends the pour view (replaced the Finish pour button)."""
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=AWAY, button=1)], 0)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=AWAY, button=1)], 0)
+
+
 def glass_in_game(app, glass_id=None) -> None:
     """In the bar: down to the work station, click a glass in the rack (the recipe's by
     default); the view comes back up."""

@@ -165,6 +165,24 @@
       "provenance": "T012 fixture."
     },
     {
+      "ingredient_id": "lemon_wedge",
+      "name": {"en": "Lemon wedge", "ko": "레몬 웨지"},
+      "category": "garnish",
+      "abv_fraction": 0,
+      "flavor_tags": ["citrus"],
+      "asset_id": "prop_garnish_lemon_wedge",
+      "provenance": "T017: the user's art (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "orange_wedge",
+      "name": {"en": "Orange wedge", "ko": "오렌지 웨지"},
+      "category": "garnish",
+      "abv_fraction": 0,
+      "flavor_tags": ["citrus"],
+      "asset_id": "prop_garnish_orange_wedge",
+      "provenance": "T017: the user's art (2026-12-01); review."
+    },
+    {
       "ingredient_id": "cocktail_cherry",
       "name": {"en": "Cocktail cherry", "ko": "칵테일 체리"},
       "category": "garnish",

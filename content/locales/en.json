@@ -21,7 +21,6 @@
   "bar.title": "Behind the bar",
   "bar.shift_time": "Time since opening: {time}",
   "bar.close": "Close the bar",
-  "bar.finish_pour": "Finish pour",
   "bar.close_shaker": "Close shaker",
   "bar.open_shaker": "Open shaker",
   "bar.need_ingredient": "The drink is still empty.",
@@ -129,5 +128,6 @@
   "bar.garnished": "{garnish} on the glass.",
   "bar.garnish_on": "That garnish is already on the glass.",
   "bar.report_glass": "Glass",
-  "bar.report_garnish": "Garnish"
+  "bar.report_garnish": "Garnish",
+  "bar.click_away": "Click elsewhere to finish"
 }

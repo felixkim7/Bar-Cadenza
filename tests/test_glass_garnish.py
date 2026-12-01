@@ -1,7 +1,7 @@
 """T017 round 2 (D031): each drink starts with no glass; one is chosen at the work station,
 whatever the recipe says, and changed only while it holds nothing; a garnish from its
 container goes on the glass, once each, recorded on the drink, as is the glass it is served in.
-Placeholder art until the user's."""
+The work station is laid out on the user's painting (bg_well)."""
 
 import pygame
 import pytest
@@ -13,7 +13,7 @@ from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import InvalidTransition
 from bar_cadenza.domain.session import Session
-from bar_cadenza.scenes.shell import SCENE, VIEW_NS, Bar
+from bar_cadenza.scenes.shell import GARNISH_SPOTS, GLASS_SPOTS, SCENE, VIEW_NS, Bar
 
 
 @pytest.fixture(scope="module")
@@ -110,3 +110,12 @@ def test_in_the_bar_the_glass_and_garnish_come_from_the_work_station(new_app):
     card = [row for _, _, row, _, _ in bar._recipe_layout()]
     assert any("Lemon twist" in row for row in card)  # Bee's Knees: Shake · Coupe · Lemon twist
     app.frame([], S)
+
+
+def test_every_garnish_and_glass_has_its_place_in_the_painting(catalogue):
+    """The painting has six garnish compartments and five free glass bins: a garnish or glass
+    added to the catalogue beyond them would have nowhere to be taken from."""
+    garnishes = [i for i, d in catalogue.ingredients.items() if d.category == "garnish"]
+    assert len(garnishes) <= len(GARNISH_SPOTS) and len(catalogue.glasses) <= len(GLASS_SPOTS)
+    spots = GARNISH_SPOTS + GLASS_SPOTS
+    assert not any(a.colliderect(b) for i, a in enumerate(spots) for b in spots[i + 1 :])

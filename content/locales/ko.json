@@ -21,7 +21,6 @@
   "bar.title": "바 카운터",
   "bar.shift_time": "영업 시작 후 {time}",
   "bar.close": "영업 마감",
-  "bar.finish_pour": "따르기 끝",
   "bar.close_shaker": "셰이커 닫기",
   "bar.open_shaker": "셰이커 열기",
   "bar.need_ingredient": "아직 음료가 비었습니다.",
@@ -129,5 +128,6 @@
   "bar.garnished": "{garnish}: 잔에 올렸습니다.",
   "bar.garnish_on": "이미 잔에 올린 가니시입니다.",
   "bar.report_glass": "잔",
-  "bar.report_garnish": "가니시"
+  "bar.report_garnish": "가니시",
+  "bar.click_away": "다른 곳을 누르면 끝납니다"
 }

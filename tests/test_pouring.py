@@ -4,7 +4,7 @@ says."""
 
 import pygame
 import pytest
-from conftest import glass_on
+from conftest import click_away, glass_on
 
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
@@ -196,7 +196,7 @@ def test_the_pour_view_zooms_in_brings_the_bottle_and_tilts_it_while_held(new_ap
     app.frame([], TILT_NS)
     assert bar.tilt == 0 and bar.bottle_pose() == upright  # upright again, still close
 
-    click_button(app, "finish")  # zoom out; the bottle goes back to its place
+    click_away(app)  # zoom out; the bottle goes back to its place
     for _ in range(10):
         app.frame([], ZOOM_NS // 10)
     assert (bar.zoom, bar.reach, bar.shown, bar.camera().zoom) == (0, 0, None, 1)
@@ -246,7 +246,7 @@ def test_a_click_tips_the_jigger_over_the_vessel_and_puts_it_back(new_app):
     for _ in range(3):
         app.frame([], S // 2)
     release(app)
-    click_button(app, "finish")
+    click_away(app)
     app.frame([], S)  # zoomed out, the bottle back in its place
     glass = bar.vessel_rects()["glass"]
     click(app, "vessel:jigger")
@@ -326,10 +326,10 @@ def test_an_overflow_runs_down_the_vessel_and_leaves_a_puddle_until_serving(new_
     now = app.sim.sim_ns
     assert bar.overflow_running("jigger", now) == 0
     assert bar.spilled_shown_ul("jigger", now) == 10_000  # the puddle stays
-    click_button(app, "finish")
+    click_away(app)
     click(app, "vessel:jigger")
     click(app, "vessel:glass")
-    click_button(app, "finish")
+    click_away(app)
     click_button(app, "serve")
     assert bar.spilled_shown_ul("jigger", app.sim.sim_ns) == 0  # wiped when served
 
@@ -343,13 +343,13 @@ def test_a_jigger_tipped_into_a_full_glass_overflows_as_it_pours(new_app):
     for _ in range(18):
         app.frame([], S // 2)  # 180 ml: the coupe is full
     release(app)
-    click_button(app, "finish")
+    click_away(app)
     click(app, "row:gin")
     click(app, "vessel:jigger")
     press(app, "pour")
     app.frame([], S // 2)  # 10 ml
     release(app)
-    click_button(app, "finish")
+    click_away(app)
     click(app, "vessel:jigger")
     click(app, "vessel:glass")  # all of it overflows: recorded at the click...
     start = app.sim.sim_ns
@@ -394,24 +394,24 @@ def test_the_recorded_amount_is_what_the_player_poured_not_the_recipe(new_app):
 
     pour("gin", "jigger", 1.5)  # 30 ml of the 60 ml asked for
     assert bar.pour_label().endswith("30.0/60 ml")  # the jigger shows what it holds
-    click_button(app, "finish")
+    click_away(app)
     click(app, "vessel:jigger")
     assert bar.notice == "bar.jigger_picked"
     click(app, "vessel:shaker")
     assert bar.notice == "bar.transferred"
-    click_button(app, "finish")  # the view stayed on the shaker for the next bottle
+    click_away(app)  # the view stayed on the shaker for the next bottle
 
     pour("lemon_juice", "jigger", 4)  # 80 ml into a 60 ml jigger
     assert bar.notice == "bar.spilled"
-    click_button(app, "finish")
+    click_away(app)
     click(app, "vessel:jigger")
     click(app, "vessel:glass")  # tipped into the glass instead of the shaker
-    click_button(app, "finish")
+    click_away(app)
 
     pour("honey_syrup", "shaker", 1)  # free-poured: no amount on screen (D028)
     assert "ml" not in bar.pour_label()
     assert all("/" not in text for *_, text, iid in recipe_lines(app, visit) if iid)
-    click_button(app, "finish")
+    click_away(app)
 
     poured = [
         (e.action, e.ingredient_id, e.amount_ul, e.spilled_ul, e.vessel_id)
@@ -458,3 +458,20 @@ def test_an_overflow_shows_how_much_spilled_as_it_happens(new_app):
     assert "Spilled 20.0 ml." in bar.status_lines(0)
     release(app)  # the same line stays as the notice
     assert bar.status_lines(0).count("Spilled 20.0 ml.") == 1
+
+
+def test_a_click_on_nothing_ends_the_pour_view_but_one_on_a_panel_does_not(new_app):
+    app = new_app
+    bar = bar_at(app)
+    click_away(app)  # no pour view: nothing happens
+    assert bar.visit.target is None and bar.notice is None
+    click(app, "row:gin")
+    click(app, "vessel:shaker")
+    assert bar.visit.target == "shaker" and app.t("bar.click_away") in bar.status_lines(0)
+    at = bar.transcript_rect().center  # the conversation panel is not nothing
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=at, button=1)], 0)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=at, button=1)], 0)
+    assert bar.visit.target == "shaker"
+    click_away(app)
+    assert bar.visit.target is None and bar.visit.bottle is None  # the bottle goes back
+    assert "finish" not in [action for action, _ in bar.buttons.items]  # no button for it

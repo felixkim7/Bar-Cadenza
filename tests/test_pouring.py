@@ -447,6 +447,17 @@ def test_the_recorded_amount_is_what_the_player_poured_not_the_recipe(new_app):
         "Total\t110.0 (+5.0)",
         "Spilled\t20.0",
         "Glass\tCoupe",  # the one it was served in (T017)
+        # the evaluation names the same numbers (T019)
+        "Result",
+        "Craft\t45/100",
+        "Fit\t100/100",
+        "Gin: 30 ml under\t-15",
+        "Fresh lemon juice: 37.5 ml over\t-15",
+        "Honey syrup: 2.5 ml under\t-1",
+        "Spilled 20 ml\t-9",
+        "50 ml left in the shaker\t-10",
+        "Mixed only 0 s (needs 3 s)\t",
+        "No Lemon twist\t-5",
     ]
 
 

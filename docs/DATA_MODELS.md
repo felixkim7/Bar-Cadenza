@@ -35,7 +35,12 @@ Use stable ASCII snake_case IDs. Display strings never act as primary keys. Use 
 
 T013 additions:
 - **`VisitScript`** (content, `visits` list): an offline guest's lines in order. It holds the order (named recipe, or none for a recommendation), the preferences the guest's opening line reveals, lines before serving, a waiting line, three reactions (pleased, poor_fit, unfinished), lines after serving and a farewell, all in ko and en. Its character, recipe and ingredient references are checked at startup.
-- **`Outcome` and `VisitRecord`** (`domain/encounter.py`): how the drink went and what a finished visit saves. The outcome is a simple check until the T019 evaluation.
+- **`Outcome` and `VisitRecord`** (`domain/encounter.py`): how the drink went and what a finished visit saves. Since T019 the outcome comes from the evaluation.
+
+T019 additions:
+- **`Balance`** (content, `balance` in one file: content/catalog/balance.json): the evaluation's tolerances and point costs (B018), provisional until calibrated (O009). Startup stops without it, or with two.
+- **`VisitScript.adjustments`** and **`Reactions.poorly_made`**: a named order's explicit changes (ingredient, new volume; 0 leaves it out), passed into the `Order`; and a fourth reaction, for a drink that fits but is badly made. `Adjustment` moved to domain/catalogue.py.
+- **`Evaluation` and `Finding`** (`systems/evaluation.py`, not saved yet: T030): craft and fit (0-100), the outcome, and findings (part, kind, points, values for the message, evidence event IDs). The `Evaluation` row above (rapport, rubric version, provisional/final) is completed with T029/T030.
 
 ## AI request envelope
 `request_id`, `encounter_id`, `conversation_revision`, `kind`, `language`, `context`, `output_contract_version`. Context includes stable identity, private facts as private, known/revealed facts, relevant memory, recent turns, and a bounded game snapshot. Server/provider errors never masquerade as dialogue text.

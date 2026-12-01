@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
-from bar_cadenza.domain.catalogue import Technique
-from bar_cadenza.domain.encounter import PreparationEvent, ShakeMetrics, StirMetrics
+from bar_cadenza.domain.catalogue import Preferences, Technique
+from bar_cadenza.domain.encounter import Order, PreparationEvent, ShakeMetrics, StirMetrics
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
     ARROW,
@@ -38,6 +38,7 @@ from bar_cadenza.scenes.shell import (
     _wrapped,
     recipe_lines,
 )
+from bar_cadenza.systems.evaluation import evaluate, targets
 from bar_cadenza.systems.visit import STIRRED_IN
 from bar_cadenza.ui.bar_view import SCREEN
 
@@ -123,6 +124,16 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
             stir=StirMetrics(active_ms=999_900, reversals=9),
         ),
     )
+    order = Order(  # what she said rules out most drinks
+        order_id="o",
+        encounter_id="e",
+        kind="recommendation",
+        revealed=Preferences(
+            likes=("savory",),
+            dislikes=("bitter", "sweet", "strong", "sour"),
+            favorite_spirits=("gin", "white_rum", "rye_whisky"),
+        ),
+    )
     for recipe in app.catalogue.recipes.values():
         used = [i.ingredient_id for i in recipe.ingredients]
         extra = next(i for i in longest if i not in used)
@@ -135,13 +146,29 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
                 glass_id="highball",
                 garnishes=["cocktail_cherry", "orange_twist"],
             )
-            lines = recipe_lines(app, SimpleNamespace(served=True, recipe=recipe, drink=drink))
+            # and the evaluation's rows (T019), with as many findings as it gets
+            evaluation = evaluate(app.catalogue, recipe, drink, order)
+            visit = SimpleNamespace(
+                served=True,
+                recipe=recipe,
+                drink=drink,
+                order=order,
+                targets=targets(recipe, order),
+                evaluation=evaluation,
+            )
+            lines = recipe_lines(app, visit)
             assert_card_fits(lines)
             (row,) = [text for *_, text, iid in lines if iid == extra]
             ml = f"{ul / 1000:.1f}"
             assert row.endswith(f"\t{ml} (+{ml})")  # not in the recipe: all of it is over
             how = " · 100%" if mixed is shaken else f" · {app.t('bar.turns', n=999)}"
-            assert lines[-1][2].endswith(how)
+            assert any(text.endswith(how) for *_, text, _ in lines)
+            assert len(evaluation.findings) >= 5 and lines[-1][2].endswith(
+                f"\t-{evaluation.findings[-1].points}"
+            )
+            for font, _, text, _ in lines[-len(evaluation.findings) :]:  # each cost beside
+                first, _, cost = _card_rows(font, text)[0].partition("\t")  # its text
+                assert first.strip() and cost == text.partition("\t")[2]
 
 
 def test_panels_buttons_and_typing_never_cover_a_tool(new_app):

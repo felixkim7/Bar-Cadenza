@@ -24,6 +24,7 @@ from bar_cadenza.domain.encounter import (
     ShakeMetrics,
     Talk,
 )
+from bar_cadenza.systems.evaluation import Finding, asked
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
 from bar_cadenza.systems.recipe_book import RecipeBook
 from bar_cadenza.systems.shaking import style
@@ -2336,8 +2337,7 @@ class Bar:
         return colors | {WATER: pygame.Color(DEFAULT_LIQUID)[:3]}  # melted ice
 
     def _target_ul(self, ingredient_id: str | None) -> int:
-        items = self.visit.recipe.ingredients
-        return next((i.volume_ul for i in items if i.ingredient_id == ingredient_id), 0)
+        return self.visit.targets.get(ingredient_id, 0)
 
     def _draw_tool_feedback(self, screen, cam: Camera, now: int) -> None:
         """Outline and name what the pointer is on, or what is in hand: the pour view's or the
@@ -2608,11 +2608,12 @@ def recipe_lines(
 ) -> list[tuple[pygame.font.Font, tuple[int, int, int], str, str | None]]:
     """The recipe card: the chosen recipe; each ingredient's target (→ marks the picked
     bottle, else ■ once some is in the drink; the amount poured stays hidden, D028); method
-    and glass. Once served, what went in (D028): each ingredient's ml and how far over (+)
-    or under (-) its target, anything not in the recipe, the total, what spilled, how long
-    and hard it was shaken (T015) and how long and how many turns it was stirred (T016);
-    these rows are "name\\tamount", the amount right-aligned. The last field is the row's
-    ingredient ID."""
+    and glass. Targets are as the guest asked (T019), marked so. Once served, what went in
+    (D028): each ingredient's ml and how far over (+) or under (-) its target, anything not
+    in the recipe, the total, what spilled, how long and hard it was shaken (T015) and how
+    long and how many turns it was stirred (T016); then the evaluation (T019): the craft and
+    fit scores and each finding with the points it cost. These rows are "name\\tamount",
+    the amount right-aligned. The last field is the row's ingredient ID."""
     t, lang, catalogue, small = app.t, app.session.language, app.catalogue, app.small_font
 
     def called(definition) -> str:
@@ -2625,7 +2626,8 @@ def recipe_lines(
         ]
     recipe, drink = visit.recipe, visit.drink
     added = drink.additions if drink else {}
-    targets = {i.ingredient_id: i.volume_ul for i in recipe.ingredients}
+    targets = visit.targets
+    changed = {a.ingredient_id for a in asked(recipe, visit.order)}
     if visit.served:
         targets |= {iid: 0 for iid in added if iid not in targets}  # not in the recipe
 
@@ -2666,12 +2668,23 @@ def recipe_lines(
             turns = _turns(t, sum(e.rotations for e in stirred))
             amount = f"{t('bar.seconds', seconds=_s(active))} · {turns}"
             lines.append((small, HONEY_GARLIC, f"{t('bar.report_stirred')}\t{amount}", None))
+        ev = visit.evaluation
+        lines += [
+            (app.font, BALSAMICO, t("eval.result"), None),
+            (small, HONEY_GARLIC, f"{t('eval.craft')}\t{ev.craft}/100", None),
+            (small, HONEY_GARLIC, f"{t('eval.fit')}\t{ev.fit}/100", None),
+        ]
+        for found in ev.findings:
+            cost = f"-{found.points}" if found.points else ""
+            lines.append((small, BALSAMICO, f"{finding_text(app, found)}\t{cost}", None))
         return lines
     lines = [(small, HONEY_GARLIC, t("bar.recipe_card"), None)]
     lines.append((app.font, BALSAMICO, called(recipe), None))
     for iid, target in targets.items():
         mark = "→" if iid == visit.bottle else "■" if iid in added else "□"
         row = f"{mark} {target / 1000:g} ml {called(catalogue.ingredients[iid])}"
+        if iid in changed:
+            row += f" ({t('bar.as_asked')})"
         lines.append((small, BALSAMICO, row, iid))
     finish = [t(f"bar.method.{recipe.method}"), called(catalogue.glasses[recipe.glass_id])]
     if recipe.garnish_id:
@@ -2680,14 +2693,45 @@ def recipe_lines(
     return lines
 
 
+def finding_text(app: App, found: Finding) -> str:
+    """A finding of the evaluation in the session's language, its IDs named."""
+    lang, catalogue = app.session.language, app.catalogue
+
+    def name(key: str, value):
+        if key in ("ingredient", "garnish"):
+            return getattr(catalogue.ingredients[value].name, lang)
+        if key == "spirits":
+            return " / ".join(getattr(catalogue.ingredients[i].name, lang) for i in value)
+        if key in ("glass", "want"):
+            return getattr(catalogue.glasses[value].name, lang) if value else "-"
+        if key in ("recipe", "ordered"):
+            return getattr(catalogue.recipes[value].name, lang)
+        if key == "vessel":
+            return app.t(f"bar.prop_{value}").lower()
+        if key == "flavor":
+            return app.t(f"flavor.{value}")
+        if key == "flavors":
+            return " / ".join(app.t(f"flavor.{f}").lower() for f in value)
+        return f"{value:g}" if isinstance(value, float) else value
+
+    return app.t(f"eval.{found.kind}", **{k: name(k, v) for k, v in found.values.items()})
+
+
 def _card_rows(font: pygame.font.Font, text: str, width: int = CARD_VIEW.w) -> tuple[str, ...]:
     """A recipe card line wrapped to `width`. A "name\\tamount" line keeps its amount
-    right-aligned beside the name, or on rows of its own under a name too long for that."""
+    right-aligned beside the name. Under a name too long for that, a short amount (a
+    quarter of the width at most, like a finding's cost) stays on the name's first row, the
+    name wrapping beside it; a longer one goes on rows of its own under the name."""
     name, tab, amount = text.partition("\t")
     if not tab:
         return _wrapped(font, text, width)
-    if font.size(name)[0] + COLUMN_GAP + font.size(amount)[0] <= width:
+    beside = font.size(amount)[0]
+    if font.size(name)[0] + COLUMN_GAP + beside <= width:
         return (text,)
+    if beside <= width // 4:
+        first = _wrapped(font, name, width - COLUMN_GAP - beside)[0]
+        rest = name.removeprefix(first).strip()  # the rest has the whole width
+        return (f"{first}\t{amount}", *(_wrapped(font, rest, width) if rest else ()))
     under = (f"\t{row.strip()}" for row in _wrapped(font, amount, width))
     return (*_wrapped(font, name, width), *under)
 

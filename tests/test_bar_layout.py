@@ -166,6 +166,9 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
             assert len(evaluation.findings) >= 5 and lines[-1][2].endswith(
                 f"\t-{evaluation.findings[-1].points}"
             )
+            for font, _, text, _ in lines[-len(evaluation.findings) :]:  # each cost beside
+                first, _, cost = _card_rows(font, text)[0].partition("\t")  # its text
+                assert first.strip() and cost == text.partition("\t")[2]
 
 
 def test_panels_buttons_and_typing_never_cover_a_tool(new_app):

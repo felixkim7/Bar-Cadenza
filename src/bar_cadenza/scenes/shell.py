@@ -2719,12 +2719,19 @@ def finding_text(app: App, found: Finding) -> str:
 
 def _card_rows(font: pygame.font.Font, text: str, width: int = CARD_VIEW.w) -> tuple[str, ...]:
     """A recipe card line wrapped to `width`. A "name\\tamount" line keeps its amount
-    right-aligned beside the name, or on rows of its own under a name too long for that."""
+    right-aligned beside the name. Under a name too long for that, a short amount (a
+    quarter of the width at most, like a finding's cost) stays on the name's first row, the
+    name wrapping beside it; a longer one goes on rows of its own under the name."""
     name, tab, amount = text.partition("\t")
     if not tab:
         return _wrapped(font, text, width)
-    if font.size(name)[0] + COLUMN_GAP + font.size(amount)[0] <= width:
+    beside = font.size(amount)[0]
+    if font.size(name)[0] + COLUMN_GAP + beside <= width:
         return (text,)
+    if beside <= width // 4:
+        first = _wrapped(font, name, width - COLUMN_GAP - beside)[0]
+        rest = name.removeprefix(first).strip()  # the rest has the whole width
+        return (f"{first}\t{amount}", *(_wrapped(font, rest, width) if rest else ()))
     under = (f"\t{row.strip()}" for row in _wrapped(font, amount, width))
     return (*_wrapped(font, name, width), *under)
 

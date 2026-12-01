@@ -33,10 +33,11 @@ def order(**fields) -> Order:
     return Order(order_id="o1", encounter_id=f"shift1-{GUEST}", **fields)
 
 
-def test_the_fixture_set_covers_every_method_glass_and_a_house_variant(catalogue):
+def test_the_fixture_set_covers_every_method_its_glasses_and_a_house_variant(catalogue):
     recipes = catalogue.recipes.values()
     assert {r.method for r in recipes} == set(Method)
-    assert {r.glass_id for r in recipes} == set(catalogue.glasses)
+    # the fixtures' three (T012); the user's later glasses (T017B round 7) await recipes
+    assert {r.glass_id for r in recipes} >= {"coupe", "rocks", "highball"}
     assert {r.ice for r in recipes} >= {"mixing_only", "cubes"}
     variants = [r for r in recipes if r.variant_of]
     assert variants and all(catalogue.recipes[v.variant_of].variant_of is None for v in variants)

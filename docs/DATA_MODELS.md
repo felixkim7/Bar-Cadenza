@@ -42,6 +42,10 @@ T019 additions:
 - **`VisitScript.adjustments`** and **`Reactions.poorly_made`**: a named order's explicit changes (ingredient, new volume; 0 leaves it out), passed into the `Order`; and a fourth reaction, for a drink that fits but is badly made. `Adjustment` moved to domain/catalogue.py.
 - **`Evaluation` and `Finding`** (`systems/evaluation.py`, not saved yet: T030): craft and fit (0-100), the outcome, and findings (part, kind, points, values for the message, evidence event IDs). The `Evaluation` row above (rapport, rubric version, provisional/final) is completed with T029/T030.
 
+T020 additions:
+- **`Consumption`** (`Drink.consumed`, `domain/encounter.py`): what a drink used up, served or discarded: µl per ingredient that left a bottle (landed plus spilled; tipping, straining and melting move what was already used), µl of ice by kind, the garnishes and the glass. Discarded drinks stay in `Encounter.drinks` (state discarded) with their events, so the economy (T031) can count waste.
+- **`VisitScript.discarded`**: the guest's line when the player throws the drink out to start again (B019).
+
 ## AI request envelope
 `request_id`, `encounter_id`, `conversation_revision`, `kind`, `language`, `context`, `output_contract_version`. Context includes stable identity, private facts as private, known/revealed facts, relevant memory, recent turns, and a bounded game snapshot. Server/provider errors never masquerade as dialogue text.
 

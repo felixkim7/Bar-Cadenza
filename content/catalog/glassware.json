@@ -9,6 +9,62 @@
       "provenance": "T012 fixture; typical capacity, glasses vary."
     },
     {
+      "glass_id": "nick_and_nora",
+      "asset_id": "prop_glass_nick_nora_empty",
+      "name": {"en": "Nick & Nora glass", "ko": "닉 앤 노라 잔"},
+      "capacity_ul": 150000,
+      "provenance": "The user's art (2026-12-02); drawn 15 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "martini",
+      "asset_id": "prop_glass_martini_empty",
+      "name": {"en": "Martini glass", "ko": "마티니 잔"},
+      "capacity_ul": 240000,
+      "provenance": "The user's art (2026-12-02); drawn 18 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "margarita",
+      "asset_id": "prop_glass_margarita_empty",
+      "name": {"en": "Margarita glass", "ko": "마르가리타 잔"},
+      "capacity_ul": 350000,
+      "provenance": "The user's art (2026-12-02); drawn 18 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "champagne_flute",
+      "asset_id": "prop_glass_champagne_flute_empty",
+      "name": {"en": "Champagne flute", "ko": "샴페인 플루트"},
+      "capacity_ul": 180000,
+      "provenance": "The user's art (2026-12-02); drawn 23 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "wine",
+      "asset_id": "prop_glass_wine_empty",
+      "name": {"en": "Wine glass", "ko": "와인 잔"},
+      "capacity_ul": 350000,
+      "provenance": "The user's art (2026-12-02); drawn 21 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "hurricane",
+      "asset_id": "prop_glass_hurricane_empty",
+      "name": {"en": "Hurricane glass", "ko": "허리케인 잔"},
+      "capacity_ul": 450000,
+      "provenance": "The user's art (2026-12-02); drawn 22 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "milkshake",
+      "asset_id": "prop_glass_milkshake_empty",
+      "name": {"en": "Milkshake glass", "ko": "밀크셰이크 잔"},
+      "capacity_ul": 400000,
+      "provenance": "The user's art (2026-12-02); drawn 20 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "irish_coffee",
+      "asset_id": "prop_glass_irish_coffee_empty",
+      "name": {"en": "Irish coffee glass", "ko": "아이리시 커피 잔"},
+      "capacity_ul": 240000,
+      "provenance": "The user's art (2026-12-02); drawn 15 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
       "glass_id": "rocks",
       "asset_id": "prop_glass_rocks_empty",
       "name": {"en": "Rocks glass", "ko": "록 글라스"},
@@ -21,6 +77,48 @@
       "name": {"en": "Highball glass", "ko": "하이볼 잔"},
       "capacity_ul": 350000,
       "provenance": "T012 fixture; typical capacity, glasses vary."
+    },
+    {
+      "glass_id": "collins",
+      "asset_id": "prop_glass_collins_empty",
+      "name": {"en": "Collins glass", "ko": "콜린스 잔"},
+      "capacity_ul": 400000,
+      "provenance": "The user's art (2026-12-02); drawn 17 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "shooter",
+      "asset_id": "prop_glass_shooter_empty",
+      "name": {"en": "Shooter", "ko": "슈터 잔"},
+      "capacity_ul": 60000,
+      "provenance": "The user's art (2026-12-02); drawn 10 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "glencairn",
+      "asset_id": "prop_glass_glencairn_empty",
+      "name": {"en": "Glencairn glass", "ko": "글렌캐런 잔"},
+      "capacity_ul": 200000,
+      "provenance": "The user's art (2026-12-02); drawn 11.5 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "julep_cup",
+      "asset_id": "prop_cup_julep_mug_empty",
+      "name": {"en": "Julep cup", "ko": "줄렙 컵"},
+      "capacity_ul": 350000,
+      "provenance": "The user's art (2026-12-02); drawn 10 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "mule_mug",
+      "asset_id": "prop_cup_mule_mug_empty",
+      "name": {"en": "Mule mug", "ko": "뮬 머그"},
+      "capacity_ul": 470000,
+      "provenance": "The user's art (2026-12-02); drawn 9.5 cm tall, a typical capacity estimated for the user to review; glasses vary."
+    },
+    {
+      "glass_id": "tiki_mug",
+      "asset_id": "prop_cup_tiki_cup_empty",
+      "name": {"en": "Tiki mug", "ko": "티키 머그"},
+      "capacity_ul": 400000,
+      "provenance": "The user's art (2026-12-02); drawn 15 cm tall, a typical capacity estimated for the user to review; glasses vary."
     }
   ]
 }

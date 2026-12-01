@@ -40,7 +40,7 @@ Supply each image at no less than 2× its logical display size; larger is fine. 
 | Jigger | 38×70 | 6:11 | |
 | Work station (T017, `bg_well`) | 1280×720 | 2560×1440 | Opaque; looking down at about 45° under the bar top; anchor top-left. |
 | Back bar (T017B, `bg_back_bar`) | 2560×720 | 5120×1440 | Opaque; two screens wide, the back wall's shelves; anchor top-left. Bottles are separate sprites at 70% of their counter size (supplied: Bar_Cadenza_Backbar.png). |
-| Fridges (T017B, `bg_left_fridge`, `bg_right_fridge`) | 1280×720 | 2560×1440 | Opaque; each open fridge seen from the work station (Left_Fridge_Open.png, Right_Fridge_Open.png): bottles, cartons, cans and jars on its wire shelves (60%), the right one's glasses on its bottom shelf; anchor top-left. |
+| Fridges (T017B, `bg_left_fridge`, `bg_right_fridge`) | 1280×720 | 2560×1440 | Opaque; each open fridge seen from the work station (Left_Fridge_Open.png, Right_Fridge_Open.png): bottles, cartons, cans and jars on its wire shelves (60%), the right one's glasses and cups on its lower two shelves at the same 60%; anchor top-left. |
 | Speed rack (T017B) | — | — | Painted into the work station (well.png): its bottom row of bins; bottles stand in them at 75% of their counter size. |
 | Ice scoop, tongs (T017) | 110×45, 110×30 | 220×90, 220×60 | Side view, working end on the left (pivot there: they tip it down into a vessel). |
 | Julep strainer (T017) | 100×35 | 200×70 | Side view; sits in the mixing glass's rim (pivot) when it strains. |

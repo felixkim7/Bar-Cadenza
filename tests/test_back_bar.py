@@ -14,6 +14,7 @@ from test_catalogue import build, examples, problems
 from bar_cadenza.scenes.shell import (
     FIELD_RECT,
     FRIDGE,
+    FRIDGE_GLASS_SHELVES,
     GLASS_SPOTS,
     JIGGER,
     LEFT_FRIDGE,
@@ -63,7 +64,7 @@ def test_a_bottle_names_its_ingredient_and_a_shelf_of_its_place():
         ({"ingredient_id": "gin"}, "bottle 'rum_x': unknown ingredient 'gin'"),
         ({"shelf": 12}, "the back_bar has shelves 0 to 11"),
         ({"place": "speed_rack", "shelf": 1}, "the speed_rack has shelves 0 to 0"),
-        ({"place": "right_fridge", "shelf": 2}, "the right_fridge has shelves 0 to 1"),
+        ({"place": "right_fridge", "shelf": 1}, "the right_fridge has shelves 0 to 0"),
         ({"place": "fridge"}, "bottles[0] (rum_x).place"),
     ):
         found = problems(bottles(RUM | change))
@@ -101,9 +102,15 @@ def test_every_bottle_stands_on_its_shelf_apart(new_app):
             left, right, base = SHELF_SPANS[place][catalogue.bottles[b].shelf]
             assert left <= hit.left and hit.right <= right and hit.top > ceiling[base], b
     assert all(hit.right <= GLASS_SPOTS[0].left for _, _, hit in bar.shelves["speed_rack"].values())
-    glasses = list(bar.fridge_glasses.values())
-    assert all(STAGE.contains(g) and g.top > fridge[557] for g in glasses)
+    # Every glass and cup in the right fridge's lower two shelves, at its bottles' scale.
+    assert list(bar.fridge_glasses) == list(catalogue.glasses)
+    glasses = [hit for _, _, hit in bar.fridge_glasses.values()]
+    for g, hit in zip(catalogue.glasses, glasses):
+        left, right, base = next(s for s in FRIDGE_GLASS_SHELVES if abs(hit.bottom - s[2]) <= 2)
+        assert left <= hit.left and hit.right <= right and hit.top > fridge[base], g
+        assert STAGE.contains(hit) and hit.bottom < FIELD_RECT.top, g
     assert not any(a.colliderect(g) for i, a in enumerate(glasses) for g in glasses[i + 1 :])
+    assert {hit.bottom for hit in glasses} != {glasses[0].bottom}  # on both shelves
     for iid in catalogue.ingredients:  # every one can be taken: a bottle, a jar, the tray
         bottled = any(b.ingredient_id == iid for b in catalogue.bottles.values())
         assert bottled or iid in bar.garnish_spots, iid
@@ -168,7 +175,7 @@ def test_the_fridges_open_by_their_door_and_close_toward_the_work_station(new_ap
     assert "fridge:left_fridge" not in bar.router.holds
     click(app, "fridge:right_fridge", VIEW_NS)
     assert bar.view == FRIDGE and bar.fridge == RIGHT_FRIDGE and bar.camera().view.x == SCREEN.w
-    assert set(bar.router.holds) >= {"look", "side:left", "shelf:red_bull", "glass:coupe"}
+    assert set(bar.router.holds) >= {"look", "side:left", "shelf:giroux_grenadine", "glass:coupe"}
     assert "side:right" not in bar.router.holds and "shelf:simply_orange" not in bar.router.holds
     bar.draw(app.screen)
     ctrl(app, pygame.K_RIGHT, VIEW_NS)  # away from the work station: nothing
@@ -210,11 +217,11 @@ def test_a_bottle_from_away_is_fetched_to_the_counter_and_poured_as_itself(new_a
     down(app)
     assert "shelf:smirnoff" not in bar.router.holds and "shelf:gordons" in bar.router.holds
     click(app, "fridge:right_fridge", VIEW_NS)
-    click(app, "shelf:red_bull", VIEW_NS)
-    assert bar.visit.bottle == "energy_drink" and bar.others == ["red_bull"]
+    click(app, "shelf:giroux_grenadine", VIEW_NS)
+    assert bar.visit.bottle == "grenadine" and bar.others == ["giroux_grenadine"]
     assert bar.spirit == "smirnoff" and bar.view == SCENE and bar.down == bar.open == 0
     click(app, "row:lemon_juice")
-    click(app, "row:honey_syrup")  # no room for three: the Red Bull goes back
+    click(app, "row:honey_syrup")  # no room for three: the grenadine goes back
     assert bar.others == ["house_lemon_juice", "house_honey_syrup"]
     assert bar.visit.bottle == "honey_syrup" and bar.picked == "house_honey_syrup"
     stood = bar.counter_bottles()

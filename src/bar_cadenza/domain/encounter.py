@@ -158,6 +158,18 @@ class PreparationEvent(Record):
         return self
 
 
+@dataclass(frozen=True)
+class Consumption:
+    """What a drink used up, served or discarded (T020), for the economy (T031): µl that left
+    each bottle (what landed plus what spilled, the jigger's included), µl of ice by kind,
+    the garnishes and the glass."""
+
+    ingredients: dict[str, int]
+    ice: dict[str, int]
+    garnishes: tuple[str, ...]
+    glass_id: str | None
+
+
 @dataclass
 class Drink:
     """DATA_MODELS PreparedDrink: the drink's state plus its observed events, append only."""
@@ -165,7 +177,7 @@ class Drink:
     drink_id: str
     state: DrinkState = DrinkState.EMPTY
     events: list[PreparationEvent] = field(default_factory=list)
-    glass_id: str | None = None  # the glass it was served in, chosen by the player (T017)
+    glass_id: str | None = None  # the glass it was served in or thrown out with (T017, T020)
 
     def record(self, event: PreparationEvent) -> None:
         if self.state in TERMINAL_DRINK:
@@ -194,6 +206,19 @@ class Drink:
     def dilution_ul(self) -> int:
         """Water melted into the drink by shaking or stirring it with ice (T017)."""
         return sum(e.dilution_ul or 0 for e in self.events)
+
+    @property
+    def consumed(self) -> Consumption:
+        """What this drink used up (T020). Tipping, straining and melting move what was
+        already used, so only bottle pours (measures) and ice count."""
+        poured: Counter[str] = Counter()
+        ice: Counter[str] = Counter()
+        for e in self.events:
+            if e.action is Technique.MEASURE:
+                poured[e.ingredient_id] += e.amount_ul + (e.spilled_ul or 0)
+            elif e.action is Technique.ADD_ICE:
+                ice[e.ice] += e.amount_ul
+        return Consumption(dict(poured), dict(ice), tuple(self.garnishes), self.glass_id)
 
     @property
     def spills(self) -> dict[str, int]:

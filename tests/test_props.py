@@ -270,8 +270,6 @@ def test_in_the_bar_pieces_drop_in_and_are_muddled_and_a_pick_goes_in(new_app, l
     assert v.pick == "ball"
     tap(app, bar.router.holds["garnish:lime_wedge"].center)
     assert bar.notice == "bar.skewered" and v.skewered == ["lime_wedge"]
-    tap(app, bar.router.holds["garnish:salt_rim"].center)
-    assert bar.notice == "bar.rim_only" and v.skewered == ["lime_wedge"]
     bar.draw(app.screen)  # the pick in hand, at the pointer
     key(app, pygame.K_UP, VIEW_NS)
     app.frame([], 0)

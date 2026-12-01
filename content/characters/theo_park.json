@@ -5,7 +5,7 @@
       "character_id": "theo_park",
       "name": {"en": "Theo Park", "ko": "테오 박"},
       "age_years": 27,
-      "appearance": "Present-day young man straight from a kitchen shift: short black hair, a white cook's jacket with the sleeves rolled up, a burn scar on one forearm, a canvas tote over his shoulder. Flat-color Western cartoon.",
+      "appearance": "Present-day young man straight from a kitchen shift: short black hair, a white cook's jacket with the sleeves rolled up, a burn scar on one forearm, a black apron. Flat-color Western cartoon.",
       "personality": ["upbeat", "proud of his craft", "always watching the clock"],
       "voice": "Quick and cheerful; talks about food the way other people talk about music.",
       "stable_facts": [
@@ -32,7 +32,7 @@
         "pleased": "character_theo_pleased",
         "disappointed": "character_theo_disappointed"
       },
-      "provenance": "Provisional authored guest (T022, B021) for the short visit. Name, age, story and lines are proposals for the user to review. His portraits are to come from the user (D023); the missing-art placeholder shows until then."
+      "provenance": "Provisional authored guest (T022, B021) for the short visit. Name, age, story and lines are proposals for the user to review. His portraits are the user's (D023, 2026-12-02)."
     }
   ],
   "visits": [

@@ -274,13 +274,14 @@ def test_the_book_fits_in_both_languages(new_app, lang):
             continue
         # Too tall even in three columns (the ingredients): the wheel scrolls it (T017C).
         last = f"book:opt:{group}:{view.book.options(group)[-1]}"
-        assert last not in menu and len(options) < len(view.book.options(group)) + 1
+        full = max(r.h for k, r in menu.items() if k.startswith("book:opt:"))
+        assert menu.get(last, pygame.Rect(0, 0, 0, 0)).h < full  # below, cut off
         at = menu["book:menu"].center
         app.frame([E(pygame.MOUSEMOTION, pos=at, rel=(0, 0), buttons=(0, 0, 0))], 0)
         for _ in range(20):
             wheel = E(pygame.MOUSEWHEEL, x=0, y=-1, flipped=False, precise_x=0.0, precise_y=-1.0)
             app.frame([wheel], 0)
-        assert view.menu_scroll == view._menu_most and last in bar.router.holds
+        assert view.menu_scroll == view._menu_most and bar.router.holds[last].h == full
         assert BOOK.contains(bar.router.holds["book:menu"])
         bar.draw(app.screen)
     key(app, pygame.K_ESCAPE)

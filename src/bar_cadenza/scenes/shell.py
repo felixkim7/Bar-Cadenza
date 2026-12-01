@@ -607,10 +607,10 @@ class Bar:
         self.ice_shown, self.ice_into = "small", "glass"  # the ice last taken, and where to
         catalogue = app.catalogue
         jarred = {b.ingredient_id for b in catalogue.bottles.values()}
-        garnishes = [  # the tray's: one kept in a jar comes only from there
-            i
+        garnishes = [  # the tray's: one kept in a jar, or a coating, comes only from its jar
+            i  # or shaker (T017C)
             for i, d in catalogue.ingredients.items()
-            if d.category == "garnish" and i not in jarred
+            if d.category == "garnish" and i not in jarred and i not in RIMS
         ]
         self.garnish_spots = dict(zip(garnishes, GARNISH_SPOTS[:-1]))  # the picks: the last
         self.glass_spots = dict(
@@ -2384,11 +2384,6 @@ class Bar:
             art = self.app.assets.image(self.app.catalogue.ingredients[garnish].asset_id, 2)
             piece = _fitted(art, round(w * GARNISH_PIECE), round(h * GARNISH_PIECE))
             layer = pygame.Surface(size, pygame.SRCALPHA)
-            if garnish in RIMS:  # a coating (sugar, salt): its strip, once, across (T017C)
-                strip = _fitted(art, w, h)
-                layer.blit(strip, strip.get_rect(center=(w / 2, h / 2)))
-                self._garnish_heaps[garnish] = layer
-                return layer
             spots = [
                 (rng.uniform(0.3, 0.7) * w, rng.uniform(0.35, 0.7) * h)
                 for _ in range(GARNISH_PIECES)

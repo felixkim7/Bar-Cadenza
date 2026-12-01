@@ -947,15 +947,6 @@
       "provenance": "T017B: for the user's new props (2026-12-01); review."
     },
     {
-      "ingredient_id": "salt",
-      "name": {"en": "Salt", "ko": "소금"},
-      "category": "other",
-      "abv_fraction": 0,
-      "flavor_tags": ["savory"],
-      "color": "#f4f4f4",
-      "provenance": "T017B: for the user's new props (2026-12-01); review."
-    },
-    {
       "ingredient_id": "black_pepper",
       "name": {"en": "Black pepper", "ko": "후추"},
       "category": "other",

@@ -25,9 +25,9 @@ All tasks start not_started. Follow dependency order; document any safe deferral
 | [T018](T018.md) | P3 | Bilingual searchable recipe book | T012, T017B | done |
 | [T019](T019.md) | P3 | Deterministic craft and taste-fit evaluation | T017, T018 | done |
 | [T020](T020.md) | P3 | Discard, remake and drink-state recovery | T019 | done |
-| [T017C](T017C.md) | P3 | Muddling, blending and cocktail picks | T017B, T019, T020 | in_progress |
+| [T017C](T017C.md) | P3 | Muddling, blending and cocktail picks | T017B, T019, T020 | done |
 | [T021](T021.md) | P4 | Continuous-time chat during busy actions | T020, T003 | done |
-| [T022](T022.md) | P4 | Long visits and conversation after serving | T021 | in_progress |
+| [T022](T022.md) | P4 | Long visits and conversation after serving | T021 | done |
 | [T023](T023.md) | P4 | Complete localization and journal UI | T022, T011 | not_started |
 | [T024](T024.md) | P5 | AI interface, context assembly and prompt contracts | T023, T004 | not_started |
 | [T025](T025.md) | P5 | Initial live provider integration | T024 | not_started |

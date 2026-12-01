@@ -1568,6 +1568,19 @@
       "license": "temporary test art, not for release"
     },
     {
+      "asset_id": "prop_shaker_sugar_idle",
+      "file": "props/ingredients/shaker_sugar_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [88, 88],
+      "anchor": [0.498, 0.989],
+      "hit": [21, 2, 46, 85],
+      "pivot": [45, 2],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02: a glass sugar dispenser with a spout, about 1.4 times the salt shaker's height",
+      "license": "temporary test art, not for release"
+    },
+    {
       "asset_id": "prop_shaker_black_pepper_idle",
       "file": "props/ingredients/shaker_black_pepper_idle.png",
       "kind": "prop",
@@ -1745,8 +1758,8 @@
       "display": [400, 500],
       "anchor": [0.5, 1.0],
       "state": "neutral",
-      "source": "pending: to be supplied by the user (D023)",
-      "license": "pending"
+      "source": "supplied by the user (D023), 2026-12-02",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "character_theo_pleased",
@@ -1756,8 +1769,8 @@
       "display": [400, 500],
       "anchor": [0.5, 1.0],
       "state": "pleased",
-      "source": "pending: to be supplied by the user (D023)",
-      "license": "pending"
+      "source": "supplied by the user (D023), 2026-12-02",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "character_theo_disappointed",
@@ -1767,8 +1780,8 @@
       "display": [400, 500],
       "anchor": [0.5, 1.0],
       "state": "disappointed",
-      "source": "pending: to be supplied by the user (D023)",
-      "license": "pending"
+      "source": "supplied by the user (D023), 2026-12-02",
+      "license": "temporary test art, not for release"
     },
     {
       "asset_id": "prop_glass_coupe_empty",
@@ -2295,8 +2308,8 @@
       "anchor": [0.5, 0.985],
       "hit": [78, 4, 123, 265],
       "pivot": [83, 33],
-      "liquid": [[98, 50], [169, 50], [169, 87], [168, 109], [166, 131], [165, 139], [108, 139], [107, 131], [104, 109], [102, 87], [99, 65]],
-      "surface": [98, 47, 71, 6],
+      "liquid": [[108, 50], [165, 50], [165, 139], [108, 139]],
+      "surface": [108, 47, 57, 6],
       "state": "idle",
       "source": "supplied by the user (D023), 2026-12-02; its jar is the top 163 px (lifted to pour), its pivot the spout; the Vitamix brand and English control labels are baked in: review (ASSET_SPEC)",
       "license": "temporary test art, not for release"

@@ -71,6 +71,10 @@
           "en": "Hm. It's nicely made, but it isn't quite what I asked for.",
           "ko": "음. 잘 만들긴 했는데, 제가 부탁한 거랑은 좀 다르네요."
         },
+        "poorly_made": {
+          "en": "Hm. It's the right idea, but something's off with it.",
+          "ko": "음. 생각은 맞는데, 뭔가 좀 어긋났네요."
+        },
         "unfinished": {
           "en": "Hm. It tastes like it isn't quite finished.",
           "ko": "음. 아직 덜 된 맛이 나네요."

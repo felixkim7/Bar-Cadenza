@@ -24,7 +24,7 @@ from bar_cadenza.persistence.saves import load_save
 from bar_cadenza.scenes.shell import Bar, MainMenu, PreShift, Results
 from bar_cadenza.systems.pouring import JIGGER_UL, POUR_RATE_UL_PER_S
 from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
-from bar_cadenza.systems.visit import MIN_MIX_MS, REPLY_DELAY_NS, Visit, script_for_shift
+from bar_cadenza.systems.visit import REPLY_DELAY_NS, Visit, script_for_shift
 
 MS = 1_000_000
 S = 1_000 * MS
@@ -144,7 +144,8 @@ def test_her_reaction_follows_the_drink(catalogue, recipe_id, ingredients, shake
     v = new_visit(catalogue)
     assert make(v, recipe_id, ingredients=ingredients, shake_s=shake_s) is outcome
     mixed = v.mixed_ms(0)
-    assert mixed >= MIN_MIX_MS if shake_s > 3 else mixed < MIN_MIX_MS
+    least = catalogue.balance.min_mix_ms
+    assert mixed >= least if shake_s > 3 else mixed < least
     assert v.lines[-1].text == getattr(v.script.reactions, outcome.value).en
     assert v.expression == ("pleased" if outcome is Outcome.PLEASED else "disappointed")
 
@@ -168,7 +169,7 @@ def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalo
     v.serve(now)  # serving sets the shaker down and records the shake
     assert v.drink.state is DrinkState.SERVED and not v.mixing
     shaken = v.drink.events[-2].shake
-    assert v.mixed_ms(now) == shaken.active_ms > MIN_MIX_MS
+    assert v.mixed_ms(now) == shaken.active_ms > catalogue.balance.min_mix_ms
     assert v.shaker_top.is_closed(now)  # serving hands over the glass, nothing else (D031)
     after = [
         v.start_pour,

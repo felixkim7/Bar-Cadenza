@@ -18,8 +18,9 @@ Straining is its own step (D031): pick the shaker (its cap comes off, its strain
 or the mixing glass (a julep strainer goes on), then the glass, and hold to pour; the ice
 stays behind. Each drink starts with no glass (D031): one is chosen at the work station and
 can be changed while it holds nothing; garnishes come from there too and go on the glass.
-Serving hands over the glass. The reaction is a simple check until the evaluation of T019,
-which judges the glass and garnish too.
+Serving hands over the glass, and the drink is evaluated (T019, systems/evaluation.py): its
+craft against the recipe as the guest asked for it, and its fit with what the guest said.
+The guest reacts to the outcome.
 """
 
 from dataclasses import dataclass
@@ -43,6 +44,7 @@ from bar_cadenza.domain.encounter import (
     VisitRecord,
 )
 from bar_cadenza.domain.session import Language
+from bar_cadenza.systems.evaluation import Evaluation, evaluate, mixed_ms, targets
 from bar_cadenza.systems.ice import ICE_UL, ICED, IceKind, add_ice, dilute
 from bar_cadenza.systems.pouring import (
     JIGGER_UL,
@@ -58,10 +60,6 @@ from bar_cadenza.systems.stirring import Stir
 NS_PER_MS = 1_000_000
 REPLY_DELAY_NS = 1_500 * NS_PER_MS
 LEVEL = 1  # ponytail: fixed until levels exist (T032); recipes above it stay locked
-# ponytail: a drink counts as mixed after this much shaking (strokes, not holding) or
-# stirring (going round, not holding); T019 judges how it was done.
-MIN_MIX_MS = 3_000
-MIXING = (Technique.SHAKE, Technique.STIR)
 STIRRED_IN = ("mixing_glass", "glass")  # the spoon goes into these
 STRAINED_FROM = ("shaker", "mixing_glass")  # strained into the glass (D031)
 
@@ -74,36 +72,6 @@ def script_for_shift(catalogue: Catalogue, shift: int) -> VisitScript:
 
 def encounter_id(shift: int, character_id: str) -> str:
     return f"shift{shift}-{character_id}"
-
-
-def mixed_ms(drink: Drink | None, technique: Technique | None = None) -> int:
-    """How long the drink was shaken and stirred (actually shaking or going round), or only
-    `technique`."""
-    events = drink.events if drink else ()
-    return sum(
-        e.shake.active_ms if e.shake else e.stir.active_ms if e.stir else e.end_ms - e.start_ms
-        for e in events
-        if e.action in MIXING and technique in (None, e.action)
-    )
-
-
-def react(recipe: RecipeDefinition, drink: Drink, order: Order) -> Outcome:
-    """Placeholder for the T019 evaluation: is the drink finished, and is it what the guest
-    asked for? Only what the guest revealed counts (SCORING)."""
-    used = {i.ingredient_id for i in recipe.ingredients}
-    mixes = any(t in recipe.steps for t in MIXING)
-    if not used <= drink.additions.keys() or (mixes and mixed_ms(drink) < MIN_MIX_MS):
-        return Outcome.UNFINISHED
-    if order.kind == "named":
-        fits = recipe.recipe_id == order.recipe_id
-    else:
-        p = order.revealed
-        fits = (
-            not set(p.dislikes) & set(recipe.flavor_tags)
-            and not set(p.avoid) & used
-            and (not p.favorite_spirits or bool(set(p.favorite_spirits) & used))
-        )
-    return Outcome.PLEASED if fits else Outcome.POOR_FIT
 
 
 @dataclass
@@ -131,12 +99,14 @@ class Visit:
             kind=kind,
             recipe_id=script.recipe_id,
             revealed=script.revealed,
+            adjustments=script.adjustments,
         )
         self.order.check(catalogue, self.available)
         self.recipe_id = script.recipe_id or self.available[0]
         self.lines: list[Line] = []
         self.expression = "neutral"
         self.outcome: Outcome | None = None  # set when served
+        self.evaluation: Evaluation | None = None  # how the served drink was judged
         self._next_line = 0  # the script's next line for the current stage
         self._reply_due: tuple[int, int] | None = None  # (time, conversation revision)
         self.shake: Shake | None = None  # the shaker is held to shake
@@ -179,6 +149,11 @@ class Visit:
     @property
     def recipe(self) -> RecipeDefinition:
         return self.catalogue.recipes[self.recipe_id]
+
+    @property
+    def targets(self) -> dict[str, int]:
+        """µl per ingredient for the chosen recipe, as the guest asked for it (T019)."""
+        return targets(self.recipe, self.order)
 
     def can_pour_into(self, vessel: str, now_ns: int) -> bool:
         """The shaker takes a pour, a tipped jigger or ice only while it is open (D029); the
@@ -614,7 +589,8 @@ class Visit:
         self._record(Technique.SERVE, now_ns // NS_PER_MS, now_ns // NS_PER_MS)
         self.drink.glass_id = self.glass_id
         drink = self.encounter.move_drink(DrinkState.SERVED)
-        self.outcome = react(self.recipe, drink, self.order)
+        self.evaluation = evaluate(self.catalogue, self.recipe, drink, self.order)
+        self.outcome = self.evaluation.outcome
         self.expression = "pleased" if self.outcome is Outcome.PLEASED else "disappointed"
         self._guest_says(getattr(self.script.reactions, self.outcome.value))
         self._next_line = 0

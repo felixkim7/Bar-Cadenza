@@ -16,7 +16,7 @@ from bar_cadenza.domain.encounter import DrinkState, Outcome, Talk
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import ICE_DRAG, LIFT_NS, SPOON_NS, ZOOM_NS, Bar
 from bar_cadenza.systems.stirring import DEAD_ZONE, MAX_GAP_MS, Stir
-from bar_cadenza.systems.visit import MIN_MIX_MS, REPLY_DELAY_NS, Visit, script_for_shift
+from bar_cadenza.systems.visit import REPLY_DELAY_NS, Visit, script_for_shift
 
 S = 1_000_000_000
 MS = 1_000_000
@@ -302,7 +302,7 @@ def test_straining_pours_the_mixing_glass_into_the_glass_and_the_card_shows_the_
     visit = bar.visit
     assert visit.vessels["mixing_glass"].total_ul == 0
     assert visit.vessels["glass"].contents == {"gin": 20_000}
-    assert bar._recipe_layout()[-1][2].endswith(f" · {turns} turns")
+    assert any(row[2].endswith(f" · {turns} turns") for row in bar._recipe_layout())
 
 
 # --- the visit (systems/visit.py) ---
@@ -328,7 +328,7 @@ def test_a_stirred_drink_counts_as_mixed_once_it_has_gone_round_long_enough(new_
             v.stir_move(_at(math.tau * 1.5 * k / 60), now + k * S // 60)
         now += seconds * S
         v.end_stir(now)
-        assert (v.mixed_ms(now) >= MIN_MIX_MS) is (seconds == 4)
+        assert (v.mixed_ms(now) >= catalogue.balance.min_mix_ms) is (seconds == 4)
         assert v.serve(now) is outcome  # she asked for gin; stirred too briefly is unfinished
 
 

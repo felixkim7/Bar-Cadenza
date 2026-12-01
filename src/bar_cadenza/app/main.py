@@ -84,6 +84,8 @@ def load_catalogue(root: Path) -> Catalogue:
         raise StartupError(f"Invalid content:\n{exc}") from exc
     if not (catalogue.recipes and catalogue.visits):
         raise StartupError(f"No recipes or guests (visits) found in {', '.join(CONTENT_DIRS)}")
+    if catalogue.balance is None:
+        raise StartupError(f"No balance data (T019) found in {', '.join(CONTENT_DIRS)}")
     return catalogue
 
 

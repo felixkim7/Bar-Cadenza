@@ -15,7 +15,15 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from bar_cadenza.domain.catalogue import ID, Catalogue, Preferences, Record, Technique, Text
+from bar_cadenza.domain.catalogue import (
+    ID,
+    Adjustment,
+    Catalogue,
+    Preferences,
+    Record,
+    Technique,
+    Text,
+)
 
 
 class Phase(StrEnum):
@@ -202,13 +210,6 @@ class InvalidOrder(ValueError):
     pass
 
 
-class Adjustment(Record):
-    """An explicit change the guest asked for: the new target volume (0 leaves it out)."""
-
-    ingredient_id: ID
-    volume_ul: int = Field(ge=0)
-
-
 class Order(Record):
     """A named order uses a recipe plus explicit adjustments; a recommendation leaves the
     choice to the player (GAME_DESIGN)."""
@@ -250,10 +251,11 @@ class Order(Record):
 
 
 class Outcome(StrEnum):
-    """How a visit's drink went. T013 sets it with a simple check; T019 evaluates properly."""
+    """How a visit's drink went (systems/evaluation.py, T019)."""
 
     PLEASED = "pleased"
     POOR_FIT = "poor_fit"
+    POORLY_MADE = "poorly_made"
     UNFINISHED = "unfinished"
     NOT_SERVED = "not_served"
 

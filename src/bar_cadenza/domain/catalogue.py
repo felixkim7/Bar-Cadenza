@@ -185,29 +185,87 @@ class CharacterProfile(Record):
 
 
 class Reactions(Record):
-    """What the guest says on being served: a drink that fits, one that does not, and one
-    that is not finished (missing ingredients or mixing)."""
+    """What the guest says on being served: a drink that fits, one that does not, one that
+    fits but is badly made (T019), and one that is not finished (missing ingredients or
+    mixing)."""
 
     pleased: Localized
     poor_fit: Localized
+    poorly_made: Localized
     unfinished: Localized
+
+
+class Adjustment(Record):
+    """An explicit change the guest asked for: the new target volume (0 leaves it out)."""
+
+    ingredient_id: ID
+    volume_ul: int = Field(ge=0)
 
 
 class VisitScript(Record):
     """An offline visit (T013): the guest's lines in order, so a visit plays with no network.
     The guest opens with the profile's `opening`; `revealed` is what that line tells the
-    player. Each player message gets the guest's next line; the guest says `farewell` and
-    leaves when the lines after serving run out."""
+    player, and `adjustments` the changes to a named recipe it asks for (T019). Each player
+    message gets the guest's next line; the guest says `farewell` and leaves when the lines
+    after serving run out."""
 
     visit_id: ID
     character_id: ID
     recipe_id: ID | None = None  # a named order; None asks the player for a recommendation
     revealed: Preferences = Preferences()
+    adjustments: tuple[Adjustment, ...] = ()
     before_serving: tuple[Localized, ...] = Field(min_length=1)
     waiting: Localized  # repeated once the lines before serving run out
     reactions: Reactions
     after_serving: tuple[Localized, ...] = ()
     farewell: Localized
+    provenance: Text
+
+    @model_validator(mode="after")
+    def _adjusts_a_named_order(self) -> "VisitScript":
+        if self.adjustments and self.recipe_id is None:
+            raise ValueError("adjustments change a named order; set recipe_id")
+        return self
+
+
+class Balance(Record):
+    """Tolerances and point costs of the drink evaluation (T019, systems/evaluation.py).
+    Provisional until calibrated (O009). Volumes in µl; costs in points off 100; a cost
+    "per" something is capped at its `_max`."""
+
+    pass_mark: int = Field(ge=0, le=100)  # craft and fit each need this for "pleased"
+    min_mix_ms: int = Field(ge=0)  # shaking or stirring under this leaves it unfinished
+    noticeable_ul: int = Field(ge=0)  # an off-recipe ingredient adds its flavours from here
+    # craft
+    volume_tolerance: float = Field(ge=0)  # share of the target, or
+    volume_tolerance_ul: int = Field(ge=0)  # at least this much
+    off_target_per_percent: float = Field(ge=0)  # per % of the target past the tolerance
+    off_target_max: float = Field(ge=0)
+    missing: int = Field(ge=0)
+    extra_per_ml: float = Field(ge=0)
+    extra_max: float = Field(ge=0)
+    spill_grace_ul: int = Field(ge=0)
+    spill_per_ml: float = Field(ge=0)
+    spill_max: float = Field(ge=0)
+    left_grace_ul: int = Field(ge=0)  # left in the shaker or mixing glass
+    left_per_ml: float = Field(ge=0)
+    left_max: float = Field(ge=0)
+    wrong_method: int = Field(ge=0)
+    no_ice: int = Field(ge=0)  # shaken or stirred without ice
+    min_dilution_shaken: float = Field(ge=0, le=1)  # melted water / the rest, below this
+    min_dilution_stirred: float = Field(ge=0, le=1)
+    under_diluted: int = Field(ge=0)
+    ice_served_up: int = Field(ge=0)  # ice in the glass of a drink served without
+    no_ice_in_glass: int = Field(ge=0)  # none in the glass of a drink on the rocks
+    wrong_glass: int = Field(ge=0)
+    missing_garnish: int = Field(ge=0)
+    wrong_garnish: int = Field(ge=0)  # each garnish that is not the recipe's
+    # fit: only what the guest revealed
+    wrong_recipe: int = Field(ge=0)  # a named order served as another drink
+    avoided: int = Field(ge=0)
+    disliked: int = Field(ge=0)  # each disliked flavour
+    missing_spirit: int = Field(ge=0)
+    no_liked_flavor: int = Field(ge=0)
     provenance: Text
 
 
@@ -220,6 +278,7 @@ class ContentFile(Record):
     characters: tuple[CharacterProfile, ...] = ()
     visits: tuple[VisitScript, ...] = ()
     bottles: tuple[BottleDefinition, ...] = ()
+    balance: Balance | None = None  # in one file only
 
 
 ID_FIELDS = {
@@ -240,6 +299,7 @@ class Catalogue:
     characters: dict[str, CharacterProfile]
     visits: dict[str, VisitScript]
     bottles: dict[str, BottleDefinition] = field(default_factory=dict)
+    balance: Balance | None = None  # the game needs one (app.main.load_catalogue)
 
 
 class ContentError(ValueError):
@@ -254,6 +314,7 @@ def build_catalogue(files: Mapping[str, str | bytes], *, allow_examples=False) -
     """Validate and merge content files; `files` maps a file name to its JSON text."""
     problems: list[str] = []
     found: dict[str, dict[str, tuple[str, Any]]] = {kind: {} for kind in ID_FIELDS}
+    balance: tuple[str, Balance] | None = None
     for name, text in files.items():
         try:
             content = ContentFile.model_validate_json(text, strict=True)
@@ -272,7 +333,14 @@ def build_catalogue(files: Mapping[str, str | bytes], *, allow_examples=False) -
                     problems.append(f"{name}: duplicate {key} {rid!r}, also in {first}")
                 else:
                     found[kind][rid] = (name, record)
-    catalogue = Catalogue(**{k: {i: rec for i, (_, rec) in v.items()} for k, v in found.items()})
+        if content.balance and balance:
+            problems.append(f"{name}: duplicate balance, also in {balance[0]}")
+        elif content.balance:
+            balance = (name, content.balance)
+    catalogue = Catalogue(
+        **{k: {i: rec for i, (_, rec) in v.items()} for k, v in found.items()},
+        balance=balance and balance[1],
+    )
     problems += [f"{found[kind][rid][0]}: {msg}" for kind, rid, msg in _references(catalogue)]
     if problems:
         raise ContentError(problems)
@@ -347,6 +415,9 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
         if visit.recipe_id is not None and visit.recipe_id not in c.recipes:
             yield "visits", vid, where + f"unknown recipe {visit.recipe_id!r}"
         yield from preferences("visits", vid, where + "revealed.", visit.revealed)
+        for adjustment in visit.adjustments:
+            if problem := check(adjustment.ingredient_id):
+                yield "visits", vid, where + f"adjustments: {problem}"
 
 
 def _loads(text: str | bytes) -> Any:

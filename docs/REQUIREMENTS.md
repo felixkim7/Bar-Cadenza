@@ -13,7 +13,7 @@ All implementation requirements initially **not_verified**. R032/R033 include ex
 | R007 | Named and recommended orders | Both modes respect available recipes and revealed preferences; invalid IDs are rejected. | T010, T012, T013, T019, T024, T040 | not_verified |
 | R008 | Measured pouring | Actual quantity is recorded independently of target and consistently across frame rates. | T014, T020 | not_verified |
 | R009 | Shaking | Track duration and intensity with clear start/end feedback and comparable results across frame rates. | T015 | verified |
-| R010 | Stirring | Track rotations and duration, ignoring jitter/reverse artifacts according to documented rules. | T016 | not_verified |
+| R010 | Stirring | Track rotations and duration, ignoring jitter/reverse artifacts according to documented rules. | T016 | verified |
 | R011 | Finishing | Ice, straining, vessel, glass and garnish states affect allowed steps and evaluation. | T017, T020 | not_verified |
 | R012 | Recipe book | Search/filter names, flavors and availability in both languages; explain locked recipes. | T018, T040 | not_verified |
 | R013 | Drink results | Use actual actions and explicit order adjustments; offer specific preparation feedback. | T019, T020, T030, T044 | not_verified |

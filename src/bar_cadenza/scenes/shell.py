@@ -96,6 +96,7 @@ TRANSCRIPT_RECT = pygame.Rect(16, 44, 340, 548)
 RECIPE_RECT = pygame.Rect(1060, 44, 204, 332)  # 60% of its first width, at the right edge
 CARD_VIEW = RECIPE_RECT.inflate(-2 * PAD, -2 * PAD)  # its rows; a longer card scrolls (D030)
 SCROLL = 40  # px the recipe card scrolls per mouse-wheel notch
+CHAT_ROWS = 3  # rows the conversation scrolls back per notch (T021)
 FIELD_RECT = pygame.Rect(16, 604, 1248, 108)
 STAGE = pygame.Rect(TRANSCRIPT_RECT.right, 0, RECIPE_RECT.left - TRANSCRIPT_RECT.right, 720)
 ROOM_DIM = (200, 200, 200)  # multiply the room by ~78% so the guest and tools read first
@@ -513,7 +514,11 @@ class Bar:
         self.opened_ns = self._last_ns = app.sim.sim_ns
         script = script_for_shift(app.catalogue, session.shift)
         done = encounter_id(session.shift, script.character_id) in session.visited
-        self.visit = None if done else Visit(app.catalogue, script, session.shift, session.language)
+        self.visit = (
+            None
+            if done
+            else Visit(app.catalogue, script, session.shift, session.language, app.sim.sim_ns)
+        )
         self.field = TextField()
         placed = app.assets.placed(SCENE)
         self.homes = {a.asset_id: r for a, r in placed}
@@ -609,6 +614,8 @@ class Bar:
         self.facing = 0  # where it is turning to; past either end, round again
         self.shrunk: set[str] = set()  # panels shrunk to a strip
         self.card_scroll = 0  # px the recipe card is scrolled down
+        self.chat_scroll = 0  # rows the conversation is scrolled back from its newest (T021)
+        self._chat_rows = 0  # its rows when last drawn, to keep the view put as lines arrive
         self._sync_field()
         self._sync_holds()
 
@@ -652,6 +659,11 @@ class Bar:
         side = event.type == pygame.KEYDOWN and event.key in (pygame.K_LEFT, pygame.K_RIGHT)
         if side and event.mod & pygame.KMOD_CTRL and not (self.paused or self.field.composition):
             self.side(1 if event.key == pygame.K_RIGHT else -1)
+            return
+        # The wheel over the conversation scrolls it back (T021; clamped as drawn).
+        chat = "transcript" not in self.shrunk and self.transcript_rect().collidepoint(self.pointer)
+        if event.type == pygame.MOUSEWHEEL and chat:
+            self.chat_scroll = max(0, self.chat_scroll + event.y * CHAT_ROWS)
             return
         # The wheel over the recipe card, or Page Up/Down, scrolls it (clamped as laid out).
         if event.type == pygame.MOUSEWHEEL and self.recipe_rect().collidepoint(self.pointer):
@@ -779,6 +791,8 @@ class Bar:
                 visit.finish_pour(now)
         elif kind == "hold" and value.startswith("panel:"):
             self.shrunk ^= {value.removeprefix("panel:")}
+        elif kind == "hold" and value == "chat:latest":  # back to the newest line (T021)
+            self.chat_scroll = 0
         elif kind == "hold" and value.startswith("book:"):
             self._book_press(value.removeprefix("book:"))
         elif kind == "hold" and value == "look":
@@ -1100,8 +1114,9 @@ class Bar:
 
     def update(self) -> None:
         now = self.app.sim.sim_ns
-        if self.here:
-            self.visit.update(now)
+        if self.here:  # the guest's wait: a draft in the field is an answer coming (T021)
+            seeing = "transcript" not in self.shrunk and not self.chat_scroll
+            self.visit.update(now, bool(self.field.text or self.field.composition), seeing)
             if self.visit.gone:  # goodbye said: the visit is a safe checkpoint
                 self.notice = "bar.guest_left"
                 self.save_notice = self.app.finish_visit(self.visit.record)
@@ -1196,6 +1211,8 @@ class Bar:
         With the recipe book open, only the panels' arrows, the book's and the chat field."""
         cam, vessels, (w, h) = self.camera(), self.vessel_rects(), SCREEN.size
         holds = {f"panel:{p}": self.arrow_rect(p) for p in PANELS}
+        if self.chat_scroll and "transcript" not in self.shrunk:
+            holds["chat:latest"] = self.latest_rect()
         self.router.field_rect = self.field_rect()
         if self.book_open:
             self.router.holds = holds | self.book.holds() | {"book:chat": self.field_rect()}
@@ -1269,6 +1286,11 @@ class Bar:
             h = self.app.small_font.get_linesize() + 2 * 12  # draw_field's padding
             return pygame.Rect(FIELD_RECT.x, FIELD_RECT.bottom - h, FIELD_RECT.w, h)
         return FIELD_RECT
+
+    def latest_rect(self) -> pygame.Rect:
+        """The plate at the conversation's foot while it is scrolled back (T021)."""
+        rect, h = TRANSCRIPT_RECT, self.app.small_font.get_linesize() + 8
+        return pygame.Rect(rect.x + PAD, rect.bottom - PAD - h, rect.w - 2 * PAD, h)
 
     def arrow_rect(self, panel: str) -> pygame.Rect:
         rect = {"transcript": self.transcript_rect, "recipe": self.recipe_rect}.get(
@@ -2568,8 +2590,10 @@ class Bar:
         return lines + [app.t(key, **values) for key in (notice, self.save_notice) if key]
 
     def _draw_transcript(self, screen) -> None:
-        """Newest lines at the bottom; older ones scroll off the top. Shrunk, a tab at the left
-        edge."""
+        """Newest lines at the bottom, older ones above, scrolled back by the wheel (T021): the
+        same rows stay in view as lines arrive, and a plate at its foot goes back to the
+        newest, saying when a new line has come. Shrunk, a tab at the left edge, with the
+        number of the guest's lines not yet read."""
         app, small, rect = self.app, self.app.small_font, self.transcript_rect()
         if (back := self._backs.get(rect.size)) is None:  # translucent, made once per size
             back = self._backs[rect.size] = pygame.Surface(rect.size, pygame.SRCALPHA)
@@ -2585,18 +2609,38 @@ class Bar:
         ]
         if self.visit and self.visit.encounter.talk is Talk.REQUEST_PENDING:
             entries.append((app.t("bar.ai_pending", name=name), CHAMPAGNE))
+        unread = self.visit.unread if self.visit else 0
         if "transcript" in self.shrunk:
+            if unread:  # a badge under its arrow
+                at = (rect.centerx, self.arrow_rect("transcript").bottom + 20)
+                pygame.draw.circle(screen, WHISKEY_SOUR, at, 12)
+                count = small.render(str(unread) if unread < 10 else "9+", True, BURNT_COFFEE)
+                screen.blit(count, count.get_rect(center=at))
             return
         title = app.font.render(app.t("bar.transcript"), True, WHISKEY_SOUR)
         screen.blit(title, (rect.x + PAD, rect.y + PAD))
-        width = rect.width - 2 * PAD
+        width, line_h = rect.width - 2 * PAD, small.get_linesize()
         rows = [(row, color) for text, color in entries for row in _wrapped(small, text, width)]
-        top, y = rect.y + PAD + title.get_height() + 8, rect.bottom - PAD - small.get_linesize()
-        for row, color in reversed(rows):
+        top, bottom = rect.y + PAD + title.get_height() + 8, rect.bottom - PAD
+        if self.chat_scroll:  # scrolled back: what is in view stays put
+            self.chat_scroll += len(rows) - self._chat_rows
+        self._chat_rows = len(rows)
+        fits = (bottom - top) // line_h
+        self.chat_scroll = min(max(self.chat_scroll, 0), max(len(rows) - fits, 0))
+        y = (self.latest_rect().top - 4 if self.chat_scroll else bottom) - line_h  # over it
+        for row, color in reversed(rows[: len(rows) - self.chat_scroll]):
             if y < top:
                 break
             screen.blit(small.render(row, True, color), (rect.x + PAD, y))
-            y -= small.get_linesize()
+            y -= line_h
+        if self.chat_scroll:
+            plate = self.latest_rect()
+            lit = plate.collidepoint(pygame.mouse.get_pos())
+            pygame.draw.rect(screen, BURNT_COFFEE, plate, border_radius=6)
+            pygame.draw.rect(screen, WHISKEY_SOUR if lit else HONEY_GARLIC, plate, 1, 6)
+            text = app.t("bar.new_lines" if unread else "bar.latest")
+            label = small.render(text, True, CHAMPAGNE if unread else WHISKEY_SOUR)
+            screen.blit(label, label.get_rect(center=plate.center))
 
     def _recipe_layout(self) -> list[tuple[pygame.font.Font, tuple, str, str | None, tuple]]:
         """The recipe card's wrapped rows: (font, color, text, ingredient ID, top-left), moved

@@ -39,11 +39,13 @@ from bar_cadenza.domain.encounter import (
     Drink,
     DrinkState,
     Encounter,
+    GuestTurn,
     InvalidTransition,
     Order,
     Outcome,
     Phase,
     PreparationEvent,
+    Talk,
     VisitRecord,
 )
 from bar_cadenza.domain.session import Language
@@ -88,7 +90,12 @@ class Visit:
     simulation nanoseconds. A visit has one drink: after serving, the talk goes on."""
 
     def __init__(
-        self, catalogue: Catalogue, script: VisitScript, shift: int, language: Language
+        self,
+        catalogue: Catalogue,
+        script: VisitScript,
+        shift: int,
+        language: Language,
+        now_ns: int = 0,
     ) -> None:
         self.catalogue, self.script, self.shift, self.language = catalogue, script, shift, language
         self.guest = catalogue.characters[script.character_id]
@@ -107,6 +114,8 @@ class Visit:
         self.order.check(catalogue, self.available)
         self.recipe_id = script.recipe_id or self.available[0]
         self.lines: list[Line] = []
+        self.seen = 0  # lines shown to the player so far (T021)
+        self._now = now_ns  # the last update
         self.expression = "neutral"
         self.outcome: Outcome | None = None  # set when served
         self.evaluation: Evaluation | None = None  # how the served drink was judged
@@ -137,6 +146,23 @@ class Visit:
     @property
     def served(self) -> bool:
         return self.outcome is not None
+
+    @property
+    def busy(self) -> bool:
+        """Hands busy: a pour, shake or stir held. Talking goes on; the guest's wait for a
+        reply does not count it (T021)."""
+        return self.pouring or self.mixing
+
+    @property
+    def unread(self) -> int:
+        """The guest's lines not yet shown to the player (T021)."""
+        return sum(line.speaker == "guest" for line in self.lines[self.seen :])
+
+    @property
+    def open_turn(self) -> GuestTurn | None:
+        """The guest's wait for a reply, if the player has not answered yet (T021)."""
+        turns = self.encounter.turns
+        return turns[-1] if turns and turns[-1].answered_ns is None else None
 
     @property
     def drink(self) -> Drink | None:
@@ -189,30 +215,64 @@ class Visit:
         """The player's message; the guest's reply comes after REPLY_DELAY_NS of game time."""
         revision = self.encounter.send_player_turn()
         self.lines.append(Line("you", text))
+        if turn := self.open_turn:  # answered: the guest's wait is over
+            turn.answered_ns = now_ns
+            turn.started_ns = now_ns if turn.started_ns is None else turn.started_ns
         self._reply_due = (now_ns + REPLY_DELAY_NS, revision)
 
-    def update(self, now_ns: int) -> None:
+    def update(self, now_ns: int, typing: bool = False, seeing: bool = True) -> None:
+        """Advance to `now_ns`: the pour, the guest's wait for a reply while the player's
+        chat field holds a draft (`typing`) or not, the guest's reply when due, and the lines
+        read while the newest is on screen (`seeing`; T021)."""
         if self.pour:
             self.pour.update(now_ns)
-        if self._reply_due is None or now_ns < self._reply_due[0]:
+        self._wait(now_ns, typing)
+        due = self._reply_due
+        if due is not None and now_ns >= due[0]:
+            self._reply_due = None
+            if self.encounter.receive_reply(due[1]):  # else stale: the guest has left
+                lines = self.script.after_serving if self.served else self.script.before_serving
+                if self._next_line < len(lines):
+                    self._guest_says(lines[self._next_line])
+                    self._next_line += 1
+                elif not self.served:
+                    self._guest_says(self.script.waiting)
+                else:
+                    self.leave()
+        if seeing:
+            self._see(now_ns)
+
+    def _wait(self, now_ns: int, typing: bool) -> None:
+        """The guest waiting for a reply (T021, B020): time with the player's hands busy or
+        a draft in the chat field is not silence; once the silence reaches the reply grace,
+        the guest says the script's `nudge`, once."""
+        dt, self._now = max(now_ns - self._now, 0), now_ns
+        turn = self.open_turn
+        if turn is None or self.gone:
             return
-        revision, self._reply_due = self._reply_due[1], None
-        if not self.encounter.receive_reply(revision):
-            return  # stale: the guest has left
-        self.encounter.read_reply()
-        lines = self.script.after_serving if self.served else self.script.before_serving
-        if self._next_line < len(lines):
-            self._guest_says(lines[self._next_line])
-            self._next_line += 1
-        elif not self.served:
-            self._guest_says(self.script.waiting)
-        else:
-            self.leave()
+        if typing and turn.started_ns is None:
+            turn.started_ns = now_ns
+        if self.busy:
+            turn.busy_ns += dt
+        elif not typing:
+            turn.silent_ns += dt
+        grace = self.catalogue.balance.reply_grace_ms * NS_PER_MS
+        if not turn.nudged and turn.silent_ns >= grace:
+            turn.nudged = True
+            self._guest_says(self.script.nudge)
+
+    def _see(self, now_ns: int) -> None:
+        """The newest line is on screen: every line is read, the guest's reply too."""
+        self.seen = len(self.lines)
+        if (turn := self.open_turn) and turn.read_ns is None:
+            turn.read_ns = now_ns
+        if self.encounter.talk is Talk.RESPONSE_AVAILABLE:
+            self.encounter.read_reply()
 
     def leave(self) -> VisitRecord:
         """The guest says goodbye and goes; the visit is over. Closing the bar ends it this way too."""
         if not self.gone:
-            self._guest_says(self.script.farewell)
+            self._guest_says(self.script.farewell, wait=False)
             self.shake = self.stir = self.pour = self.target = None  # nobody waits
             self.put_down()
             if self.drink and not self.served:  # left unfinished: thrown out (T020)
@@ -594,7 +654,7 @@ class Visit:
         self.evaluation = evaluate(self.catalogue, self.recipe, drink, self.order)
         self.outcome = self.evaluation.outcome
         self.expression = "pleased" if self.outcome is Outcome.PLEASED else "disappointed"
-        self._guest_says(getattr(self.script.reactions, self.outcome.value))
+        self._guest_says(getattr(self.script.reactions, self.outcome.value), now_ns)
         self._next_line = 0
         self.encounter.move(Phase.VISITING)
         return self.outcome
@@ -615,7 +675,7 @@ class Visit:
         self.drink.glass_id = self.glass_id
         self.encounter.move_drink(DrinkState.DISCARDED)
         self._clear_counter()
-        self._guest_says(self.script.discarded)
+        self._guest_says(self.script.discarded, now_ns)
         return True
 
     def dump_jigger(self) -> int:
@@ -690,5 +750,9 @@ class Visit:
             )
         )
 
-    def _guest_says(self, line: Localized) -> None:
+    def _guest_says(self, line: Localized, now_ns: int | None = None, wait=True) -> None:
+        """The guest's line; unless they are leaving (`wait` False), they wait for a reply
+        from it, if not waiting already (T021)."""
         self.lines.append(Line("guest", getattr(line, self.language)))
+        if wait and self.open_turn is None:
+            self.encounter.turns.append(GuestTurn(self._now if now_ns is None else now_ns))

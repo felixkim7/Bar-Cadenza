@@ -32,6 +32,7 @@
     "disliked": 45,
     "missing_spirit": 50,
     "no_liked_flavor": 15,
-    "provenance": "Provisional defaults (T019, accepted by the user 2026-12-02), not calibrated (O009). missing_spirit is 50 and disliked 45, not the proposed 30 and 40, so a drink without the spirit the guest asked for, or with a flavour they said they dislike, fails fit on its own (pass_mark 60), as before T019."
+    "reply_grace_ms": 30000,
+    "provenance": "Provisional defaults (T019, accepted by the user 2026-12-02), not calibrated (O009). missing_spirit is 50 and disliked 45, not the proposed 30 and 40, so a drink without the spirit the guest asked for, or with a flavour they said they dislike, fails fit on its own (pass_mark 60), as before T019. reply_grace_ms (T021, B020): a provisional 30 s of free hands and an empty chat field before the guest's one nudge, for playtests."
   }
 }

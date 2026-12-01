@@ -297,6 +297,23 @@ class VisitRecord:
 
 
 @dataclass
+class GuestTurn:
+    """A spell of the guest waiting for a reply (T021, B020): from the first line the player
+    has not answered to the player's next message, in game time. `silent_ns` counts only
+    while the player's hands were free and nothing was typed, so busy actions, typing speed
+    and the guest's own thinking (before the line) never count as silence; the conversation's
+    evaluation (T029/T030) reads these."""
+
+    said_ns: int
+    read_ns: int | None = None  # first on screen
+    started_ns: int | None = None  # the answer's first keystroke (or it was being typed)
+    answered_ns: int | None = None  # the player's message sent
+    busy_ns: int = 0  # hands busy (a pour, shake or stir held) while it waited
+    silent_ns: int = 0
+    nudged: bool = False  # the guest has said the script's `nudge`
+
+
+@dataclass
 class Encounter:
     """One visit. `revision` changes on every player turn and on close; a reply carrying an
     older revision is stale and is dropped (see ai.jobs.JobRunner.poll)."""
@@ -306,6 +323,7 @@ class Encounter:
     talk: Talk = Talk.IDLE
     revision: int = 0
     drinks: list[Drink] = field(default_factory=list)
+    turns: list[GuestTurn] = field(default_factory=list)  # the conversation's timing (T021)
 
     @property
     def closed(self) -> bool:

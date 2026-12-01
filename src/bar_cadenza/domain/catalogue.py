@@ -217,6 +217,7 @@ class VisitScript(Record):
     before_serving: tuple[Localized, ...] = Field(min_length=1)
     waiting: Localized  # repeated once the lines before serving run out
     discarded: Localized  # said when the player throws the drink out to start again (T020)
+    nudge: Localized  # said once when a line has waited the reply grace unanswered (T021)
     reactions: Reactions
     after_serving: tuple[Localized, ...] = ()
     farewell: Localized
@@ -230,9 +231,10 @@ class VisitScript(Record):
 
 
 class Balance(Record):
-    """Tolerances and point costs of the drink evaluation (T019, systems/evaluation.py).
-    Provisional until calibrated (O009). Volumes in µl; costs in points off 100; a cost
-    "per" something is capped at its `_max`."""
+    """Tolerances and point costs of the drink evaluation (T019, systems/evaluation.py),
+    and how long a guest waits for a reply (T021). Provisional until calibrated (O009).
+    Volumes in µl; costs in points off 100; a cost "per" something is capped at its
+    `_max`."""
 
     pass_mark: int = Field(ge=0, le=100)  # craft and fit each need this for "pleased"
     min_mix_ms: int = Field(ge=0)  # shaking or stirring under this leaves it unfinished
@@ -267,6 +269,9 @@ class Balance(Record):
     disliked: int = Field(ge=0)  # each disliked flavour
     missing_spirit: int = Field(ge=0)
     no_liked_flavor: int = Field(ge=0)
+    # conversation (T021): the guest's wait for a reply, counted only while the player's
+    # hands are free and nothing is typed, before the guest's one nudge
+    reply_grace_ms: int = Field(ge=0)
     provenance: Text
 
 

@@ -38,7 +38,7 @@
   "bar.recipe_card": "레시피 카드",
   "bar.send": "보내기",
   "bar.serve": "서빙",
-  "bar.discard": "버리기",
+  "bar.discard": "음료 버리기",
   "bar.busy": "이 동작을 마친 뒤 답할 수 있습니다.",
   "bar.ai_pending": "{name} 씨가 생각하고 있습니다…",
   "bar.transcript": "대화",
@@ -48,7 +48,7 @@
   "error.save_failed": "저장하지 못했습니다. 현재 게임은 계속 열려 있습니다.",
   "mode.offline": "오프라인 데모",
   "starter.not_playable": "현재는 개발 시작용 구조이며 플레이 가능한 게임이 아닙니다.",
-  "bar.recipe_locked": "만든 음료를 서빙해야 레시피를 바꿀 수 있습니다.",
+  "bar.recipe_locked": "만든 음료를 버려야 레시피를 바꿀 수 있습니다.",
   "bar.already_served": "{name} 씨에게 음료를 냈습니다.",
   "bar.no_guest": "오늘 밤 손님은 이미 다녀갔습니다.",
   "bar.guest_left": "{name} 씨가 떠났습니다. 준비되면 마감하세요.",
@@ -222,5 +222,8 @@
   "eval.avoided": "손님이 피하는 {ingredient}",
   "eval.disliked": "손님이 싫어하는 맛: {flavor}",
   "eval.missing_spirit": "요청한 술({spirits})이 없음",
-  "eval.no_liked_flavor": "요청한 맛({flavors})이 아님"
+  "eval.no_liked_flavor": "요청한 맛({flavors})이 아님",
+  "bar.dump_jigger": "지거 비우기",
+  "bar.discarded": "음료를 버렸습니다. 다시 만드세요.",
+  "bar.jigger_dumped": "지거를 비웠습니다."
 }

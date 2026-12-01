@@ -90,7 +90,7 @@ SHELVES: dict[str, int] = {  # shelves per place
     "back_bar": 12,
     "speed_rack": 1,
     "left_fridge": 3,
-    "right_fridge": 2,
+    "right_fridge": 1,
 }
 
 
@@ -216,6 +216,7 @@ class VisitScript(Record):
     adjustments: tuple[Adjustment, ...] = ()
     before_serving: tuple[Localized, ...] = Field(min_length=1)
     waiting: Localized  # repeated once the lines before serving run out
+    discarded: Localized  # said when the player throws the drink out to start again (T020)
     reactions: Reactions
     after_serving: tuple[Localized, ...] = ()
     farewell: Localized

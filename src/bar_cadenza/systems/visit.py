@@ -20,7 +20,10 @@ stays behind. Each drink starts with no glass (D031): one is chosen at the work 
 can be changed while it holds nothing; garnishes come from there too and go on the glass.
 Serving hands over the glass, and the drink is evaluated (T019, systems/evaluation.py): its
 craft against the recipe as the guest asked for it, and its fit with what the guest said.
-The guest reacts to the outcome.
+The guest reacts to the outcome. Until it is served the drink can be thrown out and made
+again (T020): the counter is cleared and the next ingredient starts a new drink, judged on
+its own; a picked-up jigger can be dumped alone. A drink unfinished when the guest leaves is
+thrown out. Discarded drinks stay in the encounter with what they used (`Drink.consumed`).
 """
 
 from dataclasses import dataclass
@@ -117,17 +120,10 @@ class Visit:
         self.ice: IceKind | None = None  # the tongs or scoop in hand, with this ice (T017)
         self.source: str | None = None  # the vessel picked to strain from (D031)
         self.garnish: str | None = None  # in hand, to put on the glass (an ingredient ID)
-        self.glass_id: str | None = None  # the glass chosen for the drink (D031)
         self.tipping = False  # the full jigger is picked up, to tip into a vessel
         self.target: str | None = None  # the vessel poured into: the pour view is open
         self.pour: Pour | Strain | None = None
-        self.vessels = {
-            "jigger": Vessel("jigger", JIGGER_UL),
-            "shaker": Vessel("shaker", TIN_UL),
-            "mixing_glass": Vessel("mixing_glass", MIXING_GLASS_UL),
-            "glass": Vessel("glass", 0),  # no glass yet: nothing goes in
-        }
-        self.shaker_top = ShakerTop()  # open: the strainer and cap beside the tin
+        self._clear_counter()
         # The guest arrives, sits down and orders.
         self._guest_says(self.guest.opening)
         self.encounter.read_reply()  # the guest's line is on screen; the player's turn
@@ -144,7 +140,10 @@ class Visit:
 
     @property
     def drink(self) -> Drink | None:
-        return self.encounter.drinks[-1] if self.encounter.drinks else None
+        """The drink being made or served: None before the first ingredient and after a
+        discard (the discarded drinks stay in the encounter, T020)."""
+        drink = self.encounter.drinks[-1] if self.encounter.drinks else None
+        return None if drink is None or drink.state is DrinkState.DISCARDED else drink
 
     @property
     def recipe(self) -> RecipeDefinition:
@@ -216,6 +215,9 @@ class Visit:
             self._guest_says(self.script.farewell)
             self.shake = self.stir = self.pour = self.target = None  # nobody waits
             self.put_down()
+            if self.drink and not self.served:  # left unfinished: thrown out (T020)
+                self.drink.glass_id = self.glass_id
+                self.encounter.move_drink(DrinkState.DISCARDED)
             self.encounter.move(Phase.DEPARTING)
             self.encounter.move(Phase.CLOSED)
         return self.record
@@ -597,7 +599,47 @@ class Visit:
         self.encounter.move(Phase.VISITING)
         return self.outcome
 
+    def discard(self, now_ns: int) -> bool:
+        """Throw the drink out to start again (T020); False if there is none. What is in
+        progress is finished and recorded on it (it used what it used); then every vessel is
+        emptied, ice and garnish too, the shaker stands open, the glass goes back and the
+        guest remarks on it. The order stays; the next ingredient starts a new drink, and a
+        recipe can be pinned again."""
+        self._check_open()
+        if self.drink is None:
+            return False
+        self.finish_pour(now_ns)
+        self.end_shake(now_ns)
+        self.end_stir(now_ns)
+        self.put_down()
+        self.drink.glass_id = self.glass_id
+        self.encounter.move_drink(DrinkState.DISCARDED)
+        self._clear_counter()
+        self._guest_says(self.script.discarded)
+        return True
+
+    def dump_jigger(self) -> int:
+        """Pour the picked-up jigger away (T020); returns the µl thrown out. The drink is
+        untouched: what is in the jigger is not in it (it was used when measured)."""
+        self._check_open()
+        if not self.tipping:
+            raise InvalidTransition("the jigger is not picked up")
+        self.tipping = False
+        return sum(self.vessels["jigger"].empty().values())
+
     # --- helpers ---
+    def _clear_counter(self) -> None:
+        """Empty vessels, the shaker open with its strainer and cap beside it, no glass."""
+        self.source = None
+        self.glass_id: str | None = None  # the glass chosen for the drink (D031)
+        self.vessels = {
+            "jigger": Vessel("jigger", JIGGER_UL),
+            "shaker": Vessel("shaker", TIN_UL),
+            "mixing_glass": Vessel("mixing_glass", MIXING_GLASS_UL),
+            "glass": Vessel("glass", 0),  # no glass yet: nothing goes in
+        }
+        self.shaker_top = ShakerTop()  # open: the strainer and cap beside the tin
+
     def _check_open(self) -> None:
         if self.served or self.gone:
             raise InvalidTransition("this visit's drink is already served")

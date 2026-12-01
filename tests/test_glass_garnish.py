@@ -15,7 +15,6 @@ from bar_cadenza.domain.encounter import InvalidTransition
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
     FRIDGE,
-    FRIDGE_GLASS_SHELF,
     GARNISH_SPOTS,
     GLASS_SPOTS,
     RACK_GLASSES,
@@ -130,7 +129,7 @@ def test_every_garnish_and_glass_has_its_place_in_the_painting(catalogue):
     """The painting has six garnish compartments and, in its bottom row, the speed rack's bins
     and then two for the rocks and highball glasses (T017B): a garnish added beyond them would
     have nowhere to be taken from (one kept in a jar comes from there). Every glass is in the
-    fridge too, side by side."""
+    right fridge too (test_back_bar)."""
     jarred = {b.ingredient_id for b in catalogue.bottles.values()}
     garnishes = [i for i, d in catalogue.ingredients.items() if d.category == "garnish"]
     tray = [i for i in garnishes if i not in jarred]
@@ -140,6 +139,26 @@ def test_every_garnish_and_glass_has_its_place_in_the_painting(catalogue):
     rack = pygame.Rect(left, GLASS_SPOTS[0].y, right - left, GLASS_SPOTS[0].h)
     spots = GARNISH_SPOTS + GLASS_SPOTS + [rack]
     assert not any(a.colliderect(b) for i, a in enumerate(spots) for b in spots[i + 1 :])
-    left, right, _ = FRIDGE_GLASS_SHELF
-    step = (right - left) / len(catalogue.glasses)
-    assert step >= 80  # the glasses are 80 px wide, side by side
+
+
+@pytest.mark.parametrize("glass, see_through", [("mule_mug", False), ("highball", True)])
+def test_a_cup_shows_its_drink_only_at_the_rim(new_app, glass, see_through):
+    """T017B round 7: a cup (no inside outline in the manifest) is opaque: its ice is not
+    drawn through it, its drink only in its rim's oval (shown once nearly full); a see-through
+    glass draws both."""
+    app = new_app
+    app.session = Session(language="en")
+    app.go(Bar(app))
+    bar, v = app.scene, app.scene.visit
+    drawn, brim = [], bar._brim
+    bar._draw_ice = lambda dst, cam, vessel, now: drawn.append(("ice", vessel))
+    bar._brim = lambda dst, cam, vessel, ul: (
+        drawn.append((vessel, ul)) or brim(dst, cam, vessel, ul)
+    )
+    v.choose_glass(glass)
+    v.pick_ice("small")
+    v.add_ice("glass", 0)
+    v.vessels["glass"].contents["ginger_beer"] = 300_000
+    bar.draw(app.screen)
+    assert (("ice", "glass") in drawn) is see_through
+    assert (("glass", 300_000) in drawn) is not see_through

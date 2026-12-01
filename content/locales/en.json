@@ -38,7 +38,7 @@
   "bar.recipe_card": "Recipe card",
   "bar.send": "Send",
   "bar.serve": "Serve",
-  "bar.discard": "Discard",
+  "bar.discard": "Discard drink",
   "bar.busy": "Finish this action, then reply.",
   "bar.ai_pending": "{name} is thinking…",
   "bar.transcript": "Conversation",
@@ -48,7 +48,7 @@
   "error.save_failed": "Could not save. Your current session is still open.",
   "mode.offline": "Offline demo",
   "starter.not_playable": "This is a development scaffold, not a playable game.",
-  "bar.recipe_locked": "Drink started. Serve it to switch recipes.",
+  "bar.recipe_locked": "Drink started. Discard it to switch recipes.",
   "bar.already_served": "{name} has been served.",
   "bar.no_guest": "Tonight's guest has already been.",
   "bar.guest_left": "{name} has left. Close when you're ready.",
@@ -222,5 +222,8 @@
   "eval.avoided": "{ingredient}, which the guest avoids",
   "eval.disliked": "{flavor}: a flavor the guest dislikes",
   "eval.missing_spirit": "No {spirits}, as asked",
-  "eval.no_liked_flavor": "Not {flavors}, as asked"
+  "eval.no_liked_flavor": "Not {flavors}, as asked",
+  "bar.dump_jigger": "Dump jigger",
+  "bar.discarded": "Drink thrown out. Start again.",
+  "bar.jigger_dumped": "Jigger emptied."
 }

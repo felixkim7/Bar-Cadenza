@@ -31,6 +31,7 @@ from bar_cadenza.scenes.shell import (
 from bar_cadenza.systems.ice import ICE_UL, WATER, add_ice, dilute
 from bar_cadenza.systems.pouring import Vessel
 from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
+from bar_cadenza.ui.bar_view import wet_fraction
 
 
 @pytest.fixture(scope="module")
@@ -231,6 +232,33 @@ def test_ice_heaps_in_the_order_it_went_in(new_app):
     cubes = bar.ice_heap("glass")[0]
     assert [k for k, _, _, _ in cubes] == ["small"] * 4 + ["big"]
     assert cubes[-1][2][1] < min(at[1] for k, _, at, _ in cubes[:-1])  # above them
+
+
+def test_poured_over_ice_a_glass_shows_full_as_it_is_about_to_overflow(new_app):
+    """The liquid fills the gaps in the ice first, then rises over it, so a glass packed
+    with ice reaches its rim just as it would overflow (liquid + ice = capacity; T017B)."""
+    assert wet_fraction(0, 30, 100, 0.5) == 0  # ice heaped to half the glass, 30% of it
+    assert wet_fraction(10, 30, 100, 0.5) == pytest.approx(0.25)  # half its gaps
+    assert wet_fraction(20, 30, 100, 0.5) == pytest.approx(0.5)  # up to the heap's top
+    assert wet_fraction(70, 30, 100, 0.5) == pytest.approx(1)  # full
+    assert wet_fraction(40, 0, 100, 0) == pytest.approx(0.4)  # no ice
+    app = new_app
+    app.session = Session(language="en")
+    app.go(Bar(app))
+    app.frame([], 0)
+    bar, v = app.scene, app.scene.visit
+    v.choose_glass("rocks")
+    for _ in range(3):
+        v.pick_ice("small")
+        assert v.add_ice("glass", 0)
+    glass = v.vessels["glass"]
+    glass.fill("vodka", glass.room_ul)
+    asset, rect = bar.vessel_art("glass")
+    surface = bar._draw_contents(app.screen, bar.camera(), "glass", app.sim.sim_ns)
+    assert (
+        glass.total_ul < glass.capacity_ul
+        and surface == rect.y + asset.surface[1] + asset.surface[3] / 2
+    )
 
 
 def test_a_tilted_vessels_liquid_lies_level():

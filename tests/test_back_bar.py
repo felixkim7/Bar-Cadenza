@@ -66,9 +66,11 @@ def test_a_bottle_names_its_ingredient_and_a_shelf_of_its_place():
     ):
         found = problems(bottles(RUM | change))
         assert any(expected in p for p in found), found
-    data = bottles(RUM | {"ingredient_id": "lime_juice"})
-    data["ingredients.json"]["ingredients"][1]["category"] = "garnish"
-    assert any("'lime_juice' is a garnish" in p for p in problems(data))
+    data = bottles(RUM | {"ingredient_id": "olive_x"})  # a garnish's is its jar
+    ingredients = data["ingredients.json"]["ingredients"]
+    olive = {"ingredient_id": "olive_x", "name": {"en": "Olive", "ko": "올리브"}}
+    ingredients.append(ingredients[1] | olive | {"category": "garnish"})
+    assert build(data).bottles["rum_x"].ingredient_id == "olive_x"
 
 
 def test_every_bottle_stands_on_its_shelf_between_the_panels_apart(new_app):
@@ -80,25 +82,31 @@ def test_every_bottle_stands_on_its_shelf_between_the_panels_apart(new_app):
             half = hit.x // SCREEN.w * SCREEN.w  # the back bar's right half
             assert STAGE.contains(hit.move(-half, 0)) and hit.bottom < FIELD_RECT.top, b
         assert not any(a.colliderect(h) for i, a in enumerate(hits) for h in hits[i + 1 :]), place
-    # On the painting: within a shelf's section, either side of its pillar, and under the
-    # shelf above (its lip ends 7 px below the shelf; the top shelf is under the cornice).
-    for b, (_, _, hit) in bar.shelves["back_bar"].items():
-        left, right, base = SHELF_SPANS["back_bar"][catalogue.bottles[b].shelf]
-        ceiling = {215: 65, 371: 215 + 7, 534: 371 + 7}[base]
-        assert left <= hit.left and hit.right <= right and hit.top > ceiling, b
+    # On the paintings: within a shelf's section (the back bar's either side of its pillar),
+    # under the shelf above (the back bar's lip ends 7 px below it, a fridge's 10) or, on the
+    # top shelf, the back bar's cornice or a fridge's light.
+    fridge = {255: 111, 405: 255 + 10, 557: 405 + 10}
+    ceilings = {"back_bar": {215: 65, 371: 215 + 7, 534: 371 + 7}, LEFT_FRIDGE: fridge}
+    for place, ceiling in (ceilings | {RIGHT_FRIDGE: fridge}).items():
+        for b, (_, _, hit) in bar.shelves[place].items():
+            left, right, base = SHELF_SPANS[place][catalogue.bottles[b].shelf]
+            assert left <= hit.left and hit.right <= right and hit.top > ceiling[base], b
     assert all(hit.right <= GLASS_SPOTS[0].left for _, _, hit in bar.shelves["speed_rack"].values())
     glasses = list(bar.fridge_glasses.values())
-    assert all(STAGE.contains(g) for g in glasses)
+    assert all(STAGE.contains(g) and g.top > fridge[557] for g in glasses)
     assert not any(a.colliderect(g) for i, a in enumerate(glasses) for g in glasses[i + 1 :])
-    for iid, d in catalogue.ingredients.items():  # every one can be poured, from somewhere
-        poured = d.asset_id or any(b.ingredient_id == iid for b in catalogue.bottles.values())
-        assert d.category == "garnish" or poured, iid
-    for b in catalogue.bottles:  # fetched to the counter: clear of its tools, between panels
-        bar.fetched = b
+    for iid in catalogue.ingredients:  # every one can be taken: a bottle, a jar, the tray
+        bottled = any(b.ingredient_id == iid for b in catalogue.bottles.values())
+        assert bottled or iid in bar.garnish_spots, iid
+    for b, d in catalogue.bottles.items():  # fetched to the counter: clear of its tools
+        if catalogue.ingredients[d.ingredient_id].category == "garnish":
+            continue  # a jar: its garnish is taken, the jar stays
+        bar.spirit, bar.others = None, []
+        bar._bring(b)
         tools = bar.tool_rects()
-        fetched = tools.pop("fetched")
-        assert STAGE.contains(fetched) and fetched.bottom < FIELD_RECT.top, b
-        assert fetched.collidelist(list(tools.values())) == -1, b
+        hit = tools.pop(b)
+        assert STAGE.contains(hit) and hit.bottom < FIELD_RECT.top, b
+        assert hit.collidelist(list(tools.values())) == -1, b
 
 
 def test_turning_round_to_the_back_bar_and_back(new_app):
@@ -169,44 +177,47 @@ def test_the_fridges_open_by_their_door_and_close_toward_the_work_station(new_ap
 
 
 def test_a_bottle_from_away_is_fetched_to_the_counter_and_poured_as_itself(new_app):
+    """Round 4: the counter has no bottles of its own. An alcohol fetched to it stands where
+    the house gin did (the one there goes back); anything else beside the shaker's cap, side
+    by side, the longest there going back when there is no room. The recipe card's rows
+    fetch the ingredient's bottle (the one on the counter, if there is one)."""
     app = new_app
     bar = open_bar(app)
     by_id = app.assets.manifest.by_id
+    assert bar.counter_bottles() == {} and not any(h.startswith("shelf:") for h in bar.router.holds)
     down(app)
     bar.draw(app.screen)  # the speed rack and the fridge's door, named
     click(app, "shelf:smirnoff", VIEW_NS)
-    assert bar.visit.bottle == "vodka" and bar.picked == bar.fetched == "smirnoff"
+    assert bar.visit.bottle == "vodka" and bar.picked == bar.spirit == "smirnoff"
     assert bar.view == SCENE and "shelf:smirnoff" in bar.router.holds  # on the counter now
     bar.draw(app.screen)
     down(app)
     assert "shelf:smirnoff" not in bar.router.holds and "shelf:gordons" in bar.router.holds
     click(app, "fridge:right_fridge", VIEW_NS)
     click(app, "shelf:red_bull", VIEW_NS)
-    assert bar.visit.bottle == "energy_drink" and bar.fetched == "red_bull"
-    assert bar.view == SCENE and bar.down == bar.open == 0
-    down(app)
-    assert "shelf:smirnoff" in bar.router.holds  # back in the rack
-    key(app, pygame.K_UP, VIEW_NS)
-    # Another gin from the back bar: that one is poured, as itself; the counter's own still
-    # picks the counter's, with the fetched one left standing.
+    assert bar.visit.bottle == "energy_drink" and bar.others == ["red_bull"]
+    assert bar.spirit == "smirnoff" and bar.view == SCENE and bar.down == bar.open == 0
+    click(app, "row:lemon_juice")
+    click(app, "row:honey_syrup")  # no room for three: the Red Bull goes back
+    assert bar.others == ["house_lemon_juice", "house_honey_syrup"]
+    assert bar.visit.bottle == "honey_syrup" and bar.picked == "house_honey_syrup"
+    stood = bar.counter_bottles()
+    assert stood["house_lemon_juice"][2].right < stood["house_honey_syrup"][2].left
+    bar.draw(app.screen)
+    assert bar.tool_label("house_lemon_juice", 0) == "Fresh lemon juice"
+    # Another gin from the back bar takes the alcohol's place; the card's gin is that one.
     ctrl(app, pygame.K_RIGHT, TURN_NS)
     click(app, "shelf:bombay_sapphire", TURN_NS)
-    assert bar.turn == bar.facing == 0 and bar.fetched == "bombay_sapphire"
-    assert (
-        bar.visit.bottle == "gin"
-        and bar._bottle_art("gin") is by_id["prop_bottle_bombay_sapphire_idle"]
-    )
-    click(app, "bottle:gin")
-    assert bar.visit.bottle == "gin" and bar.picked is None and bar.fetched == "bombay_sapphire"
-    assert bar._bottle_art("gin") is by_id["prop_bottle_tanqueray_no_ten_idle"]
-    bar.draw(app.screen)
-    assert bar.tool_label("fetched", 0) == "Gin"
-    click(app, "shelf:bombay_sapphire")  # the fetched one, on the counter
+    assert bar.turn == bar.facing == 0 and bar.spirit == "bombay_sapphire"
+    assert bar._bottle_art("gin") is by_id["prop_bottle_bombay_sapphire_idle"]
+    click(app, "row:gin")  # the gin in hand: put down, still on the counter
+    assert bar.visit.bottle is None and bar.spirit == "bombay_sapphire"
+    click(app, "shelf:bombay_sapphire")  # picked from the counter
     assert bar.visit.bottle == "gin" and bar.picked == "bombay_sapphire"
     ctrl(app, pygame.K_LEFT, TURN_NS)
     click(app, "shelf:campari", TURN_NS)  # back round the nearer way
     assert bar.turn == bar.facing == 0 and bar.visit.bottle == "campari"
-    home = bar._fetched()[1]
+    home = bar.counter_bottles()["campari"][1]
     tap(app, bar.router.holds["vessel:jigger"].center)
     mouth, _ = bar.bottle_pose()  # it comes over from where it stands
     pivot = by_id["prop_bottle_campari_idle"].pivot
@@ -222,11 +233,33 @@ def test_a_bottle_from_away_is_fetched_to_the_counter_and_poured_as_itself(new_a
     assert bar.visit.vessels["jigger"].contents.get("campari")
 
 
+def test_a_garnish_jar_puts_its_garnish_in_hand_and_stays(new_app):
+    """The cherries and olives in the right fridge, Tajín on the back bar (T017B): a click
+    takes the garnish in hand, back at the counter, and the jar stays. Those kept in a jar
+    are not in the work station's tray: the cherries' compartment is empty (round 4)."""
+    app = new_app
+    bar = open_bar(app)
+    down(app)
+    click(app, "fridge:right_fridge", VIEW_NS)
+    click(app, "shelf:mezzetta_olives", VIEW_NS)
+    assert bar.visit.garnish == "olive" and bar.visit.bottle is None
+    assert bar.counter_bottles() == {} and bar.view == SCENE and bar.down == bar.open == 0
+    assert not {"olive", "cocktail_cherry", "tajin_rim"} & set(bar.garnish_spots)
+    assert len(bar.garnish_spots) == 5  # the sixth compartment, the cherries', is empty
+    tap(app, bar.router.holds["vessel:glass"].center)
+    assert bar.visit.drink.garnishes == ["olive"]
+    bar.draw(app.screen)  # on the glass's rim
+    ctrl(app, pygame.K_LEFT, TURN_NS)
+    ctrl(app, pygame.K_LEFT, TURN_NS)  # the back bar's left half
+    click(app, "shelf:tajin_clasico", TURN_NS)
+    assert bar.visit.garnish == "tajin_rim" and bar.turn == bar.facing == 0
+
+
 def test_shelf_bottles_are_resampled_once_at_their_size(new_app):
     bar = open_bar(new_app)
     for place in ("back_bar", "speed_rack", LEFT_FRIDGE):
         art, rect, _ = next(iter(bar.shelves[place].values()))
-        scale = {"back_bar": 0.7, "speed_rack": 0.75, LEFT_FRIDGE: 0.7}[place]
+        scale = {"back_bar": 0.7, "speed_rack": 1, LEFT_FRIDGE: 0.6}[place]
         assert new_app.assets.image(art.asset_id, scale).get_size() == rect.size
 
 

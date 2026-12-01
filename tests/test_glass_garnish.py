@@ -129,9 +129,12 @@ def test_in_the_bar_the_glass_and_garnish_come_from_the_work_station(new_app):
 def test_every_garnish_and_glass_has_its_place_in_the_painting(catalogue):
     """The painting has six garnish compartments and, in its bottom row, the speed rack's bins
     and then two for the rocks and highball glasses (T017B): a garnish added beyond them would
-    have nowhere to be taken from. Every glass is in the fridge too, side by side."""
+    have nowhere to be taken from (one kept in a jar comes from there). Every glass is in the
+    fridge too, side by side."""
+    jarred = {b.ingredient_id for b in catalogue.bottles.values()}
     garnishes = [i for i, d in catalogue.ingredients.items() if d.category == "garnish"]
-    assert len(garnishes) <= len(GARNISH_SPOTS) and len(RACK_GLASSES) == len(GLASS_SPOTS)
+    tray = [i for i in garnishes if i not in jarred]
+    assert len(tray) <= len(GARNISH_SPOTS) and len(RACK_GLASSES) == len(GLASS_SPOTS)
     assert set(RACK_GLASSES) <= set(catalogue.glasses)
     left, right, _ = SHELF_SPANS["speed_rack"][0]
     rack = pygame.Rect(left, GLASS_SPOTS[0].y, right - left, GLASS_SPOTS[0].h)

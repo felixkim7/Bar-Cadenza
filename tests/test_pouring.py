@@ -174,7 +174,7 @@ def click_button(app, action):
 def test_the_pour_view_zooms_in_brings_the_bottle_and_tilts_it_while_held(new_app):
     app = new_app
     bar = bar_at(app)
-    click(app, "bottle:gin")
+    click(app, "row:gin")
     jigger = bar.vessel_rects()["jigger"]
     click(app, "vessel:jigger")  # the view zooms in and the bottle comes over
     assert "vessel:shaker" not in bar.router.holds and "row:gin" in bar.router.holds
@@ -210,7 +210,7 @@ def test_a_held_pour_in_the_game_matches_at_every_frame_rate(new_app, fps):
     rounding of ns at most), and nothing more flows after the release."""
     app = new_app
     bar = bar_at(app)
-    click(app, "bottle:gin")
+    click(app, "row:gin")
     click(app, "vessel:jigger")
     press(app, "pour")
     for _ in range(fps * 3 // 2):

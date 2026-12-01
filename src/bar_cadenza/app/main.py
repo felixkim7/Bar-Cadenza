@@ -28,11 +28,12 @@ from bar_cadenza.persistence.saves import (
     write_save,
 )
 from bar_cadenza.scenes.shell import MainMenu
+from bar_cadenza.ui.fonts import KOREAN, load_font
 
 log = logging.getLogger(__name__)
 
 LOGICAL_SIZE = (1280, 720)  # B007: every scene draws in these logical pixels
-FONT = "assets/fonts/NanumGothic-Regular.ttf"
+FONT = KOREAN  # required; ui/fonts.py adds a Latin one
 MANIFEST = "assets/manifest.json"
 CONTENT_DIRS = ("content/catalog", "content/characters")  # every *.json file is content
 # O007 (T009): SDL settings read at pygame.init()/set_mode(), measured by window capture.
@@ -126,9 +127,9 @@ class App:
         saves: Path,
     ):
         self.screen, self.strings, self.catalogue = screen, strings, catalogue
-        self.font = pygame.font.Font(root / FONT, 28)
-        self.title_font = pygame.font.Font(root / FONT, 44)
-        self.small_font = pygame.font.Font(root / FONT, 22)
+        self.font = load_font(root, 28)
+        self.title_font = load_font(root, 44)
+        self.small_font = load_font(root, 22)
         self.assets = AssetStore(root / "assets", manifest, self.small_font)
         self.sim = SimClock()
         self.session: Session | None = None

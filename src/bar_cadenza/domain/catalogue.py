@@ -22,12 +22,23 @@ Text = Annotated[str, Field(min_length=1)]
 Microliters = Annotated[int, Field(gt=0)]  # 1 ml = 1,000 µl
 
 Category = Literal[
-    "spirit", "liqueur", "wine", "bitters", "juice", "syrup", "mixer", "dairy", "egg", "garnish"
-]
+    "spirit",
+    "liqueur",
+    "wine",
+    "bitters",
+    "aromatic",
+    "juice",
+    "syrup",
+    "mixer",
+    "dairy",
+    "egg",
+    "garnish",
+    "other",
+]  # aromatic: flower waters, extracts; other: what fits nowhere else (coffee, sauces)
 # Controlled vocabulary, so a guest's dislikes and a recipe's profile can be compared (T019).
 Flavor = Literal[
     "sweet", "sour", "bitter", "dry", "citrus", "fruity", "herbal", "floral", "spicy", "smoky",
-    "creamy", "nutty", "strong", "light", "refreshing",
+    "creamy", "nutty", "strong", "light", "refreshing", "savory",
 ]  # fmt: skip
 Ice = Literal["none", "mixing_only", "cubes", "crushed"]
 # Allowlisted expressions (ASSET_SPEC); a portrait per expression is optional art.
@@ -325,10 +336,8 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
                 yield kind, rid, where + f"avoid: {problem}"
 
     for bid, bottle in c.bottles.items():
-        if problem := check(bottle.ingredient_id):
+        if problem := check(bottle.ingredient_id):  # a garnish's is its jar
             yield "bottles", bid, f"bottle {bid!r}: {problem}"
-        elif c.ingredients[bottle.ingredient_id].category == "garnish":
-            yield "bottles", bid, f"bottle {bid!r}: {bottle.ingredient_id!r} is a garnish"
     for cid, character in c.characters.items():
         yield from preferences("characters", cid, f"character {cid!r}: ", character.preferences)
     for vid, visit in c.visits.items():

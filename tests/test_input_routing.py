@@ -126,8 +126,8 @@ def press(app, name):
 
 
 def fill(app):
-    """Pick the gin bottle on the counter, then the shaker, pour for 100 ms and finish."""
-    press(app, "bottle:gin")
+    """Pick the gin from the recipe card (its bottle comes to the counter), then the shaker, pour for 100 ms and finish."""
+    press(app, "row:gin")
     press(app, "vessel:shaker")
     pos = app.scene.router.holds["pour"].center
     app.frame([down(pos)], 0)

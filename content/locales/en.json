@@ -41,7 +41,6 @@
   "bar.busy": "Finish this action, then reply.",
   "bar.ai_pending": "{name} is thinking…",
   "bar.transcript": "Conversation",
-  "bar.prop_gin": "Gin",
   "bar.prop_jigger": "Jigger",
   "bar.prop_shaker": "Shaker",
   "error.ai_unavailable": "The guest response is unavailable. Try again or continue offline.",

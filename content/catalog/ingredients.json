@@ -8,7 +8,6 @@
       "abv_fraction": 0.43,
       "flavor_tags": ["herbal", "dry"],
       "color": "#dfe9ec",
-      "asset_id": "prop_bottle_tanqueray_no_ten_idle",
       "provenance": "T012 fixture (London dry style); typical ABV, products vary."
     },
     {
@@ -99,7 +98,6 @@
       "abv_fraction": 0,
       "flavor_tags": ["sour", "citrus"],
       "color": "#f3e8a0",
-      "asset_id": "prop_pourer_lemon_juice_idle",
       "provenance": "T012 fixture."
     },
     {
@@ -127,7 +125,6 @@
       "abv_fraction": 0,
       "flavor_tags": ["sweet", "floral"],
       "color": "#e0a83a",
-      "asset_id": "prop_pourer_honey_syrup_idle",
       "provenance": "T012 fixture; 1:1 honey and warm water by volume."
     },
     {
@@ -405,7 +402,7 @@
       "name": {"en": "Tomato juice", "ko": "토마토 주스"},
       "category": "juice",
       "abv_fraction": 0,
-      "flavor_tags": [],
+      "flavor_tags": ["savory"],
       "color": "#c0281e",
       "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
     },
@@ -511,7 +508,7 @@
     {
       "ingredient_id": "espresso",
       "name": {"en": "Espresso", "ko": "에스프레소"},
-      "category": "mixer",
+      "category": "other",
       "abv_fraction": 0,
       "flavor_tags": ["bitter"],
       "color": "#3b2314",
@@ -520,7 +517,7 @@
     {
       "ingredient_id": "strawberry_puree",
       "name": {"en": "Strawberry purée", "ko": "딸기 퓌레"},
-      "category": "syrup",
+      "category": "juice",
       "abv_fraction": 0,
       "flavor_tags": ["sweet", "fruity"],
       "color": "#d0283a",
@@ -529,7 +526,7 @@
     {
       "ingredient_id": "peach_puree",
       "name": {"en": "Peach purée", "ko": "복숭아 퓌레"},
-      "category": "syrup",
+      "category": "juice",
       "abv_fraction": 0,
       "flavor_tags": ["sweet", "fruity"],
       "color": "#f5b07a",
@@ -538,7 +535,7 @@
     {
       "ingredient_id": "passion_fruit_puree",
       "name": {"en": "Passion fruit purée", "ko": "패션프루트 퓌레"},
-      "category": "syrup",
+      "category": "juice",
       "abv_fraction": 0,
       "flavor_tags": ["sour", "fruity"],
       "color": "#e8a317",
@@ -592,10 +589,387 @@
     {
       "ingredient_id": "orange_flower_water",
       "name": {"en": "Orange flower water", "ko": "오렌지 플라워 워터"},
-      "category": "mixer",
+      "category": "aromatic",
       "abv_fraction": 0,
       "flavor_tags": ["floral"],
       "color": "#f5f3ea",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "vanilla_extract",
+      "name": {"en": "Vanilla extract", "ko": "바닐라 추출물"},
+      "category": "aromatic",
+      "abv_fraction": 0.35,
+      "flavor_tags": ["sweet"],
+      "color": "#4b2a10",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "worcestershire_sauce",
+      "name": {"en": "Worcestershire sauce", "ko": "우스터소스"},
+      "category": "other",
+      "abv_fraction": 0,
+      "flavor_tags": ["savory", "sour", "spicy"],
+      "color": "#3b1d0e",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "tabasco",
+      "name": {"en": "Tabasco", "ko": "타바스코"},
+      "category": "other",
+      "abv_fraction": 0,
+      "flavor_tags": ["spicy", "sour"],
+      "color": "#c0280f",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "olive",
+      "name": {"en": "Green olive", "ko": "그린 올리브"},
+      "category": "garnish",
+      "abv_fraction": 0,
+      "flavor_tags": ["savory"],
+      "asset_id": "prop_garnish_green_olive",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "tajin_rim",
+      "name": {"en": "Tajín rim", "ko": "타힌 림"},
+      "category": "garnish",
+      "abv_fraction": 0,
+      "flavor_tags": ["spicy", "citrus", "savory"],
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "cherry_liqueur",
+      "name": {"en": "Cherry liqueur", "ko": "체리 리큐어"},
+      "category": "liqueur",
+      "abv_fraction": 0.24,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#5a0f14",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "melon_liqueur",
+      "name": {"en": "Melon liqueur", "ko": "멜론 리큐어"},
+      "category": "liqueur",
+      "abv_fraction": 0.2,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#5fd32a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "raspberry_liqueur",
+      "name": {"en": "Black raspberry liqueur", "ko": "블랙 라즈베리 리큐어"},
+      "category": "liqueur",
+      "abv_fraction": 0.165,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#4a0d2a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "drambuie",
+      "name": {"en": "Drambuie", "ko": "드람뷔"},
+      "category": "liqueur",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["sweet", "herbal"],
+      "color": "#b5651d",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "jagermeister",
+      "name": {"en": "Jägermeister", "ko": "예거마이스터"},
+      "category": "liqueur",
+      "abv_fraction": 0.35,
+      "flavor_tags": ["bitter", "herbal", "sweet"],
+      "color": "#3a1a0c",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "fernet_branca",
+      "name": {"en": "Fernet-Branca", "ko": "페르넷 브랑카"},
+      "category": "liqueur",
+      "abv_fraction": 0.39,
+      "flavor_tags": ["bitter", "herbal"],
+      "color": "#2b1a0e",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "amaro_nonino",
+      "name": {"en": "Amaro Nonino", "ko": "아마로 노니노"},
+      "category": "liqueur",
+      "abv_fraction": 0.35,
+      "flavor_tags": ["bitter", "sweet", "herbal"],
+      "color": "#b5542a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "galliano",
+      "name": {"en": "Galliano", "ko": "갈리아노"},
+      "category": "liqueur",
+      "abv_fraction": 0.3,
+      "flavor_tags": ["sweet", "herbal"],
+      "color": "#f2c40f",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "southern_comfort",
+      "name": {"en": "Southern Comfort", "ko": "서던 컴포트"},
+      "category": "liqueur",
+      "abv_fraction": 0.35,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#c8641e",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "hazelnut_liqueur",
+      "name": {"en": "Hazelnut liqueur", "ko": "헤이즐넛 리큐어"},
+      "category": "liqueur",
+      "abv_fraction": 0.2,
+      "flavor_tags": ["sweet", "nutty"],
+      "color": "#c98a3c",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "mezcal",
+      "name": {"en": "Mezcal", "ko": "메즈칼"},
+      "category": "spirit",
+      "abv_fraction": 0.42,
+      "flavor_tags": ["smoky", "strong"],
+      "color": "#f3efe2",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "apricot_liqueur",
+      "name": {"en": "Apricot liqueur", "ko": "살구 리큐어"},
+      "category": "liqueur",
+      "abv_fraction": 0.25,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#e8902a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "pisco",
+      "name": {"en": "Pisco", "ko": "피스코"},
+      "category": "spirit",
+      "abv_fraction": 0.41,
+      "flavor_tags": ["fruity", "strong"],
+      "color": "#f5f3ea",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "creme_de_menthe_green",
+      "name": {"en": "Green crème de menthe", "ko": "그린 크렘 드 망트"},
+      "category": "liqueur",
+      "abv_fraction": 0.24,
+      "flavor_tags": ["sweet", "herbal", "refreshing"],
+      "color": "#1f9e3a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "creme_de_menthe_white",
+      "name": {"en": "White crème de menthe", "ko": "화이트 크렘 드 망트"},
+      "category": "liqueur",
+      "abv_fraction": 0.24,
+      "flavor_tags": ["sweet", "herbal", "refreshing"],
+      "color": "#f2f2ea",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "cachaca",
+      "name": {"en": "Cachaça", "ko": "카샤사"},
+      "category": "spirit",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["herbal", "strong"],
+      "color": "#f3f1e6",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "creme_de_cacao_white",
+      "name": {"en": "White crème de cacao", "ko": "화이트 크렘 드 카카오"},
+      "category": "liqueur",
+      "abv_fraction": 0.25,
+      "flavor_tags": ["sweet"],
+      "color": "#f3efe0",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "creme_de_cacao_dark",
+      "name": {"en": "Dark crème de cacao", "ko": "다크 크렘 드 카카오"},
+      "category": "liqueur",
+      "abv_fraction": 0.25,
+      "flavor_tags": ["sweet", "bitter"],
+      "color": "#3b1f12",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "applejack",
+      "name": {"en": "Applejack", "ko": "애플잭"},
+      "category": "spirit",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["fruity", "sweet"],
+      "color": "#c7792a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "calvados",
+      "name": {"en": "Calvados", "ko": "칼바도스"},
+      "category": "spirit",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["fruity"],
+      "color": "#c98536",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "passion_fruit_liqueur",
+      "name": {"en": "Passion fruit liqueur", "ko": "패션프루트 리큐어"},
+      "category": "liqueur",
+      "abv_fraction": 0.17,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#d6282f",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "anise_liqueur",
+      "name": {"en": "Anise liqueur", "ko": "아니스 리큐어"},
+      "category": "liqueur",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["herbal", "strong"],
+      "color": "#d4e09b",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "aperol",
+      "name": {"en": "Aperol", "ko": "아페롤"},
+      "category": "liqueur",
+      "abv_fraction": 0.11,
+      "flavor_tags": ["bitter", "sweet", "citrus"],
+      "color": "#f2551d",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "lillet_blanc",
+      "name": {"en": "Lillet Blanc", "ko": "릴레 블랑"},
+      "category": "wine",
+      "abv_fraction": 0.17,
+      "flavor_tags": ["sweet", "citrus", "floral"],
+      "color": "#f0d78a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "maraschino_liqueur",
+      "name": {"en": "Maraschino liqueur", "ko": "마라스키노 리큐어"},
+      "category": "liqueur",
+      "abv_fraction": 0.32,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#f5f3ea",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "prosecco",
+      "name": {"en": "Prosecco", "ko": "프로세코"},
+      "category": "wine",
+      "abv_fraction": 0.11,
+      "flavor_tags": ["dry", "light", "refreshing"],
+      "color": "#f2e7a8",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "green_chartreuse",
+      "name": {"en": "Green Chartreuse", "ko": "그린 샤르트뢰즈"},
+      "category": "liqueur",
+      "abv_fraction": 0.55,
+      "flavor_tags": ["herbal", "strong"],
+      "color": "#8db82f",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "champagne",
+      "name": {"en": "Champagne", "ko": "샴페인"},
+      "category": "wine",
+      "abv_fraction": 0.12,
+      "flavor_tags": ["dry", "light"],
+      "color": "#f1df9a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "fino_sherry",
+      "name": {"en": "Fino sherry", "ko": "피노 셰리"},
+      "category": "wine",
+      "abv_fraction": 0.15,
+      "flavor_tags": ["dry", "nutty"],
+      "color": "#f0e3a0",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "yellow_chartreuse",
+      "name": {"en": "Yellow Chartreuse", "ko": "옐로 샤르트뢰즈"},
+      "category": "liqueur",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["sweet", "herbal"],
+      "color": "#e9d03a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "irish_cream",
+      "name": {"en": "Irish cream", "ko": "아이리시 크림"},
+      "category": "liqueur",
+      "abv_fraction": 0.17,
+      "flavor_tags": ["sweet", "creamy"],
+      "color": "#c9a77c",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "port",
+      "name": {"en": "Tawny port", "ko": "토니 포트"},
+      "category": "wine",
+      "abv_fraction": 0.2,
+      "flavor_tags": ["sweet", "nutty"],
+      "color": "#8a3a1c",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "benedictine",
+      "name": {"en": "Bénédictine", "ko": "베네딕틴"},
+      "category": "liqueur",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["sweet", "herbal"],
+      "color": "#b5651d",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "peychauds_bitters",
+      "name": {"en": "Peychaud's bitters", "ko": "페이쇼 비터스"},
+      "category": "bitters",
+      "abv_fraction": 0.35,
+      "flavor_tags": ["bitter", "sweet"],
+      "color": "#c8102e",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "salt",
+      "name": {"en": "Salt", "ko": "소금"},
+      "category": "other",
+      "abv_fraction": 0,
+      "flavor_tags": ["savory"],
+      "color": "#f4f4f4",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "black_pepper",
+      "name": {"en": "Black pepper", "ko": "후추"},
+      "category": "other",
+      "abv_fraction": 0,
+      "flavor_tags": ["spicy", "savory"],
+      "color": "#3a3530",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "egg_white",
+      "name": {"en": "Egg white", "ko": "달걀흰자"},
+      "category": "egg",
+      "abv_fraction": 0,
+      "flavor_tags": ["creamy"],
+      "color": "#f4efd2",
       "provenance": "T017B: for the user's new props (2026-12-01); review."
     }
   ]

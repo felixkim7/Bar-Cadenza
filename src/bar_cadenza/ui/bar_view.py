@@ -85,6 +85,24 @@ def filled_rows(rows, fraction: float):
     return kept
 
 
+def share_below(rows, y: float) -> float:
+    """The share of a glass's volume (its rows weighted as in filled_rows) from `y` down."""
+    total = sum((right - left) ** 2 for _, left, right in rows)
+    below = sum((right - left) ** 2 for row, left, right in rows if row >= y)
+    return below / total if total else 0.0
+
+
+def wet_fraction(liquid_ul: int, ice_ul: int, capacity_ul: int, heap: float) -> float:
+    """How full a vessel looks, 0..1: its liquid first fills the gaps in its ice (heaped up
+    to `heap` of its volume), then rises over it, reaching the rim just as it overflows
+    (liquid + ice = capacity)."""
+    heap = max(heap, ice_ul / capacity_ul)
+    gaps = heap * capacity_ul - ice_ul
+    if liquid_ul <= gaps:
+        return heap * liquid_ul / gaps if gaps else 0.0
+    return min(heap + (liquid_ul - gaps) / capacity_ul, 1.0)
+
+
 def mixed_color(contents: dict[str, int], colors: dict[str, tuple[int, int, int]]):
     total = sum(contents.values())
     return tuple(

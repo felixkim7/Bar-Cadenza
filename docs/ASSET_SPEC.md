@@ -22,7 +22,7 @@ T009 assembles one scene, one patron, a bottle, jigger, shaker and dialogue/reci
 ### Layout
 - **Guest:** in the middle; the art is placed bottom-centre at (640, 600), and the rail hides about the bottom 28%.
 - **Conversation transcript:** left, (16, 44, 340×548).
-- **Recipe card:** right, (924, 44, 340×352), on Champagne paper. Actions sit below it.
+- **Recipe card:** right, (1060, 44, 204×332), on Champagne paper; a longer card scrolls (D030). Actions sit below it, the same width.
 - **Typing field:** across the bottom, (16, 604, 1248×108).
 - **Room:** drawn at about 78% brightness, so the guest and tools read first.
 - **No overlap:** panels, buttons and the field never overlap a tool (tested).

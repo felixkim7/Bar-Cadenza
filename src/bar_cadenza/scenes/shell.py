@@ -75,7 +75,9 @@ VESSEL_ART = {"jigger": JIGGER, "shaker": TIN, "mixing_glass": MIXING_GLASS}  # 
 PAD = 14
 COLUMN_GAP = 8  # between a recipe card row's name and its right-aligned amount
 TRANSCRIPT_RECT = pygame.Rect(16, 44, 340, 548)
-RECIPE_RECT = pygame.Rect(924, 44, 340, 332)
+RECIPE_RECT = pygame.Rect(1060, 44, 204, 332)  # 60% of its first width, at the right edge
+CARD_VIEW = RECIPE_RECT.inflate(-2 * PAD, -2 * PAD)  # its rows; a longer card scrolls (D030)
+SCROLL = 40  # px the recipe card scrolls per mouse-wheel notch
 FIELD_RECT = pygame.Rect(16, 604, 1248, 108)
 STAGE = pygame.Rect(TRANSCRIPT_RECT.right, 0, RECIPE_RECT.left - TRANSCRIPT_RECT.right, 720)
 ROOM_DIM = (200, 200, 200)  # multiply the room by ~78% so the guest and tools read first
@@ -120,6 +122,7 @@ LOOK_UP = pygame.Rect(CENTER_X - 14, 4, 28, 16)  # the work station: back up (or
 UP_SHIFT = 22  # the status plates sit this much lower at the work station, under LOOK_UP
 PANELS = ("transcript", "recipe", "field")
 ARROW = 22  # px: a panel's shrink/expand arrow, in its top-right corner
+TAB_W = ARROW + 16  # the conversation and recipe card shrink sideways to a tab this wide
 
 
 def _toward(value: float, on: bool, dt: int, duration: int) -> float:
@@ -379,7 +382,7 @@ class Bar:
         self.view = SCENE  # or WELL, the work station (D030)
         self.down = 0.0  # 0..1 in game time: how far the view has tilted down to it
         self.shrunk: set[str] = set()  # panels shrunk to a strip
-        self.strip_h = app.small_font.get_linesize() + 2 * 10
+        self.card_scroll = 0  # px the recipe card is scrolled down
         self._sync_field()
         self._sync_holds()
 
@@ -400,7 +403,10 @@ class Bar:
         return getattr(self.visit.guest.name, self.app.session.language) if self.visit else ""
 
     def handle(self, event) -> None:
-        if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
+        # Not the wheel's legacy buttons 4/5: their pos is in window pixels, not logical.
+        if event.type == pygame.MOUSEMOTION or (
+            event.type == pygame.MOUSEBUTTONDOWN and event.button <= 3
+        ):
             self.pointer = event.pos
             if event.type == pygame.MOUSEMOTION and self.visit:  # every position counts
                 self.visit.shake_move(event.pos, self.app.sim.sim_ns)
@@ -413,6 +419,15 @@ class Bar:
         arrow = event.type == pygame.KEYDOWN and event.key in (pygame.K_DOWN, pygame.K_UP)
         if arrow and self.router.text_focus and not (self.paused or self.field.composition):
             self.look(event.key == pygame.K_DOWN)
+            return
+        # The wheel over the recipe card, or Page Up/Down, scrolls it (clamped as laid out).
+        if event.type == pygame.MOUSEWHEEL and self.recipe_rect().collidepoint(self.pointer):
+            self.card_scroll = max(0, self.card_scroll - event.y * SCROLL)
+            return
+        if event.type == pygame.KEYDOWN and event.key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
+            page = CARD_VIEW.h - self.app.small_font.get_linesize()
+            way = 1 if event.key == pygame.K_PAGEDOWN else -1
+            self.card_scroll = max(0, self.card_scroll + way * page)
             return
         esc = event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
         if event.type in PAUSE_EVENTS or (esc and not self.paused):
@@ -575,6 +590,7 @@ class Bar:
         if action == "recipe":
             if visit.drink is None:
                 visit.next_recipe()
+                self.card_scroll = 0
             else:
                 self.notice = "bar.recipe_locked"
         elif action == "finish":
@@ -590,7 +606,7 @@ class Bar:
                 self.notice = "bar.need_ingredient"
             else:
                 visit.serve(now)
-                self.notice = "bar.served"
+                self.notice, self.card_scroll = "bar.served", 0
 
     def update(self) -> None:
         now = self.app.sim.sim_ns
@@ -650,7 +666,8 @@ class Bar:
     def _sync_holds(self) -> None:
         """Press targets on screen: the panels' arrows; in the pour view, its vessel;
         otherwise the vessels, the spoon and the bottles on the counter, while it is in view;
-        the look arrow. The recipe card's ingredient rows pick bottles while it is open."""
+        the look arrow. The recipe card's ingredient rows pick bottles while it is open and
+        they are scrolled into view."""
         cam, vessels = self.camera(), self.vessel_rects()
         holds = {f"panel:{p}": self.arrow_rect(p) for p in PANELS}
         if self.down:  # tilting, or at the work station: the counter is out of reach
@@ -662,10 +679,9 @@ class Bar:
             holds["spoon"] = cam.rect(self.spoon_rect)
             holds |= {f"bottle:{i}": cam.rect(r) for i, r in self.bottle_rects.items()}
         holds["look"] = LOOK_UP if self.view == WELL else LOOK_DOWN
-        card = self.recipe_rect()
-        for font, _, _, iid, (_, y) in self._recipe_layout():
-            if iid and y + font.get_linesize() <= card.bottom:
-                row = pygame.Rect(card.x, y, card.width, font.get_linesize())
+        for font, _, _, iid, (_, y) in self._recipe_layout() if "recipe" not in self.shrunk else ():
+            if iid and CARD_VIEW.top <= y and y + font.get_linesize() <= CARD_VIEW.bottom:
+                row = pygame.Rect(RECIPE_RECT.x, y, RECIPE_RECT.width, font.get_linesize())
                 key = f"row:{iid}"
                 holds[key] = holds[key].union(row) if key in holds else row
         self.router.holds = holds
@@ -673,17 +689,13 @@ class Bar:
 
     # --- the panels (D030) ---
     def transcript_rect(self) -> pygame.Rect:
-        if "transcript" in self.shrunk:  # a strip with the newest line
-            return pygame.Rect(TRANSCRIPT_RECT.topleft, (TRANSCRIPT_RECT.w, self.strip_h))
+        if "transcript" in self.shrunk:  # a tab at the left edge
+            return pygame.Rect(TRANSCRIPT_RECT.topleft, (TAB_W, TRANSCRIPT_RECT.h))
         return TRANSCRIPT_RECT
 
     def recipe_rect(self) -> pygame.Rect:
-        if "recipe" in self.shrunk:  # its first two rows: which recipe, or the drink served
-            rows = self._recipe_layout()
-            font, *_, (_, y) = rows[min(1, len(rows) - 1)]
-            return pygame.Rect(
-                RECIPE_RECT.topleft, (RECIPE_RECT.w, y + font.get_linesize() + PAD - RECIPE_RECT.y)
-            )
+        if "recipe" in self.shrunk:  # a tab at the right edge
+            return pygame.Rect(RECIPE_RECT.right - TAB_W, RECIPE_RECT.y, TAB_W, RECIPE_RECT.h)
         return RECIPE_RECT
 
     def field_rect(self) -> pygame.Rect:
@@ -696,7 +708,7 @@ class Bar:
         rect = {"transcript": self.transcript_rect, "recipe": self.recipe_rect}.get(
             panel, self.field_rect
         )()
-        return pygame.Rect(rect.right - ARROW - 8, rect.y + 8, ARROW, ARROW)
+        return pygame.Rect(rect.right - ARROW - (TAB_W - ARROW) // 2, rect.y + 8, ARROW, ARROW)
 
     # --- where things are, in scene coordinates ---
     def glass_place(self) -> tuple[Asset, pygame.Rect]:
@@ -1299,10 +1311,15 @@ class Bar:
     def _draw_arrows(self, screen) -> None:
         """Each panel's shrink/expand arrow and the look down/up arrow, which names its key
         under the pointer (D030)."""
-        for panel in PANELS:  # the field shrinks down, the others up
-            _arrow(screen, self.arrow_rect(panel), (panel in self.shrunk) == (panel == "field"))
+        ways = {  # which way each goes when pressed: expanded, shrunk
+            "transcript": ("left", "right"),  # to the left edge
+            "recipe": ("right", "left"),  # to the right edge
+            "field": ("down", "up"),  # to the bottom
+        }
+        for panel in PANELS:
+            _arrow(screen, self.arrow_rect(panel), ways[panel][panel in self.shrunk])
         look = LOOK_UP if self.view == WELL else LOOK_DOWN
-        _arrow(screen, look, self.view == WELL)
+        _arrow(screen, look, "up" if self.view == WELL else "down")
         if look.collidepoint(pygame.mouse.get_pos()) and look is LOOK_DOWN:
             _tag(screen, self.app.small_font, self.app.t("bar.look_down"), look.midtop)
 
@@ -1335,8 +1352,8 @@ class Bar:
         return lines + [app.t(key, **values) for key in (notice, self.save_notice) if key]
 
     def _draw_transcript(self, screen) -> None:
-        """Newest lines at the bottom; older ones scroll off the top. Shrunk, the newest line
-        alone, cut short with an ellipsis."""
+        """Newest lines at the bottom; older ones scroll off the top. Shrunk, a tab at the left
+        edge."""
         app, small, rect = self.app, self.app.small_font, self.transcript_rect()
         if (back := self._backs.get(rect.size)) is None:  # translucent, made once per size
             back = self._backs[rect.size] = pygame.Surface(rect.size, pygame.SRCALPHA)
@@ -1353,11 +1370,6 @@ class Bar:
         if self.visit and self.visit.encounter.talk is Talk.REQUEST_PENDING:
             entries.append((app.t("bar.ai_pending", name=name), CHAMPAGNE))
         if "transcript" in self.shrunk:
-            text, color = entries[-1] if entries else (app.t("bar.transcript"), WHISKEY_SOUR)
-            width = rect.width - 2 * PAD - ARROW - 8
-            rows = _wrapped(small, text, width - small.size("…")[0])
-            row = small.render(rows[0] + ("…" if len(rows) > 1 else ""), True, color)
-            screen.blit(row, row.get_rect(midleft=(rect.x + PAD, rect.centery)))
             return
         title = app.font.render(app.t("bar.transcript"), True, WHISKEY_SOUR)
         screen.blit(title, (rect.x + PAD, rect.y + PAD))
@@ -1371,30 +1383,46 @@ class Bar:
             y -= small.get_linesize()
 
     def _recipe_layout(self) -> list[tuple[pygame.font.Font, tuple, str, str | None, tuple]]:
-        """The recipe card's wrapped rows: (font, color, text, ingredient ID, top-left)."""
-        y, rows = RECIPE_RECT.y + PAD, []
-        for font, color, text, iid in recipe_lines(self.app, self.visit):
-            for row in _card_rows(font, text):
-                rows.append((font, color, row, iid, (RECIPE_RECT.x + PAD, y)))
+        """The recipe card's wrapped rows: (font, color, text, ingredient ID, top-left), moved
+        up as far as it is scrolled. The first line stops short of the card's arrow."""
+        y, rows = 0, []
+        for i, (font, color, text, iid) in enumerate(recipe_lines(self.app, self.visit)):
+            for row in _card_rows(font, text, CARD_VIEW.w - (0 if i else ARROW + 8)):
+                rows.append((font, color, row, iid, y))
                 y += font.get_linesize()
-        return rows
+        self.card_scroll = min(self.card_scroll, max(0, y - CARD_VIEW.h))  # as content changes
+        top = CARD_VIEW.y - self.card_scroll
+        return [
+            (font, color, row, iid, (CARD_VIEW.x, top + dy)) for font, color, row, iid, dy in rows
+        ]
 
     def _draw_recipe(self, screen) -> None:
         """The chosen recipe on Champagne paper (palette role); the searchable recipe book
-        comes with T018. A click on an ingredient picks its bottle. Shrunk, its first two
-        rows."""
+        comes with T018. A click on an ingredient picks its bottle. Shrunk, a tab at the
+        right edge."""
         card = self.recipe_rect()
         pygame.draw.rect(screen, CHAMPAGNE, card, border_radius=8)
         pygame.draw.rect(screen, HONEY_GARLIC, card, 2, border_radius=8)
-        # An absurdly long pour report stays off the buttons, and a shrunk card's third row
-        # out of its bottom padding.
-        screen.set_clip(card.inflate(0, -PAD).move(0, -PAD // 2))
-        for font, color, row, _, at in self._recipe_layout():
+        if "recipe" in self.shrunk:
+            return
+        rows = self._recipe_layout()
+        screen.set_clip(CARD_VIEW.inflate(2 * PAD - 4, 0))  # scrolled rows stop at its padding
+        for font, color, row, _, at in rows:
             name, _, amount = row.partition("\t")
             screen.blit(font.render(name, True, color), at)
             if amount:
                 label = font.render(amount, True, color)
-                screen.blit(label, label.get_rect(topright=(RECIPE_RECT.right - PAD, at[1])))
+                screen.blit(label, label.get_rect(topright=(CARD_VIEW.right, at[1])))
+        font, *_, (_, y) = rows[-1]
+        most = self.card_scroll + max(0, y + font.get_linesize() - CARD_VIEW.bottom)
+        if most:  # it scrolls: rows pass under the arrow; a thin bar shows where it is
+            arrow = self.arrow_rect("recipe")
+            pygame.draw.rect(screen, CHAMPAGNE, arrow.inflate(8, 8))
+            top = arrow.bottom + 8
+            track = CARD_VIEW.bottom - top
+            thumb = max(16, track * CARD_VIEW.h // (CARD_VIEW.h + most))
+            y = top + (track - thumb) * self.card_scroll // most
+            pygame.draw.rect(screen, HONEY_GARLIC, (card.right - 7, y, 3, thumb), border_radius=2)
         screen.set_clip(None)
 
 
@@ -1465,15 +1493,16 @@ def recipe_lines(
     return lines
 
 
-def _card_rows(font: pygame.font.Font, text: str) -> tuple[str, ...]:
-    """A recipe card line wrapped to the card. A "name\\tamount" line keeps its amount on the
-    first row; the name wraps beside it."""
-    width = RECIPE_RECT.width - 2 * PAD
+def _card_rows(font: pygame.font.Font, text: str, width: int = CARD_VIEW.w) -> tuple[str, ...]:
+    """A recipe card line wrapped to `width`. A "name\\tamount" line keeps its amount
+    right-aligned beside the name, or on rows of its own under a name too long for that."""
     name, tab, amount = text.partition("\t")
     if not tab:
         return _wrapped(font, text, width)
-    rows = _wrapped(font, name, width - font.size(amount)[0] - COLUMN_GAP)
-    return (f"{rows[0]}\t{amount}", *rows[1:])
+    if font.size(name)[0] + COLUMN_GAP + font.size(amount)[0] <= width:
+        return (text,)
+    under = (f"\t{row.strip()}" for row in _wrapped(font, amount, width))
+    return (*_wrapped(font, name, width), *under)
 
 
 @lru_cache(maxsize=1024)
@@ -1482,13 +1511,16 @@ def _wrapped(font: pygame.font.Font, text: str, width: int) -> tuple[str, ...]:
     return tuple(text[a:b] for a, b in wrap_spans(text, width, lambda s: font.size(s)[0]))
 
 
-def _arrow(screen, rect: pygame.Rect, up: bool) -> None:
-    """A small arrow button (code-drawn UI), lit under the pointer."""
+def _arrow(screen, rect: pygame.Rect, way: str) -> None:
+    """A small arrow button pointing `way` (up, down, left or right; code-drawn UI), lit
+    under the pointer."""
     lit = rect.collidepoint(pygame.mouse.get_pos())
     pygame.draw.rect(screen, BURNT_COFFEE, rect, border_radius=4)
     pygame.draw.rect(screen, WHISKEY_SOUR if lit else HONEY_GARLIC, rect, 1, border_radius=4)
-    (cx, cy), w, h = rect.center, rect.w * 0.28, rect.h * 0.22 * (-1 if up else 1)
-    pygame.draw.polygon(screen, CHAMPAGNE, [(cx - w, cy - h), (cx + w, cy - h), (cx, cy + h)])
+    c, size = pygame.Vector2(rect.center), min(rect.size) * 0.25
+    tip = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[way]
+    ahead, side = pygame.Vector2(tip) * size, pygame.Vector2(tip).rotate(90) * size * 1.3
+    pygame.draw.polygon(screen, CHAMPAGNE, [c + ahead, c - ahead + side, c - ahead - side])
 
 
 def _tag(screen, font, text: str, midbottom: tuple[int, int]) -> None:

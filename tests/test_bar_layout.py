@@ -12,6 +12,7 @@ from bar_cadenza.domain.encounter import PreparationEvent, ShakeMetrics, StirMet
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
     ARROW,
+    CARD_VIEW,
     COLUMN_GAP,
     FIELD_RECT,
     LOOK_DOWN,
@@ -20,6 +21,7 @@ from bar_cadenza.scenes.shell import (
     PANELS,
     RECIPE_RECT,
     SCENE,
+    SCROLL,
     SHAKE_AREA,
     SHAKE_METER,
     STAGE,
@@ -37,7 +39,8 @@ from bar_cadenza.scenes.shell import (
 from bar_cadenza.systems.visit import STIRRED_IN
 from bar_cadenza.ui.bar_view import SCREEN
 
-FOCUS_MARKER = 40  # ButtonList draws its focus triangle inside this margin
+FOCUS_MARKER = 24  # ButtonList draws its focus triangle inside this margin
+E = pygame.event.Event
 NOTICES = [
     "need_ingredient",
     "transferred",
@@ -69,30 +72,23 @@ def open_bar(app, lang):
     return app.scene
 
 
-def assert_card_fits(lines, height=True):
-    """The recipe card's rows, wrapped, fit inside it; a right-aligned amount never touches
-    its row's name; the first row leaves room for the card's arrow (D030)."""
-    width = RECIPE_RECT.width - 2 * PAD
-    first_font, _, first, _ = lines[0]
-    assert first_font.size(first)[0] <= width - ARROW - 8, first
-    rows = [(font, _card_rows(font, text)) for font, _, text, _ in lines]
-    if height:
-        total = sum(font.get_linesize() * len(wrapped) for font, wrapped in rows)
-        assert total <= RECIPE_RECT.height - 2 * PAD, lines[0][2]
-    for font, wrapped in rows:
-        for row in wrapped:
+def assert_card_fits(lines):
+    """The recipe card's rows, wrapped, fit its width (a longer card scrolls); a right-aligned
+    amount never touches its row's name; the first line leaves room for the card's arrow."""
+    for i, (font, _, text, _) in enumerate(lines):
+        width = CARD_VIEW.w - (0 if i else ARROW + 8)
+        for row in _card_rows(font, text, width):
             name, _, amount = row.partition("\t")
-            gap = COLUMN_GAP if amount else 0
-            assert font.size(name)[0] + gap + font.size(amount)[0] <= width, row
+            gap = COLUMN_GAP if name and amount else 0
+            assert font.size(name.rstrip())[0] + gap + font.size(amount)[0] <= width, row
 
 
 @pytest.mark.parametrize("lang", ["ko", "en"])
 def test_the_served_card_fits_every_recipe(new_app, lang):
     """Once served, the card lists each ingredient's ml and how far over or under, plus the
     longest-named ingredient poured in by mistake, the total, the spill and how it was shaken
-    or stirred. At up to 99.9 ml each it fits on one row apiece; at 999.9 ml long names wrap
-    beside their amount. (A drink both shaken and stirred, on the longest recipe with a
-    mistake in it, runs one row past the card: clipped, clear of the buttons.)"""
+    or stirred, each row within the card's width; a name too long to sit beside its amount
+    wraps above it, and the card scrolls."""
     app = new_app
     open_bar(app, lang)
     ingredients, small = app.catalogue.ingredients, app.small_font
@@ -133,7 +129,7 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
                 additions=dict.fromkeys([*used, extra], ul), spills={extra: ul}, events=[mixed]
             )
             lines = recipe_lines(app, SimpleNamespace(served=True, recipe=recipe, drink=drink))
-            assert_card_fits(lines, height=ul < 100_000)
+            assert_card_fits(lines)
             (row,) = [text for *_, text, iid in lines if iid == extra]
             ml = f"{ul / 1000:.1f}"
             assert row.endswith(f"\t{ml} (+{ml})")  # not in the recipe: all of it is over
@@ -214,7 +210,6 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
     beside = ARROW + 8  # a panel's arrow sits in its top-right corner (D030)
     assert small.size(t("bar.chat_hint"))[0] <= FIELD_RECT.width - 2 * 12 - beside
     assert app.font.size(t("bar.transcript"))[0] <= TRANSCRIPT_RECT.width - 2 * PAD - beside
-    assert bar.strip_h >= ARROW + 16  # a strip holds its arrow
     # The status plates sit under the look-up arrow at the work station.
     assert 38 + UP_SHIFT - small.size(t("bar.shift_time", time="99:59"))[1] - 4 > LOOK_UP.bottom
 
@@ -280,3 +275,44 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
     assert len(lines) > 1 and all(
         small.size(line)[0] <= TRANSCRIPT_RECT.width - 2 * PAD for line in lines
     )
+
+
+def test_a_long_card_scrolls_by_wheel_or_page_keys(new_app):
+    """At 60% of its first width the card can run past its bottom (D030): the wheel over it,
+    or Page Up/Down, scrolls it as far as its last row; only rows in view pick a bottle; the
+    next recipe starts at the top."""
+    app = new_app
+    bar = open_bar(app, "en")
+    bar.visit.available = list(app.catalogue.recipes)
+
+    def bottom():
+        font, *_, (_, y) = bar._recipe_layout()[-1]
+        return y + font.get_linesize()
+
+    def tallest(rid):
+        bar.visit.recipe_id = rid
+        return bottom()
+
+    bar.visit.recipe_id = max(app.catalogue.recipes, key=tallest)
+    app.frame([E(pygame.MOUSEMOTION, pos=CARD_VIEW.center, rel=(0, 0), buttons=(0, 0, 0))], 0)
+    most = bottom() - CARD_VIEW.bottom
+    assert most > SCROLL
+    wheel = E(pygame.MOUSEWHEEL, x=0, y=-1, flipped=False, precise_x=0.0, precise_y=-1.0)
+    app.frame([wheel], 0)
+    assert bar.card_scroll == SCROLL
+    app.frame([wheel] * 20, 0)
+    assert bar.card_scroll == most and bottom() == CARD_VIEW.bottom  # no further than its end
+    rows = [r for k, r in bar.router.holds.items() if k.startswith("row:")]
+    assert rows and all(CARD_VIEW.top <= r.top and r.bottom <= CARD_VIEW.bottom for r in rows)
+    bar.draw(app.screen)  # with its scroll bar
+    app.frame([E(pygame.KEYDOWN, key=pygame.K_PAGEUP, mod=0, unicode="", scancode=0)], 0)
+    assert bar.card_scroll == 0 and bar._recipe_layout()[0][4][1] == CARD_VIEW.top
+    app.frame([E(pygame.KEYDOWN, key=pygame.K_PAGEDOWN, mod=0, unicode="", scancode=0)], 0)
+    assert bar.card_scroll == most
+    away = E(pygame.MOUSEMOTION, pos=FIELD_RECT.center, rel=(0, 0), buttons=(0, 0, 0))
+    app.frame(
+        [away, E(pygame.MOUSEWHEEL, x=0, y=1, flipped=False, precise_x=0.0, precise_y=1.0)], 0
+    )
+    assert bar.card_scroll == most  # the wheel elsewhere leaves it be
+    bar._button("recipe")
+    assert bar.card_scroll == 0

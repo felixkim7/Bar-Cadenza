@@ -1,7 +1,8 @@
 """T017 round 1a (D030): tilting down to the work station and back up, by key or arrow, with
 whatever is picked coming along and the counter out of reach meanwhile; not in the middle of
 a pour or stir; the ↓/↑ keys stay with the buttons or an IME composition when those have
-them. The conversation, recipe card and typing field each shrink to a strip and expand."""
+them. The conversation and recipe card each shrink sideways to a tab at their edge, the typing field
+to one line at the bottom, and expand again."""
 
 import pygame
 import pytest
@@ -121,7 +122,7 @@ def test_the_keys_stay_with_the_buttons_or_a_composition(new_app):
 
 
 @pytest.mark.parametrize("lang", ["en", "ko"])
-def test_each_panel_shrinks_to_a_strip_and_expands(new_app, lang):
+def test_each_panel_shrinks_to_its_edge_and_expands(new_app, lang):
     app = new_app
     bar = open_bar(app, lang)
     full = {"transcript": TRANSCRIPT_RECT, "recipe": RECIPE_RECT, "field": FIELD_RECT}
@@ -132,16 +133,15 @@ def test_each_panel_shrinks_to_a_strip_and_expands(new_app, lang):
     }
     for panel in PANELS:
         tap(app, bar.arrow_rect(panel).center)
-        strip = rect[panel]()
-        assert panel in bar.shrunk and strip.width == full[panel].width
-        assert strip.height < full[panel].height / 2
-        assert bar.arrow_rect(panel).inflate(8, 8).clamp(strip) == bar.arrow_rect(panel).inflate(
-            8, 8
-        )
-        if panel == "field":  # along the bottom; still the place to type
-            assert strip.bottom == FIELD_RECT.bottom and bar.router.field_rect == strip
-        else:  # from the top
-            assert strip.topleft == full[panel].topleft
+        shrunk, was = rect[panel](), full[panel]
+        assert panel in bar.shrunk and shrunk.contains(bar.arrow_rect(panel).inflate(8, 8))
+        if panel == "field":  # to the bottom, one line; still the place to type
+            assert shrunk.width == was.width and shrunk.height < was.height / 2
+            assert shrunk.bottom == was.bottom and bar.router.field_rect == shrunk
+        else:  # sideways to a tab at its edge of the screen, full height
+            assert shrunk.height == was.height and shrunk.width < was.width / 4
+            edge = "left" if panel == "transcript" else "right"
+            assert getattr(shrunk, edge) == getattr(was, edge) and shrunk.top == was.top
     assert not any(h.startswith("row:") for h in bar.router.holds)  # the card's rows are hidden
     app.frame([E(pygame.TEXTINPUT, text="hi")], 0)
     assert bar.field.text == "hi"

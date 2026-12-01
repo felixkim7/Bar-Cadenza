@@ -69,5 +69,5 @@ class ButtonList:
             text = font.render(label, True, CHAMPAGNE)
             screen.blit(text, text.get_rect(center=rect.center))
             if focused:
-                x, y = rect.x + 22, rect.centery
+                x, y = rect.x + 8, rect.centery  # clear of a centered label
                 pygame.draw.polygon(screen, WHISKEY_SOUR, [(x, y - 9), (x, y + 9), (x + 12, y)])

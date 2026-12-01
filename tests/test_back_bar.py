@@ -120,6 +120,7 @@ def test_every_bottle_stands_on_its_shelf_apart(new_app):
         bar.spirit, bar.others = None, []
         bar._bring(b)
         tools = bar.tool_rects()
+        del tools["blender"]  # it stands behind the bottles, pressed after them (T017C)
         hit = tools.pop(b)
         assert STAGE.contains(hit) and hit.bottom < FIELD_RECT.top, b
         assert hit.collidelist(list(tools.values())) == -1, b
@@ -259,9 +260,10 @@ def test_a_bottle_from_away_is_fetched_to_the_counter_and_poured_as_itself(new_a
 
 
 def test_a_garnish_jar_puts_its_garnish_in_hand_and_stays(new_app):
-    """The cherries and olives in the right fridge, Tajín on the back bar (T017B): a click
-    takes the garnish in hand, back at the counter, and the jar stays. Those kept in a jar
-    are not in the work station's tray: the cherries' compartment is empty (round 4)."""
+    """The cherries and olives in the right fridge, Tajín and the salt shaker on the back bar
+    (T017B, T017C): a click takes the garnish in hand, back at the counter, and the jar stays.
+    Those kept in a jar, and the coatings, are not in the work station's tray: its halves hold
+    the rest, the picks the last (T017C)."""
     app = new_app
     bar = open_bar(app)
     down(app)
@@ -269,9 +271,12 @@ def test_a_garnish_jar_puts_its_garnish_in_hand_and_stays(new_app):
     click(app, "shelf:mezzetta_olives", VIEW_NS)
     assert bar.visit.garnish == "olive" and bar.visit.bottle is None
     assert bar.counter_bottles() == {} and bar.view == SCENE and bar.down == bar.open == 0
-    assert not {"olive", "cocktail_cherry", "tajin_rim"} & set(bar.garnish_spots)
-    assert len(bar.garnish_spots) == 5  # the sixth compartment, the cherries', is empty
-    tap(app, bar.router.holds["vessel:glass"].center)
+    assert not {"olive", "cocktail_cherry", "tajin_rim", "salt_rim", "sugar_rim"} & set(
+        bar.garnish_spots
+    )
+    assert len(bar.garnish_spots) == 9  # half compartments; the last half the picks' (T017C)
+    glass = bar.router.holds["vessel:glass"]
+    tap(app, (glass.centerx, glass.top + 4))  # on its rim: lower drops it in (T017C)
     assert bar.visit.drink.garnishes == ["olive"]
     bar.draw(app.screen)  # on the glass's rim
     ctrl(app, pygame.K_LEFT, TURN_NS)
@@ -281,6 +286,18 @@ def test_a_garnish_jar_puts_its_garnish_in_hand_and_stays(new_app):
     tap(app, bar.router.holds["vessel:glass"].center)
     assert bar.visit.drink.garnishes == ["olive", "tajin_rim"]
     bar.draw(app.screen)  # the user's strip round the rim (round 6), under the olive
+    ctrl(app, pygame.K_LEFT, TURN_NS)
+    ctrl(app, pygame.K_LEFT, TURN_NS)
+    click(app, "shelf:salt_shaker", TURN_NS)  # the salt rim, as the Tajín (T017C)
+    assert bar.visit.garnish == "salt_rim" and bar.turn == bar.facing == 0
+    tap(app, bar.router.holds["vessel:glass"].center)
+    ctrl(app, pygame.K_LEFT, TURN_NS)
+    ctrl(app, pygame.K_LEFT, TURN_NS)
+    click(app, "shelf:sugar_shaker", TURN_NS)  # and the sugar rim from its dispenser
+    assert bar.visit.garnish == "sugar_rim"
+    tap(app, bar.router.holds["vessel:glass"].center)
+    assert bar.visit.drink.garnishes == ["olive", "tajin_rim", "salt_rim", "sugar_rim"]
+    bar.draw(app.screen)
     assert not app.assets.diagnostics
 
 

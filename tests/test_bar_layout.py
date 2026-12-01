@@ -124,6 +124,20 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
             stir=StirMetrics(active_ms=999_900, reversals=9),
         ),
     )
+    muddled, blended = (  # and how many presses, how long blended (T017C)
+        PreparationEvent(
+            event_id="e3",
+            action=Technique.MUDDLE,
+            start_ms=0,
+            end_ms=999_900,
+            vessel_id="glass",
+            presses=999,
+        ),
+        PreparationEvent(
+            event_id="e4", action=Technique.BLEND, start_ms=0, end_ms=999_900, vessel_id="blender"
+        ),
+    )
+    pieces = [i for i in longest if ingredients[i].category == "garnish"][:3] * 9  # dropped in
     order = Order(  # what she said rules out most drinks
         order_id="o",
         encounter_id="e",
@@ -141,7 +155,8 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
             drink = SimpleNamespace(
                 additions=dict.fromkeys([*used, extra], ul),
                 spills={extra: ul},
-                events=[mixed],
+                events=[mixed, muddled, blended],
+                dropped=pieces,
                 dilution_ul=ul,
                 glass_id="highball",
                 garnishes=["cocktail_cherry", "orange_twist"],
@@ -186,7 +201,8 @@ def test_panels_buttons_and_typing_never_cover_a_tool(new_app):
     assert bar.spoon_rect.collidelist(ui) == -1 and STAGE.contains(bar.spoon_rect)
     pressed = list(bar.tool_rects().items())  # a press on the counter is never ambiguous
     for i, (name, rect) in enumerate(pressed):
-        assert all(not rect.colliderect(r) for _, r in pressed[i + 1 :]), name
+        later = [r for n, r in pressed[i + 1 :] if (name, n) != ("muddler", "spoon")]
+        assert all(not rect.colliderect(r) for r in later), name  # the muddler's head first
     assert all(r.collidelist([RECIPE_RECT, FIELD_RECT]) == -1 for r in bar.buttons.rects())
     assert bar.vessel_rects()["glass"].collidelist(ui) == -1
     # The arrows (D030): each panel's inside it, shrunk or not; the look-down arrow and the

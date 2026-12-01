@@ -54,6 +54,10 @@
           "ko": "다들 급하고, 고맙다는 사람은 없어요. 절반은 제가 챗봇인 줄 알아요."
         },
         {
+          "en": "My team's lovely, at least. I'm the lead, so the angriest callers get passed up to me. Apparently I have a soothing voice.",
+          "ko": "그래도 팀원들은 좋아요. 제가 팀장이라 제일 화난 고객은 다 저한테 넘어와요. 제 목소리가 사람을 진정시킨대요."
+        },
+        {
           "en": "I sewed this dress myself, you know. Three Sundays. It's the one thing I made this week that I'm proud of.",
           "ko": "이 드레스, 제가 직접 지었어요. 일요일 세 번이 걸렸죠. 이번 주에 만든 것 중에 자랑스러운 건 이것뿐이에요."
         }
@@ -94,15 +98,28 @@
           "ko": "사람들이 제 드레스를 어디서 샀냐고 자꾸 물어봐요. 가끔은 작은 작업실을 얻어서 맞춤 드레스를 만들까 싶어요. 그러다 월세를 보면 다시 상담 대기열에 로그인하죠."
         },
         {
+          "en": "I've even got the savings. Enough for a year of rent, if I'm careful. It's not the money. It's walking away from a steady paycheck at thirty-one.",
+          "ko": "모아 둔 돈도 있어요. 아껴 쓰면 일 년 치 월세는 돼요. 돈 문제가 아니에요. 서른하나에 꼬박꼬박 나오는 월급을 놓는 게 무서운 거죠."
+        },
+        {
+          "en": "Maybe I'll start small. Take orders on weekends, see if anyone actually pays.",
+          "ko": "작게 시작해 볼까 봐요. 주말에만 주문을 받아 보고, 정말 돈 내고 사는 사람이 있는지 보고요."
+        },
+        {
           "en": "Thank you for listening. It's nice to talk to someone who doesn't put me on hold.",
           "ko": "들어 주셔서 고마워요. 저를 대기시키지 않는 사람이랑 얘기하니 좋네요."
         }
       ],
+      "lingering": {
+        "en": "Mm. I'm just going to enjoy this for a minute.",
+        "ko": "음. 잠깐 이 한 잔 좀 음미할게요."
+      },
+      "drink_ms": 240000,
       "farewell": {
         "en": "I should catch the last train home. Good night, and thank you.",
         "ko": "막차 끊기기 전에 들어가 봐야겠어요. 좋은 밤 보내세요, 고마웠어요."
       },
-      "provenance": "Provisional offline script (T013), rewritten for a present-day guest (D027), for the user to review. Replies follow in order, whatever the player types; live dialogue comes with T024-T026."
+      "provenance": "Provisional offline script (T013), rewritten for a present-day guest (D027), for the user to review. Replies follow in order, whatever the player types; live dialogue comes with T024-T026. T022 (B021): the long visit, her drink lasting 4 minutes of game time; a line before serving, two after it and her lingering line added, for the user to review."
     }
   ]
 }

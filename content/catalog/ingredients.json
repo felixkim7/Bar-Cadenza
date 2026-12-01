@@ -947,15 +947,6 @@
       "provenance": "T017B: for the user's new props (2026-12-01); review."
     },
     {
-      "ingredient_id": "salt",
-      "name": {"en": "Salt", "ko": "소금"},
-      "category": "other",
-      "abv_fraction": 0,
-      "flavor_tags": ["savory"],
-      "color": "#f4f4f4",
-      "provenance": "T017B: for the user's new props (2026-12-01); review."
-    },
-    {
       "ingredient_id": "black_pepper",
       "name": {"en": "Black pepper", "ko": "후추"},
       "category": "other",
@@ -972,6 +963,60 @@
       "flavor_tags": ["creamy"],
       "color": "#f4efd2",
       "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "mint_sprig",
+      "name": {"en": "Mint sprig", "ko": "민트 잎"},
+      "category": "garnish",
+      "abv_fraction": 0,
+      "flavor_tags": ["herbal", "refreshing"],
+      "asset_id": "prop_garnish_mint_sprig",
+      "provenance": "T017C: for the user's new props (2026-12-02); review."
+    },
+    {
+      "ingredient_id": "pineapple_wedge",
+      "name": {"en": "Pineapple wedge", "ko": "파인애플 웨지"},
+      "category": "garnish",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "fruity"],
+      "asset_id": "prop_garnish_pineapple_wedge",
+      "provenance": "T017C: for the user's new props (2026-12-02); review."
+    },
+    {
+      "ingredient_id": "celery_stalk",
+      "name": {"en": "Celery stalk", "ko": "셀러리 줄기"},
+      "category": "garnish",
+      "abv_fraction": 0,
+      "flavor_tags": ["savory", "refreshing"],
+      "asset_id": "prop_garnish_celery_stalk",
+      "provenance": "T017C: for the user's new props (2026-12-02); review."
+    },
+    {
+      "ingredient_id": "cucumber_ribbon",
+      "name": {"en": "Cucumber ribbon", "ko": "오이 리본"},
+      "category": "garnish",
+      "abv_fraction": 0,
+      "flavor_tags": ["refreshing"],
+      "asset_id": "prop_garnish_cucumber_ribbon",
+      "provenance": "T017C: for the user's new props (2026-12-02); review."
+    },
+    {
+      "ingredient_id": "sugar_rim",
+      "name": {"en": "Sugar rim", "ko": "슈거 림"},
+      "category": "garnish",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet"],
+      "asset_id": "prop_garnish_sugar_rim",
+      "provenance": "T017C: for the user's new props (2026-12-02); review."
+    },
+    {
+      "ingredient_id": "salt_rim",
+      "name": {"en": "Salt rim", "ko": "솔트 림"},
+      "category": "garnish",
+      "abv_fraction": 0,
+      "flavor_tags": ["savory"],
+      "asset_id": "prop_garnish_salt_rim",
+      "provenance": "T017C: for the user's new props (2026-12-02); review."
     }
   ]
 }

@@ -86,11 +86,11 @@ BAD = {
         "more.json: duplicate ingredient_id 'white_rum', also in ingredients.json",
     ),
     "unsupported method": (
-        lambda d: recipe(d).update(method="blend"),
-        f"{DAIQUIRI}.method: Input should be 'shake', 'stir' or 'build'",
+        lambda d: recipe(d).update(method="flame"),
+        f"{DAIQUIRI}.method: Input should be 'shake', 'stir', 'build' or 'blend'",
     ),
     "unsupported technique": (
-        lambda d: recipe(d)["steps"].insert(0, "muddle"),
+        lambda d: recipe(d)["steps"].insert(0, "flame"),
         f"{DAIQUIRI}.steps[0]: Input should be 'measure', 'transfer', 'add_ice'",
     ),
     "method without its step": (
@@ -99,7 +99,7 @@ BAD = {
     ),
     "built drink that is shaken": (
         lambda d: recipe(d).update(method="build"),
-        "a built drink is not shaken",
+        "a 'shake' step needs method 'shake'",
     ),
     "unknown glass": (
         lambda d: recipe(d).update(glass_id="tumbler"),

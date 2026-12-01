@@ -21,18 +21,26 @@
     "no_ice": 15,
     "min_dilution_shaken": 0.125,
     "min_dilution_stirred": 0.1,
+    "min_dilution_blended": 0.5,
     "under_diluted": 8,
     "ice_served_up": 8,
     "no_ice_in_glass": 10,
     "wrong_glass": 5,
     "missing_garnish": 5,
     "wrong_garnish": 3,
+    "min_muddle_presses": 4,
+    "max_muddle_presses": 20,
+    "over_muddled": 5,
+    "piece_off": 3,
     "wrong_recipe": 60,
     "avoided": 60,
     "disliked": 45,
     "missing_spirit": 50,
     "no_liked_flavor": 15,
     "reply_grace_ms": 30000,
-    "provenance": "Provisional defaults (T019, accepted by the user 2026-12-02), not calibrated (O009). missing_spirit is 50 and disliked 45, not the proposed 30 and 40, so a drink without the spirit the guest asked for, or with a flavour they said they dislike, fails fit on its own (pass_mark 60), as before T019. reply_grace_ms (T021, B020): a provisional 30 s of free hands and an empty chat field before the guest's one nudge, for playtests."
+    "closing_pause_ms": 10000,
+    "closing_exchanges": 3,
+    "max_unprompted": 3,
+    "provenance": "Provisional defaults (T019, accepted by the user 2026-12-02), not calibrated (O009). missing_spirit is 50 and disliked 45, not the proposed 30 and 40, so a drink without the spirit the guest asked for, or with a flavour they said they dislike, fails fit on its own (pass_mark 60), as before T019. reply_grace_ms (T021, B020): a provisional 30 s of free hands and an empty chat field before the guest's one nudge, for playtests. closing_pause_ms, closing_exchanges and max_unprompted (T022, B021): once the drink is finished, the guest leaves after a provisional 10 s pause in the talk, or with the reply to the 3rd message after it; at most 3 nudges and discard remarks a visit. min_dilution_blended, min_muddle_presses, max_muddle_presses, over_muddled and piece_off (T017C): a provisional half as much slush as liquid; 4 to 20 presses on muddled pieces; 3 points a piece more or fewer than the recipe's, or not in it."
   }
 }

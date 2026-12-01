@@ -1568,6 +1568,19 @@
       "license": "temporary test art, not for release"
     },
     {
+      "asset_id": "prop_shaker_sugar_idle",
+      "file": "props/ingredients/shaker_sugar_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [88, 88],
+      "anchor": [0.498, 0.989],
+      "hit": [21, 2, 46, 85],
+      "pivot": [45, 2],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02: a glass sugar dispenser with a spout, about 1.4 times the salt shaker's height",
+      "license": "temporary test art, not for release"
+    },
+    {
       "asset_id": "prop_shaker_black_pepper_idle",
       "file": "props/ingredients/shaker_black_pepper_idle.png",
       "kind": "prop",
@@ -1735,6 +1748,39 @@
       "hit": [31, 0, 333, 359],
       "state": "disappointed",
       "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "character_theo_neutral",
+      "file": "characters/theo_neutral.png",
+      "kind": "character",
+      "layer": "customer",
+      "display": [400, 500],
+      "anchor": [0.5, 1.0],
+      "state": "neutral",
+      "source": "supplied by the user (D023), 2026-12-02",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "character_theo_pleased",
+      "file": "characters/theo_pleased.png",
+      "kind": "character",
+      "layer": "customer",
+      "display": [400, 500],
+      "anchor": [0.5, 1.0],
+      "state": "pleased",
+      "source": "supplied by the user (D023), 2026-12-02",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "character_theo_disappointed",
+      "file": "characters/theo_disappointed.png",
+      "kind": "character",
+      "layer": "customer",
+      "display": [400, 500],
+      "anchor": [0.5, 1.0],
+      "state": "disappointed",
+      "source": "supplied by the user (D023), 2026-12-02",
       "license": "temporary test art, not for release"
     },
     {
@@ -2149,6 +2195,123 @@
       "anchor": [0.4, 0.49],
       "state": "idle",
       "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_garnish_mint_sprig",
+      "file": "props/garnishes/mint_sprig.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [44, 40],
+      "anchor": [0.42, 0.66],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02; anchor at its stem",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_garnish_pineapple_wedge",
+      "file": "props/garnishes/pineapple_wedge.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [50, 50],
+      "anchor": [0.5, 0.62],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_garnish_celery_stalk",
+      "file": "props/garnishes/celery_stalk.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [77, 131],
+      "anchor": [0.5, 0.6],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_garnish_cucumber_ribbon",
+      "file": "props/garnishes/cucumber_ribbon.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [50, 17],
+      "anchor": [0.5, 0.6],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_garnish_sugar_rim",
+      "file": "props/garnishes/sugar_rim.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [81, 27],
+      "anchor": [0.5, 0.5],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02; a strip drawn along a glass's rim, as Tajín's",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_garnish_salt_rim",
+      "file": "props/garnishes/salt_rim.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [81, 27],
+      "anchor": [0.5, 0.5],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02; a strip drawn along a glass's rim, as Tajín's",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_muddler_idle",
+      "file": "props/tools/muddler_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [127, 142],
+      "anchor": [0.5, 0.5],
+      "pivot": [10, 131],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02; drawn diagonally (48° above level), its pivot the toothed end",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_cocktail_pick_ball_idle",
+      "file": "props/tools/cocktail_pick_ball_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [7, 89],
+      "anchor": [0.5, 1.0],
+      "pivot": [3, 89],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02; upright, its pivot the tip",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_cocktail_pick_ring_idle",
+      "file": "props/tools/cocktail_pick_ring_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [7, 86],
+      "anchor": [0.5, 1.0],
+      "pivot": [3, 86],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02; upright, its pivot the tip",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_blender_idle",
+      "file": "props/tools/blender_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [273, 273],
+      "anchor": [0.5, 0.985],
+      "hit": [78, 4, 123, 265],
+      "pivot": [83, 33],
+      "liquid": [[108, 50], [165, 50], [165, 139], [108, 139]],
+      "surface": [108, 47, 57, 6],
+      "state": "idle",
+      "source": "supplied by the user (D023), 2026-12-02; its jar is the top 163 px (lifted to pour), its pivot the spout; the Vitamix brand and English control labels are baked in: review (ASSET_SPEC)",
       "license": "temporary test art, not for release"
     }
   ],

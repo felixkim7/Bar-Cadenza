@@ -137,17 +137,22 @@ class PreparationEvent(Record):
     stir: StirMetrics | None = None  # stirring (T016)
     ice: Literal["big", "small", "crushed"] | None = None  # adding ice: which (T017)
     source_id: ID | None = None  # straining: the vessel it came from (T017, D031)
-    dilution_ul: int | None = Field(default=None, ge=0)  # shaking or stirring: water melted
+    dilution_ul: int | None = Field(default=None, ge=0)  # shaking, stirring, blending: melted
+    presses: int | None = Field(default=None, ge=0)  # muddling: presses counted (T017C)
+    pick: ID | None = None  # a garnish on a cocktail pick: which pick (T017C)
 
     @model_validator(mode="after")
     def _valid(self) -> "PreparationEvent":
         if self.end_ms < self.start_ms:
             raise ValueError("end_ms is before start_ms")
         poured = (Technique.MEASURE, Technique.TRANSFER)
-        if self.action in (*poured, Technique.GARNISH) and self.ingredient_id is None:
+        placed = (Technique.GARNISH, Technique.DROP)
+        if self.action in (*poured, *placed) and self.ingredient_id is None:
             raise ValueError(f"a {self.action} event needs ingredient_id")
-        if self.action is Technique.GARNISH and self.vessel_id is None:
-            raise ValueError("a garnish event needs vessel_id")
+        if self.action in (*placed, Technique.MUDDLE, Technique.BLEND) and self.vessel_id is None:
+            raise ValueError(f"a {self.action} event needs vessel_id")
+        if self.action is Technique.MUDDLE and self.presses is None:
+            raise ValueError("a muddle event needs presses")
         if self.action in poured and self.amount_ul is None:
             raise ValueError(f"a {self.action} event needs amount_ul")
         if self.action is Technique.ADD_ICE and None in (self.ice, self.amount_ul, self.vessel_id):
@@ -162,7 +167,7 @@ class PreparationEvent(Record):
 class Consumption:
     """What a drink used up, served or discarded (T020), for the economy (T031): µl that left
     each bottle (what landed plus what spilled, the jigger's included), µl of ice by kind,
-    the garnishes and the glass."""
+    the garnishes (on the glass and dropped in, T017C) and the glass."""
 
     ingredients: dict[str, int]
     ice: dict[str, int]
@@ -203,8 +208,13 @@ class Drink:
         return [e.ingredient_id for e in self.events if e.action is Technique.GARNISH]
 
     @property
+    def dropped(self) -> list[str]:
+        """The garnish pieces dropped into the drink's vessels, in order (T017C)."""
+        return [e.ingredient_id for e in self.events if e.action is Technique.DROP]
+
+    @property
     def dilution_ul(self) -> int:
-        """Water melted into the drink by shaking or stirring it with ice (T017)."""
+        """Water melted into the drink by shaking, stirring or blending it with ice (T017)."""
         return sum(e.dilution_ul or 0 for e in self.events)
 
     @property
@@ -218,7 +228,8 @@ class Drink:
                 poured[e.ingredient_id] += e.amount_ul + (e.spilled_ul or 0)
             elif e.action is Technique.ADD_ICE:
                 ice[e.ice] += e.amount_ul
-        return Consumption(dict(poured), dict(ice), tuple(self.garnishes), self.glass_id)
+        garnishes = (*self.garnishes, *self.dropped)
+        return Consumption(dict(poured), dict(ice), garnishes, self.glass_id)
 
     @property
     def spills(self) -> dict[str, int]:

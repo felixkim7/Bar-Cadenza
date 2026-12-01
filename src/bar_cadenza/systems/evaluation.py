@@ -13,20 +13,28 @@ show it. Tolerances and costs are balance data (content/catalog/balance.json, pr
 until calibrated, O009). Everything comes from recorded amounts and game time, so the same
 drink scores the same at any frame rate.
 
+Muddled drinks (T017C) are judged on the pieces dropped in (each of the recipe's, as many
+as it says) and the presses on them; blended drinks on their method and slush (melted ice,
+like a shake's dilution). Pieces dropped into a drink that does not call for them cost a
+little and add their flavours.
+
 Not judged yet: how a shake looked (pattern, levels, strength: with the levels of T032),
-stirring speed and reversals, the order of the steps, and brands.
+stirring speed and reversals, which pick a garnish is on, the order of the steps, and
+brands.
 """
 
+from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from bar_cadenza.domain.catalogue import Balance, Catalogue, RecipeDefinition, Technique
 from bar_cadenza.domain.encounter import Drink, Order, Outcome, PreparationEvent
 
-MIXING = (Technique.SHAKE, Technique.STIR)
+MIXING = (Technique.SHAKE, Technique.STIR, Technique.BLEND)
 POURED = (Technique.MEASURE, Technique.TRANSFER)
-MIXED_IN = ("shaker", "mixing_glass")  # what stays in these never reaches the guest
-UNFINISHED = ("missing", "not_mixed")
+MIXED_IN = ("shaker", "mixing_glass", "blender")  # what stays in these never reaches the guest
+UNFINISHED = ("missing", "not_mixed", "missing_piece", "not_muddled")
+SERVED_UP = ("none", "mixing_only", "blended")  # no ice put in the glass
 
 
 @dataclass(frozen=True)
@@ -52,8 +60,8 @@ class Evaluation:
 
 
 def mixed_ms(drink: Drink | None, technique: Technique | None = None) -> int:
-    """How long the drink was shaken and stirred (actually shaking or going round), or only
-    `technique`."""
+    """How long the drink was shaken, stirred and blended (actually shaking or going round,
+    or the switch held), or only `technique`."""
     events = drink.events if drink else ()
     return sum(
         e.shake.active_ms if e.shake else e.stir.active_ms if e.stir else e.end_ms - e.start_ms
@@ -127,14 +135,21 @@ def _craft(b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order) -> 
         cost = _capped(b.left_per_ml * (left - b.left_grace_ul) / 1000, b.left_max)
         yield Finding("craft", "left_behind", cost, {"vessel": vessel, "ml": _ml(left)})
 
+    yield from _pieces(b, recipe, drink, events)
+
     # how it was mixed
     mixes = events(lambda e: e.action in MIXING)
     shaken = events(lambda e: e.action is Technique.SHAKE)
+    blended = events(lambda e: e.action is Technique.BLEND)
     wants = next((t for t in MIXING if t in recipe.steps), None)
     if shaken and wants is not Technique.SHAKE:
         yield Finding("craft", "shaken_instead", b.wrong_method, {}, shaken)
+    elif blended and wants is not Technique.BLEND:
+        yield Finding("craft", "blended_instead", b.wrong_method, {}, blended)
     elif mixes and not shaken and wants is Technique.SHAKE:
         yield Finding("craft", "stirred_instead", b.wrong_method, {}, mixes)
+    elif mixes and not blended and wants is Technique.BLEND:
+        yield Finding("craft", "not_blended", b.wrong_method, {}, mixes)
     if wants and (ms := mixed_ms(drink)) < b.min_mix_ms:
         values = {"seconds": round(ms / 1000, 1), "need": round(b.min_mix_ms / 1000, 1)}
         yield Finding("craft", "not_mixed", 0, values, mixes)
@@ -142,13 +157,17 @@ def _craft(b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order) -> 
         yield Finding("craft", "no_ice", b.no_ice, {}, mixes)
     elif wants:
         share = drink.dilution_ul / max(sum(added.values()), 1)
-        least = b.min_dilution_shaken if wants is Technique.SHAKE else b.min_dilution_stirred
+        least = {
+            Technique.SHAKE: b.min_dilution_shaken,
+            Technique.STIR: b.min_dilution_stirred,
+            Technique.BLEND: b.min_dilution_blended,
+        }[wants]
         if share < least:
             yield Finding("craft", "under_diluted", b.under_diluted, {"share": round(share * 100)})
 
     # the glass: ice, the glass itself, the garnish
     iced = events(lambda e: e.action is Technique.ADD_ICE and e.vessel_id == drink.glass_id)
-    if iced and recipe.ice in ("none", "mixing_only"):
+    if iced and recipe.ice in SERVED_UP:
         yield Finding("craft", "ice_served_up", b.ice_served_up, {}, iced)
     elif not iced and recipe.ice in ("cubes", "crushed"):
         yield Finding("craft", "no_ice_in_glass", b.no_ice_in_glass)
@@ -163,6 +182,37 @@ def _craft(b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order) -> 
             yield Finding("craft", "wrong_garnish", b.wrong_garnish, {"garnish": garnish}, on)
 
 
+def _pieces(b: Balance, recipe: RecipeDefinition, drink: Drink, events) -> Iterator[Finding]:
+    """The garnish pieces dropped into the drink (T017C): each the recipe muddles, as many
+    as it says, pressed enough and not too much; and any it does not call for."""
+    dropped = Counter(drink.dropped)
+
+    def into(g: str) -> tuple[str, ...]:
+        return events(lambda e: e.action is Technique.DROP and e.ingredient_id == g)
+
+    for g, want in recipe.muddled.items():
+        got = dropped.get(g, 0)
+        values = {"garnish": g, "n": got, "need": want}
+        if not got:
+            yield Finding("craft", "missing_piece", 0, values)
+        elif got != want:
+            cost = _capped(b.piece_off * abs(got - want), b.extra_max)
+            yield Finding("craft", "pieces_off", cost, values, into(g))
+    for g, got in dropped.items():
+        if g not in recipe.muddled:
+            cost = _capped(b.piece_off * got, b.extra_max)
+            yield Finding("craft", "extra_piece", cost, {"garnish": g, "n": got}, into(g))
+    if not recipe.muddled:
+        return
+    presses = sum(e.presses or 0 for e in drink.events if e.action is Technique.MUDDLE)
+    muddles = events(lambda e: e.action is Technique.MUDDLE)
+    if presses < b.min_muddle_presses:
+        values = {"n": presses, "need": b.min_muddle_presses}
+        yield Finding("craft", "not_muddled", 0, values, muddles)
+    elif presses > b.max_muddle_presses:
+        yield Finding("craft", "over_muddled", b.over_muddled, {"n": presses}, muddles)
+
+
 def _fit(
     catalogue: Catalogue, b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order
 ) -> Iterator[Finding]:
@@ -172,22 +222,25 @@ def _fit(
         values = {"recipe": recipe.recipe_id, "ordered": order.recipe_id}
         yield Finding("fit", "wrong_recipe", b.wrong_recipe, values)
     for iid in said.avoid:
-        if iid in added or iid in drink.garnishes:
+        if iid in added or iid in drink.garnishes or iid in drink.dropped:
             used = events(lambda e, i=iid: e.ingredient_id == i)
             yield Finding("fit", "avoided", b.avoided, {"ingredient": iid}, used)
     if order.kind == "named":
         return  # the guest chose the drink; only what they said to avoid counts
-    # The drink's flavours: the recipe's, and those of anything else in it to taste.
+    # The drink's flavours: the recipe's, and those of anything else in it to taste (pieces
+    # dropped in that it does not muddle too, T017C).
     noticed = {iid for iid, ul in added.items() if ul >= b.noticeable_ul}
     from_extras: dict[str, list[str]] = {}
-    for iid in sorted(noticed - targets(recipe, order).keys()):
+    pieces = set(drink.dropped) - recipe.muddled.keys()
+    for iid in [*sorted(noticed - targets(recipe, order).keys()), *sorted(pieces)]:
         for tag in catalogue.ingredients[iid].flavor_tags:
             from_extras.setdefault(tag, []).append(iid)
     flavors = {*recipe.flavor_tags, *from_extras}
     for tag in said.dislikes:
         if tag in flavors:
             extras = from_extras.get(tag, ())
-            used = events(lambda e, x=extras: e.action in POURED and e.ingredient_id in x)
+            put = (*POURED, Technique.DROP)
+            used = events(lambda e, x=extras: e.action in put and e.ingredient_id in x)
             yield Finding("fit", "disliked", b.disliked, {"flavor": tag}, used)
     if said.favorite_spirits and not noticed & set(said.favorite_spirits):
         values = {"spirits": said.favorite_spirits}

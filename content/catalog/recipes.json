@@ -154,6 +154,146 @@
       "flavor_tags": ["sour", "citrus", "refreshing", "dry"],
       "unlock_level": 1,
       "provenance": "Provisional house spec (T012): built over ice and topped with soda. Commonly dated to the 1880s; not checked against primary sources."
+    },
+    {
+      "recipe_id": "mojito",
+      "name": {"en": "Mojito", "ko": "모히토"},
+      "ingredients": [
+        {"ingredient_id": "white_rum", "volume_ul": 60000},
+        {"ingredient_id": "lime_juice", "volume_ul": 25000},
+        {"ingredient_id": "simple_syrup", "volume_ul": 20000},
+        {"ingredient_id": "soda_water", "volume_ul": 60000}
+      ],
+      "method": "build",
+      "steps": ["muddle", "measure", "add_ice", "stir", "garnish", "serve"],
+      "glass_id": "highball",
+      "ice": "crushed",
+      "garnish_id": "mint_sprig",
+      "muddled": {"mint_sprig": 1},
+      "flavor_tags": ["sweet", "sour", "herbal", "refreshing"],
+      "unlock_level": 1,
+      "provenance": "Provisional house spec (T017C) after commonly published proportions; not checked against primary sources. Mint muddled in the glass with the lime and syrup, then built over crushed ice."
+    },
+    {
+      "recipe_id": "caipirinha",
+      "name": {"en": "Caipirinha", "ko": "카이피리냐"},
+      "ingredients": [
+        {"ingredient_id": "cachaca", "volume_ul": 60000},
+        {"ingredient_id": "simple_syrup", "volume_ul": 20000}
+      ],
+      "method": "build",
+      "steps": ["muddle", "measure", "add_ice", "stir", "serve"],
+      "glass_id": "rocks",
+      "ice": "crushed",
+      "muddled": {"lime_wedge": 4},
+      "flavor_tags": ["sour", "sweet", "strong"],
+      "unlock_level": 2,
+      "provenance": "Provisional house spec (T017C) after commonly published proportions; not checked against primary sources. Half a lime in four wedges, muddled in the glass; syrup in place of sugar."
+    },
+    {
+      "recipe_id": "pina_colada",
+      "name": {"en": "Piña Colada", "ko": "피냐 콜라다"},
+      "ingredients": [
+        {"ingredient_id": "white_rum", "volume_ul": 60000},
+        {"ingredient_id": "cream_of_coconut", "volume_ul": 45000},
+        {"ingredient_id": "pineapple_juice", "volume_ul": 90000}
+      ],
+      "method": "blend",
+      "steps": ["measure", "add_ice", "blend", "strain", "garnish", "serve"],
+      "glass_id": "hurricane",
+      "ice": "blended",
+      "garnish_id": "pineapple_wedge",
+      "flavor_tags": ["sweet", "creamy", "fruity"],
+      "unlock_level": 1,
+      "provenance": "Provisional house spec (T017C) after commonly published proportions; not checked against primary sources."
+    },
+    {
+      "recipe_id": "frozen_daiquiri",
+      "name": {"en": "Frozen Daiquiri", "ko": "프로즌 다이키리"},
+      "ingredients": [
+        {"ingredient_id": "white_rum", "volume_ul": 60000},
+        {"ingredient_id": "lime_juice", "volume_ul": 25000},
+        {"ingredient_id": "simple_syrup", "volume_ul": 20000}
+      ],
+      "method": "blend",
+      "steps": ["measure", "add_ice", "blend", "strain", "garnish", "serve"],
+      "glass_id": "margarita",
+      "ice": "blended",
+      "garnish_id": "lime_wedge",
+      "flavor_tags": ["sour", "citrus", "refreshing"],
+      "unlock_level": 2,
+      "provenance": "Provisional house spec (T017C) after commonly published proportions; not checked against primary sources."
+    },
+    {
+      "recipe_id": "margarita",
+      "name": {"en": "Margarita", "ko": "마르가리타"},
+      "ingredients": [
+        {"ingredient_id": "tequila", "volume_ul": 50000},
+        {"ingredient_id": "orange_liqueur", "volume_ul": 25000},
+        {"ingredient_id": "lime_juice", "volume_ul": 25000}
+      ],
+      "method": "shake",
+      "steps": ["garnish", "measure", "add_ice", "shake", "strain", "serve"],
+      "glass_id": "margarita",
+      "ice": "mixing_only",
+      "garnish_id": "salt_rim",
+      "flavor_tags": ["sour", "citrus"],
+      "unlock_level": 1,
+      "provenance": "Provisional house spec (T017C) after commonly published proportions; not checked against primary sources. Served up, the glass's rim salted first."
+    },
+    {
+      "recipe_id": "lemon_drop",
+      "name": {"en": "Lemon Drop", "ko": "레몬 드롭"},
+      "ingredients": [
+        {"ingredient_id": "vodka", "volume_ul": 45000},
+        {"ingredient_id": "orange_liqueur", "volume_ul": 15000},
+        {"ingredient_id": "lemon_juice", "volume_ul": 30000},
+        {"ingredient_id": "simple_syrup", "volume_ul": 15000}
+      ],
+      "method": "shake",
+      "steps": ["garnish", "measure", "add_ice", "shake", "strain", "serve"],
+      "glass_id": "martini",
+      "ice": "mixing_only",
+      "garnish_id": "sugar_rim",
+      "flavor_tags": ["sweet", "sour", "citrus"],
+      "unlock_level": 2,
+      "provenance": "Provisional house spec (T017C) after commonly published proportions; not checked against primary sources."
+    },
+    {
+      "recipe_id": "bloody_mary",
+      "name": {"en": "Bloody Mary", "ko": "블러디 메리"},
+      "ingredients": [
+        {"ingredient_id": "vodka", "volume_ul": 45000},
+        {"ingredient_id": "tomato_juice", "volume_ul": 90000},
+        {"ingredient_id": "lemon_juice", "volume_ul": 15000},
+        {"ingredient_id": "worcestershire_sauce", "volume_ul": 2000},
+        {"ingredient_id": "tabasco", "volume_ul": 2000},
+        {"ingredient_id": "black_pepper", "volume_ul": 1000}
+      ],
+      "method": "build",
+      "steps": ["measure", "add_ice", "stir", "garnish", "serve"],
+      "glass_id": "highball",
+      "ice": "cubes",
+      "garnish_id": "celery_stalk",
+      "flavor_tags": ["savory", "spicy", "sour"],
+      "unlock_level": 2,
+      "provenance": "Provisional house spec (T017C) after commonly published proportions; not checked against primary sources."
+    },
+    {
+      "recipe_id": "gin_and_tonic",
+      "name": {"en": "Gin and Tonic", "ko": "진 토닉"},
+      "ingredients": [
+        {"ingredient_id": "gin", "volume_ul": 50000},
+        {"ingredient_id": "tonic_water", "volume_ul": 150000}
+      ],
+      "method": "build",
+      "steps": ["add_ice", "measure", "garnish", "serve"],
+      "glass_id": "highball",
+      "ice": "cubes",
+      "garnish_id": "cucumber_ribbon",
+      "flavor_tags": ["bitter", "herbal", "refreshing"],
+      "unlock_level": 1,
+      "provenance": "Provisional house spec (T017C) after commonly published proportions; not checked against primary sources."
     }
   ]
 }

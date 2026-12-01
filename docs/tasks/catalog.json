@@ -287,6 +287,21 @@
       "file": "docs/tasks/T020.md"
     },
     {
+      "id": "T017C",
+      "phase": "P3",
+      "title": "Muddling, blending and cocktail picks",
+      "dependencies": [
+        "T017B",
+        "T019",
+        "T020"
+      ],
+      "requirements": [
+        "R011",
+        "R013"
+      ],
+      "file": "docs/tasks/T017C.md"
+    },
+    {
       "id": "T021",
       "phase": "P4",
       "title": "Continuous-time chat during busy actions",

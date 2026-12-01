@@ -3,7 +3,9 @@
 Manipulable props, by folder:
 
 - `glasses/`: glassware, `glass_<style>_<state>.png` (glass_coupe_empty.png).
-- `ingredients/`: bottles, `bottle_<brand>_<product>_idle.png` from the label, in lowercase ASCII (bottle_bombay_sapphire_idle.png, bottle_1800_reposado_tequila_idle.png). The game's gin is bottle_tanqueray_no_ten_idle.png for now.
+- `ingredients/`: bottles, `bottle_<brand>_<product>_idle.png` from the label, in lowercase ASCII (bottle_bombay_sapphire_idle.png, bottle_1800_reposado_tequila_idle.png). The game's gin is bottle_tanqueray_no_ten_idle.png for now. House juices and syrups in pourer bottles are `pourer_<contents>_idle.png` (pourer_lemon_juice_idle.png; pourer_amber_idle.png's contents are not assigned yet).
 - `tools/`: bar tools, `<tool>_idle.png` (jigger_idle.png, shaker_idle.png: the whole shaker, used while shaking) and a tool's parts as `<tool>_<part>_idle.png` (shaker_tin_idle.png, shaker_strainer_idle.png, shaker_cap_idle.png: the open tin and its top on the counter; mixing_glass_idle.png, spoon_holder_idle.png and bar_spoon_idle.png, the spoon lying flat with its bowl on the left).
+
+- `ice/`: ice for inside vessels (T017): ice_cube_big.png, ice_cube_small_1.png to _3.png, ice_crushed.png (a seamless tile). The ice scoop, ice tongs and julep strainer go in `tools/` (ice_scoop_idle.png, ice_tongs_idle.png, julep_strainer_idle.png).
 
 Follow docs/ASSET_SPEC.md. Every image the game uses has a record in assets/manifest.json (source, license, approval); a bottle needs one, with its mouth measured, before it can be poured.

@@ -106,5 +106,18 @@
   "bar.look_down": "아래 보기 (↓)",
   "bar.report_stirred": "스터",
   "bar.turns": "{n}바퀴",
-  "bar.turn": "{n}바퀴"
+  "bar.turn": "{n}바퀴",
+  "bar.ice.big": "큰 얼음",
+  "bar.ice.small": "작은 얼음",
+  "bar.ice.crushed": "간 얼음",
+  "bar.ice_in_hand": "{ice}: 셰이커, 믹싱 글라스나 잔을 누르세요.",
+  "bar.ice_added": "{ice} → {vessel}",
+  "bar.ice_where": "얼음은 셰이커, 믹싱 글라스나 잔에 넣습니다.",
+  "bar.ice_full": "얼음을 더 넣을 자리가 없습니다.",
+  "bar.strain_picked": "{vessel}: 잔을 누른 뒤 누른 채 걸러 따르세요.",
+  "bar.strain_where": "잔에 걸러 따르세요.",
+  "bar.strain_first": "먼저 음료를 잔에 걸러 따르세요.",
+  "bar.hold.strain": "누른 채 걸러 따르기",
+  "bar.click.strain": "눌러서 거르기",
+  "bar.report_melted": "녹은 얼음"
 }

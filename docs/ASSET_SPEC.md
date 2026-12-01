@@ -39,6 +39,9 @@ Supply each image at no less than 2× its logical display size; larger is fine. 
 | Shaker | 64×160 | 128×320 or larger, 2:5 | |
 | Jigger | 38×70 | 6:11 | |
 | Work station (T017, `bg_well`) | 1280×720 | 2560×1440 | Opaque; looking down at about 45° under the bar top; anchor top-left. |
+| Ice scoop, tongs (T017) | 110×45, 110×30 | 220×90, 220×60 | Side view, working end on the left (pivot there: they tip it down into a vessel). |
+| Julep strainer (T017) | 100×35 | 200×70 | Side view; sits in the mixing glass's rim (pivot) when it strains. |
+| Ice (T017) | big cube 35×35, small cube 18×18, crushed 128×128 | 70×70, 36×36, 256×256 | Clear or translucent; three small-cube variants; crushed is a seamless tile. Laid out in code inside see-through vessels. |
 
 ### Anchors
 - **Room:** top-left (0, 0).

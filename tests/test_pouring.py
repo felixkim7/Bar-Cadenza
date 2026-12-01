@@ -325,7 +325,7 @@ def test_an_overflow_runs_down_the_vessel_and_leaves_a_puddle_until_serving(new_
     assert bar.spilled_shown_ul("jigger", now) == 10_000  # the puddle stays
     click_button(app, "finish")
     click(app, "vessel:jigger")
-    click(app, "vessel:shaker")
+    click(app, "vessel:glass")
     click_button(app, "finish")
     click_button(app, "serve")
     assert bar.spilled_shown_ul("jigger", app.sim.sim_ns) == 0  # wiped when served

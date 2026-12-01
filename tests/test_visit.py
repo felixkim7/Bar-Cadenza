@@ -7,6 +7,7 @@ import socket
 
 import pygame
 import pytest
+from conftest import strain, strain_in_game
 
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
@@ -77,14 +78,15 @@ def shake(visit, now, seconds, at=(790, 500), serve=False) -> int:
 
 def make(visit, recipe_id, now=0, ingredients=None, shake_s=3.5) -> Outcome:
     """Choose `recipe_id`, pour its first `ingredients` (default all) at their recipe
-    volumes into the shaker, shake for `shake_s` seconds, then serve."""
+    volumes into the shaker, shake for `shake_s` seconds, strain it into the glass, then
+    serve."""
     while visit.recipe_id != recipe_id:
         visit.next_recipe()
     for item in visit.recipe.ingredients[:ingredients]:
         now = pour(visit, item.ingredient_id, item.volume_ul, now)
     if shake_s:
         now = shake(visit, now, shake_s)
-    return visit.serve(now)
+    return visit.serve(strain(visit, now))
 
 
 def talk(visit, now=0) -> str:
@@ -112,7 +114,8 @@ def test_a_full_visit_plays_in_each_language(catalogue, lang):
     assert v.encounter.phase is Phase.VISITING
     actions = [e.action for e in v.drink.events]
     poured = [Technique.MEASURE, Technique.TRANSFER] * 3
-    assert actions == [*poured, Technique.SHAKE, Technique.SERVE]
+    strained = [Technique.STRAIN] * 3  # each ingredient, shaker to glass (D031)
+    assert actions == [*poured, Technique.SHAKE, *strained, Technique.SERVE]
     assert v.drink.additions == {i.ingredient_id: i.volume_ul for i in v.recipe.ingredients}
 
     after = [talk(v, 20 * S) for _ in script.after_serving]  # talk goes on after serving
@@ -156,12 +159,16 @@ def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalo
     pour(v, "gin", 1_000)
     with pytest.raises(InvalidTransition):
         v.next_recipe()  # the drink is started (discard comes with T020)
-    now = shake(v, 0, 4, serve=True)
+    v.pick_bottle("gin")
+    v.aim("glass", 0)
+    v.start_pour(0)
+    v.end_pour(S // 20)  # a little straight into the glass, so there is something to serve
+    now = shake(v, S, 4, serve=True)
     v.serve(now)  # serving sets the shaker down and records the shake
     assert v.drink.state is DrinkState.SERVED and not v.mixing
     shaken = v.drink.events[-2].shake
     assert v.mixed_ms(now) == shaken.active_ms > MIN_MIX_MS
-    assert v.shaker_top.strainer.on and not v.shaker_top.cap.on  # only the cap came off
+    assert v.shaker_top.is_closed(now)  # serving hands over the glass, nothing else (D031)
     after = [
         v.start_pour,
         lambda now: v.start_shake(now, (0, 0)),
@@ -301,6 +308,9 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
     }
     shake_in_game(app, 3.5)
     assert bar.notice == "bar.shaken"
+    click(app, "serve")
+    assert bar.notice == "bar.strain_first" and not bar.visit.served
+    strain_in_game(app)
     click(app, "serve")
     assert bar.visit.outcome is Outcome.PLEASED and bar.notice == "bar.served"
     app.frame([], 0)  # draws the served glass label and her mood

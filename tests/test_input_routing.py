@@ -2,6 +2,7 @@
 
 import pygame
 import pytest
+from conftest import strain_in_game
 
 from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.domain.encounter import DrinkState, InputContext, Talk
@@ -161,6 +162,7 @@ def test_time_runs_while_typing_mixing_and_waiting_and_talk_spans_mixing_and_ser
     # shaking: from the first turn (t0) to the last (the 17th position, 1.6 s later)
     assert scene.visit.mixed_ms(bar.sim.sim_ns) == 1_600 and scene.router.captured is None
     assert scene.notice == "bar.shaken"
+    strain_in_game(bar)
     click(bar, "serve")
     assert scene.visit.drink.state is DrinkState.SERVED and scene.notice == "bar.served"
     bar.frame([text("또"), key(pygame.K_RETURN)], 0)  # talk continues after serving

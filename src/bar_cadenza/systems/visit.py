@@ -11,8 +11,13 @@ shakes it (T015, B016, systems/shaking.py), whatever the recipe says, once its s
 and cap are on (D029): the shaker is closed to shake and open to pour into, and serving
 takes its cap off. With the bar spoon picked, holding the mixing glass or the glass and
 circling the pointer around it stirs it (T016, B017, systems/stirring.py); let go, the
-spoon goes back. Serving pours the shaker and the mixing glass into the glass. The
-reaction is a simple check until the evaluation of T019.
+spoon goes back. Ice (T017, D031, systems/ice.py) comes from the ice well: a big cube
+with the tongs or a scoop of small cubes or crushed ice, put into the shaker (while open),
+the mixing glass or the glass; shaking or stirring with ice melts water into the drink.
+Straining is its own step (D031): pick the shaker (its cap comes off, its strainer stays on)
+or the mixing glass (a julep strainer goes on), then the glass, and hold to pour; the ice
+stays behind. Serving hands over the glass. The reaction is a simple check until the
+evaluation of T019.
 """
 
 from dataclasses import dataclass
@@ -36,7 +41,15 @@ from bar_cadenza.domain.encounter import (
     VisitRecord,
 )
 from bar_cadenza.domain.session import Language
-from bar_cadenza.systems.pouring import JIGGER_UL, MIXING_GLASS_UL, TIN_UL, Pour, Vessel
+from bar_cadenza.systems.ice import ICE_UL, ICED, IceKind, add_ice, dilute
+from bar_cadenza.systems.pouring import (
+    JIGGER_UL,
+    MIXING_GLASS_UL,
+    TIN_UL,
+    Pour,
+    Strain,
+    Vessel,
+)
 from bar_cadenza.systems.shaking import Shake, ShakerTop
 from bar_cadenza.systems.stirring import Stir
 
@@ -48,7 +61,7 @@ LEVEL = 1  # ponytail: fixed until levels exist (T032); recipes above it stay lo
 MIN_MIX_MS = 3_000
 MIXING = (Technique.SHAKE, Technique.STIR)
 STIRRED_IN = ("mixing_glass", "glass")  # the spoon goes into these
-SERVED_FROM = ("shaker", "mixing_glass")  # serving pours these into the glass
+STRAINED_FROM = ("shaker", "mixing_glass")  # strained into the glass (D031)
 
 
 def script_for_shift(catalogue: Catalogue, shift: int) -> VisitScript:
@@ -129,9 +142,11 @@ class Visit:
         self.stirring: str | None = None  # which one
         self.spoon = False  # the bar spoon is picked, to stir with
         self.bottle: str | None = None  # the picked bottle (an ingredient ID)
+        self.ice: IceKind | None = None  # the tongs or scoop in hand, with this ice (T017)
+        self.source: str | None = None  # the vessel picked to strain from (D031)
         self.tipping = False  # the full jigger is picked up, to tip into a vessel
         self.target: str | None = None  # the vessel poured into: the pour view is open
-        self.pour: Pour | None = None
+        self.pour: Pour | Strain | None = None
         self.vessels = {
             "jigger": Vessel("jigger", JIGGER_UL),
             "shaker": Vessel("shaker", TIN_UL),
@@ -218,6 +233,7 @@ class Visit:
         if not self.gone:
             self._guest_says(self.script.farewell)
             self.shake = self.stir = self.pour = self.target = None  # nobody waits
+            self.put_down()
             self.encounter.move(Phase.DEPARTING)
             self.encounter.move(Phase.CLOSED)
         return self.record
@@ -247,7 +263,7 @@ class Visit:
         events = self.drink.events if self.drink else []
         spilled = [(e.ingredient_id, e.spilled_ul) for e in events if e.vessel_id == into.vessel_id]
         if self.pour and self.pour.vessel is into:
-            spilled.append((self.pour.ingredient_id, self.pour.spilled_ul))
+            spilled += self.pour.spills.items()
         for ingredient_id, ul in spilled:
             if ul:
                 totals[ingredient_id] = totals.get(ingredient_id, 0) + ul
@@ -267,44 +283,113 @@ class Visit:
         if self.pouring:
             return  # both hands are on the pour
         same = ingredient_id == self.bottle and self.target is None
-        self.bottle, self.tipping, self.spoon = None if same else ingredient_id, False, False
+        self.put_down()
+        self.bottle = None if same else ingredient_id
 
     def pick_jigger(self) -> bool:
         """Pick up the jigger to tip it into a vessel; False if it is empty."""
         self._check_open()
         if not self.vessels["jigger"].total_ul:
             return False
-        self.bottle, self.tipping, self.spoon = None, True, False
+        self.put_down()
+        self.tipping = True
         return True
 
     def pick_spoon(self) -> None:
         """Pick the bar spoon to stir with (picking it again puts it back)."""
         self._check_open()
         if not self.pouring:
-            self.spoon, self.bottle, self.tipping = not self.spoon, None, False
+            spoon = not self.spoon
+            self.put_down()
+            self.spoon = spoon
 
     def put_down(self) -> None:
-        self.bottle, self.tipping, self.spoon = None, False, False
+        self.bottle = self.ice = self.source = None
+        self.tipping = self.spoon = False
+
+    def pick_ice(self, kind: IceKind) -> None:
+        """Take the tongs with a big cube, or the scoop with small cubes or crushed ice; it
+        stays in hand, so each vessel clicked gets one more (T017)."""
+        self._check_open()
+        if kind not in ICE_UL:
+            raise ValueError(f"unknown ice {kind!r}")
+        if not self.pouring:
+            self.put_down()
+            self.ice = kind
+
+    def add_ice(self, vessel: str, now_ns: int) -> bool:
+        """Put the ice in hand into `vessel` (the shaker only while open); False if there is
+        no room for it. Recorded as it goes in."""
+        self._check_open()
+        if self.ice is None or vessel not in ICED:
+            raise InvalidTransition("no ice in hand, or not where ice goes")
+        if not self.can_pour_into(vessel, now_ns):
+            raise InvalidTransition("the shaker is closed")
+        into = self.vessels[vessel]
+        if not add_ice(into, self.ice):
+            return False
+        self._assemble(now_ns)
+        ms = now_ns // NS_PER_MS
+        self._record(
+            Technique.ADD_ICE, ms, ms, amount=ICE_UL[self.ice], vessel=into.vessel_id, ice=self.ice
+        )
+        return True
+
+    def can_strain(self, vessel: str) -> bool:
+        """`vessel` holds a drink to strain, and is not being shaken or stirred."""
+        return vessel in STRAINED_FROM and bool(self.vessels[vessel].total_ul) and not self.mixing
+
+    def pick_source(self, vessel: str, now_ns: int) -> None:
+        """Pick the shaker or the mixing glass to strain into the glass (D031): the shaker's
+        cap comes off (or its strainer goes on); the mixing glass takes a julep strainer.
+        Picking it again puts it down."""
+        self._check_open()
+        if not self.can_strain(vessel):
+            raise InvalidTransition("nothing to strain")
+        if self.pouring:
+            return
+        same = vessel == self.source
+        self.put_down()
+        if not same:
+            self.source = vessel
+            if vessel == "shaker":
+                self.shaker_top.strain(now_ns)
 
     def aim(self, vessel: str, now_ns: int) -> None:
         """Bring the picked bottle to `vessel` (any vessel on the counter, the shaker only
-        while open): the pour view."""
+        while open), or the vessel picked to strain to the glass: the pour view."""
         self._check_open()
-        if self.bottle is None:
+        if self.source is not None:
+            if vessel != "glass":
+                raise InvalidTransition("strain into the glass")
+        elif self.bottle is None:
             raise InvalidTransition("no bottle is picked")
-        if not self.can_pour_into(vessel, now_ns):
+        elif not self.can_pour_into(vessel, now_ns):
             raise InvalidTransition("the shaker is closed")
         self.target = vessel
 
     def start_pour(self, now_ns: int) -> bool:
         """Tilt the bottle over the target and pour; False outside the pour view."""
         self._check_open()
-        if self.bottle is None or self.target is None:
+        if (self.bottle is None and self.source is None) or self.target is None:
             return False
+        if self.source and not self.shaker_ready(now_ns):
+            return False  # the shaker's cap is still coming off
         if not self.pouring:
-            self._assemble(now_ns)
-            self.pour = Pour(self.bottle, self.vessels[self.target], now_ns)
+            into = self.vessels[self.target]
+            if self.source:  # the drink stays as mixed
+                self.pour = Strain(self.vessels[self.source], into, now_ns)
+            else:
+                self._assemble(now_ns)
+                self.pour = Pour(self.bottle, into, now_ns)
         return True
+
+    def shaker_ready(self, now_ns: int) -> bool:
+        """The shaker can be strained from: its strainer on, its cap off."""
+        top = self.shaker_top
+        return self.source != "shaker" or (
+            top.strainer.on and not top.cap.on and not top.moving(now_ns)
+        )
 
     def end_pour(self, now_ns: int) -> int:
         """Set the bottle upright and record what landed; returns the µl spilled."""
@@ -312,11 +397,19 @@ class Visit:
             return 0
         pour, self.pour = self.pour, None
         pour.update(now_ns)
-        if pour.poured_ul:
+        start, end = pour.start_ns // NS_PER_MS, now_ns // NS_PER_MS
+        if isinstance(pour, Strain):  # each ingredient (and water) that left, as it landed
+            for iid, out in pour.out.items():
+                spilled = pour.spills.get(iid, 0)
+                into, source = pour.vessel.vessel_id, pour.source.vessel_id
+                self._record(
+                    Technique.STRAIN, start, end, iid, out - spilled, spilled, into, source=source
+                )
+        elif pour.poured_ul:
             self._record(
                 Technique.MEASURE,
-                pour.start_ns // NS_PER_MS,
-                now_ns // NS_PER_MS,
+                start,
+                end,
                 pour.ingredient_id,
                 pour.landed_ul,
                 spilled=pour.spilled_ul,
@@ -329,7 +422,7 @@ class Visit:
         self.end_pour(now_ns)
         was_open, self.target = self.target is not None, None
         if was_open:
-            self.bottle = None
+            self.bottle = self.source = None
         return was_open
 
     def tip(self, vessel: str, now_ns: int) -> int:
@@ -359,12 +452,16 @@ class Visit:
 
     def close_shaker(self, now_ns: int) -> bool:
         """Ready to shake (D029): leave the pour view, then the strainer goes on the tin and
-        the cap on the strainer. False unless the shaker is open and not in hand."""
+        the cap on the strainer (only the cap once strained from). False unless the cap is
+        off, nothing moves and it is not in hand."""
         self._check_open()
-        if self.mixing or not self.shaker_top.is_open(now_ns):
+        top = self.shaker_top
+        if self.mixing or top.moving(now_ns) or top.cap.on:
             return False
         self.finish_pour(now_ns)
-        return self.shaker_top.close(now_ns)
+        if self.source == "shaker":
+            self.source = None
+        return top.close(now_ns)
 
     def open_shaker(self, now_ns: int) -> bool:
         """The cap comes off, then the strainer, to pour in more. False unless closed."""
@@ -396,7 +493,15 @@ class Visit:
         metrics = shake.metrics()
         if metrics.active_ms:
             start, end = shake.start_ns // NS_PER_MS, now_ns // NS_PER_MS
-            self._record(Technique.SHAKE, start, end, intensity=shake.intensity, shake=metrics)
+            water = dilute(self.vessels["shaker"], True, metrics.active_ms, shake.intensity)
+            self._record(
+                Technique.SHAKE,
+                start,
+                end,
+                intensity=shake.intensity,
+                shake=metrics,
+                dilution=water,
+            )
         self._mixed()
         return self.drink.events[-1] if metrics.active_ms else None
 
@@ -428,9 +533,16 @@ class Visit:
         metrics = stir.metrics()
         if metrics.active_ms:
             start, end = stir.start_ns // NS_PER_MS, now_ns // NS_PER_MS
-            rotations, vessel = stir.rotations, self.vessels[self.stirring].vessel_id
+            stirred = self.vessels[self.stirring]
+            water = dilute(stirred, False, metrics.active_ms)
             self._record(
-                Technique.STIR, start, end, vessel=vessel, rotations=rotations, stir=metrics
+                Technique.STIR,
+                start,
+                end,
+                vessel=stirred.vessel_id,
+                rotations=stir.rotations,
+                stir=metrics,
+                dilution=water,
             )
         self._mixed()
         return self.drink.events[-1] if metrics.active_ms else None
@@ -442,18 +554,15 @@ class Visit:
         )
 
     def serve(self, now_ns: int) -> Outcome:
-        """Hand over the drink in its glass; the guest reacts at once. Needs a drink."""
+        """Hand over the glass (D031); the guest reacts as it reaches them. Needs something
+        in the glass: a shaken or stirred drink is strained into it first."""
         self._check_open()
-        if not self.drink_ul:
-            raise InvalidTransition("nothing to serve")
+        if not self.vessels["glass"].total_ul:
+            raise InvalidTransition("nothing in the glass")
         self.finish_pour(now_ns)
         self.end_shake(now_ns)
         self.end_stir(now_ns)
-        self.shaker_top.uncap(now_ns)  # the strainer stays on to strain through (D029)
-        glass = self.vessels["glass"]
-        for vessel in SERVED_FROM:  # ponytail: the strained pour comes in T017
-            for ingredient_id, amount in self.vessels[vessel].empty().items():
-                glass.fill(ingredient_id, amount)
+        self.put_down()
         if self.drink.state is not DrinkState.READY:
             self.encounter.move_drink(DrinkState.READY)
         self._record(Technique.SERVE, now_ns // NS_PER_MS, now_ns // NS_PER_MS)
@@ -491,6 +600,9 @@ class Visit:
         shake=None,
         rotations=None,
         stir=None,
+        ice=None,
+        source=None,
+        dilution=None,
     ) -> None:
         drink = self.drink
         drink.record(
@@ -507,6 +619,9 @@ class Visit:
                 shake=shake,
                 rotations=rotations,
                 stir=stir,
+                ice=ice,
+                source_id=source,
+                dilution_ul=dilution,
             )
         )
 

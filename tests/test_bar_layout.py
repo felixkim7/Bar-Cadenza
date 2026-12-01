@@ -126,7 +126,10 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
         extra = next(i for i in longest if i not in used)
         for ul, mixed in itertools.product((99_900, 999_900), (shaken, stirred)):
             drink = SimpleNamespace(
-                additions=dict.fromkeys([*used, extra], ul), spills={extra: ul}, events=[mixed]
+                additions=dict.fromkeys([*used, extra], ul),
+                spills={extra: ul},
+                events=[mixed],
+                dilution_ul=ul,
             )
             lines = recipe_lines(app, SimpleNamespace(served=True, recipe=recipe, drink=drink))
             assert_card_fits(lines)

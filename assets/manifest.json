@@ -92,6 +92,7 @@
       "display": [61, 104],
       "anchor": [0.5, 0.95],
       "hit": [4, 6, 54, 93],
+      "pivot": [30, 8],
       "surface": [5, 8, 51, 5],
       "state": "idle",
       "source": "ChatGPT image, supplied by the user (D023)",
@@ -127,6 +128,7 @@
       "display": [64, 99],
       "anchor": [0.5, 0.996],
       "hit": [0, 0, 58, 99],
+      "pivot": [32, 4],
       "liquid": [[9, 6], [55, 6], [55, 85], [9, 85]],
       "surface": [9, 2, 46, 6],
       "state": "idle",
@@ -224,6 +226,97 @@
       "state": "empty",
       "source": "ChatGPT image, supplied by the user (D023)",
       "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_ice_scoop_idle",
+      "file": "props/tools/ice_scoop_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [110, 45],
+      "anchor": [0.5, 1.0],
+      "pivot": [14, 16],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_ice_tongs_idle",
+      "file": "props/tools/ice_tongs_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [110, 30],
+      "anchor": [0.5, 1.0],
+      "pivot": [6, 15],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_julep_strainer_idle",
+      "file": "props/tools/julep_strainer_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [100, 35],
+      "anchor": [0.5, 1.0],
+      "pivot": [28, 8],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_ice_cube_big",
+      "file": "props/ice/ice_cube_big.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [35, 35],
+      "anchor": [0.0, 0.0],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_ice_cube_small_1",
+      "file": "props/ice/ice_cube_small_1.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [18, 18],
+      "anchor": [0.0, 0.0],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_ice_cube_small_2",
+      "file": "props/ice/ice_cube_small_2.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [18, 18],
+      "anchor": [0.0, 0.0],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_ice_cube_small_3",
+      "file": "props/ice/ice_cube_small_3.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [18, 18],
+      "anchor": [0.0, 0.0],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
+    },
+    {
+      "asset_id": "prop_ice_crushed",
+      "file": "props/ice/ice_crushed.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [128, 128],
+      "anchor": [0.0, 0.0],
+      "state": "idle",
+      "source": "to be supplied by the user (D023, D031)",
+      "license": "not supplied yet"
     }
   ],
   "scenes": {

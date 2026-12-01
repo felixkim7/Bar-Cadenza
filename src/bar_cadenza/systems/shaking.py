@@ -54,8 +54,8 @@ class Move:
 
 class ShakerTop:
     """The strainer and cap (D029). Closing puts the strainer on the tin, then the cap on the
-    strainer; opening takes them off the other way round; serving takes only the cap off,
-    so the drink is strained. The shaker is closed (to shake) or open (to pour into) only
+    strainer; opening takes them off the other way round; picking the shaker to strain takes
+    only the cap off (D031). The shaker is closed (to shake) or open (to pour into) only
     once the parts have landed."""
 
     def __init__(self) -> None:
@@ -71,24 +71,39 @@ class ShakerTop:
         return not (self.strainer.on or self.cap.on or self.moving(now_ns))
 
     def close(self, now_ns: int) -> bool:
-        if not self.is_open(now_ns):
+        """The strainer goes on, then the cap; with only the strainer on (strained from),
+        just the cap."""
+        if self.moving(now_ns) or self.cap.on:
             return False
-        self.strainer = Move(True, now_ns, STRAINER_NS)
-        self.cap = Move(True, now_ns + STRAINER_NS, CAP_NS)
+        if not self.strainer.on:
+            self.strainer = Move(True, now_ns, STRAINER_NS)
+            now_ns += STRAINER_NS
+        self.cap = Move(True, now_ns, CAP_NS)
         return True
 
     def open(self, now_ns: int) -> bool:
-        if not self.is_closed(now_ns):
+        """The cap comes off, then the strainer; with only the strainer on, just that."""
+        if self.moving(now_ns) or not self.strainer.on:
             return False
-        self.cap = Move(False, now_ns, CAP_NS)
-        self.strainer = Move(False, now_ns + CAP_NS, STRAINER_NS)
+        if self.cap.on:
+            self.cap = Move(False, now_ns, CAP_NS)
+            now_ns += CAP_NS
+        self.strainer = Move(False, now_ns, STRAINER_NS)
         return True
 
     def uncap(self, now_ns: int) -> None:
-        """Serving: the cap comes off (once it has landed); the strainer stays on."""
+        """The cap comes off (once it has landed); the strainer stays on."""
         if self.cap.on:
             start = max(now_ns, self.cap.start_ns + self.cap.duration_ns)
             self.cap = Move(False, start, CAP_NS)
+
+    def strain(self, now_ns: int) -> None:
+        """Ready to strain through (D031): the cap comes off a closed shaker, the strainer
+        goes onto an open one."""
+        if self.cap.on:
+            self.uncap(now_ns)
+        elif not self.strainer.on and self.is_open(now_ns):
+            self.strainer = Move(True, now_ns, STRAINER_NS)
 
 
 @dataclass(frozen=True)

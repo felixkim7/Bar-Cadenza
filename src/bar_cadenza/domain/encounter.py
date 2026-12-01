@@ -127,6 +127,9 @@ class PreparationEvent(Record):
     intensity: float | None = Field(default=None, ge=0, le=1)  # shaking
     shake: ShakeMetrics | None = None  # shaking (T015)
     stir: StirMetrics | None = None  # stirring (T016)
+    ice: Literal["big", "small", "crushed"] | None = None  # adding ice: which (T017)
+    source_id: ID | None = None  # straining: the vessel it came from (T017, D031)
+    dilution_ul: int | None = Field(default=None, ge=0)  # shaking or stirring: water melted
 
     @model_validator(mode="after")
     def _valid(self) -> "PreparationEvent":
@@ -137,6 +140,11 @@ class PreparationEvent(Record):
             raise ValueError(f"a {self.action} event needs ingredient_id")
         if self.action in poured and self.amount_ul is None:
             raise ValueError(f"a {self.action} event needs amount_ul")
+        if self.action is Technique.ADD_ICE and None in (self.ice, self.amount_ul, self.vessel_id):
+            raise ValueError("an add_ice event needs ice, amount_ul and vessel_id")
+        needs = (self.ingredient_id, self.amount_ul, self.vessel_id, self.source_id)
+        if self.action is Technique.STRAIN and None in needs:
+            raise ValueError("a strain event needs ingredient_id, amount_ul, vessel_id, source_id")
         return self
 
 
@@ -167,8 +175,14 @@ class Drink:
         return dict(totals)
 
     @property
+    def dilution_ul(self) -> int:
+        """Water melted into the drink by shaking or stirring it with ice (T017)."""
+        return sum(e.dilution_ul or 0 for e in self.events)
+
+    @property
     def spills(self) -> dict[str, int]:
-        """µl per ingredient that overflowed a vessel, poured from a bottle or the jigger."""
+        """µl per ingredient that overflowed a vessel, poured from a bottle or the jigger or
+        strained (melted water as "water")."""
         totals: Counter[str] = Counter()
         for e in self.events:
             if e.spilled_ul:

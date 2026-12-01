@@ -9,6 +9,7 @@ import random
 
 import pygame
 import pytest
+from conftest import strain_in_game
 
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import DrinkState, Outcome, Talk
@@ -232,8 +233,11 @@ def test_the_spoon_stirs_only_a_glass_with_something_in_it(new_app):
     tap(app, bar.router.holds["vessel:glass"].center)  # still in hand; the glass is empty
     assert bar.notice == "bar.nothing_to_stir" and bar.visit.stir is None
     tap(app, bar.router.holds["spoon"].center)  # put back
-    tap(app, bar.router.holds["vessel:mixing_glass"].center)  # nothing picked
-    assert bar.notice == "bar.pick_first" and not bar.visit.mixing
+    tap(app, bar.router.holds["vessel:mixing_glass"].center)  # nothing picked: to strain
+    assert bar.visit.source == "mixing_glass" and not bar.visit.mixing
+    tap(app, bar.router.holds["vessel:mixing_glass"].center)  # put down
+    tap(app, bar.router.holds["vessel:glass"].center)  # nothing picked, nothing in it
+    assert bar.notice == "bar.pick_first" and bar.visit.source is None
     tap(app, bar.mix_rect.center)  # the shaker is empty: nothing to shake
     assert bar.notice == "bar.shaker_empty"
 
@@ -287,11 +291,12 @@ def test_the_clock_and_conversation_keep_running_while_stirring(new_app):
     assert app.sim.sim_ns - t0 == (2 + REPLY_DELAY_NS // (100 * MS)) * 100 * MS
 
 
-def test_serving_pours_the_mixing_glass_into_the_glass_and_the_card_shows_the_stir(new_app):
+def test_straining_pours_the_mixing_glass_into_the_glass_and_the_card_shows_the_stir(new_app):
     app = new_app
     bar = bar_with_drink(app)
     stir_in_game(app, 2, 2.5)
     turns = int(bar.visit.drink.events[-1].rotations)
+    strain_in_game(app, "mixing_glass")
     tap(app, button(bar, "serve"))
     visit = bar.visit
     assert visit.vessels["mixing_glass"].total_ul == 0

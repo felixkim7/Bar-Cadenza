@@ -9,6 +9,7 @@ import math
 
 import pygame
 import pytest
+from conftest import strain_in_game
 
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.session import Session
@@ -323,7 +324,9 @@ def test_the_strainer_goes_on_first_then_the_cap_and_they_come_off_the_other_way
     assert top.strainer.progress(4 * close) == 1  # the strainer stays to strain through
 
 
-def test_the_shaker_is_closed_to_shake_and_open_to_pour_and_serving_takes_its_cap_off(new_app):
+def test_the_shaker_is_closed_to_shake_and_open_to_pour_and_straining_takes_its_cap_off(
+    new_app,
+):
     app = new_app
     bar = bar_with_drink(app, closed=False)
     visit, top = bar.visit, bar.visit.shaker_top
@@ -351,8 +354,8 @@ def test_the_shaker_is_closed_to_shake_and_open_to_pour_and_serving_takes_its_ca
     shake_in_game(app, up_down(3, 50), 2)
     app.frame([], SHAKE_NS)
     assert bar.notice == "bar.shaken" and top.is_closed(app.sim.sim_ns)  # set down closed
-    tap(app, button(bar, "serve"))
-    assert not top.cap.on and top.strainer.on  # only the cap comes off
+    strain_in_game(app)  # a click on it takes only the cap off (D031)
+    assert not top.cap.on and top.strainer.on
     app.frame([], CAP_NS)
     now = app.sim.sim_ns
     assert bar.top_rect("prop_shaker_cap_idle", now) == cap  # back beside the tin

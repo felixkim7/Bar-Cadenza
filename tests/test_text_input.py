@@ -2,7 +2,7 @@ import os
 
 import pygame
 
-from bar_cadenza.ui.text_input import TextField, line_of, wrap_spans
+from bar_cadenza.ui.text_input import TextField, draw_field, line_of, wrap_spans
 
 
 def edit(text: str) -> pygame.event.Event:
@@ -106,6 +106,19 @@ def test_wrap_english_words_and_korean_eojeol():
 def test_line_of_caret():
     spans = wrap_spans("aa bb", 4, len)  # "aa " | "bb"
     assert [line_of(spans, i) for i in range(6)] == [0, 0, 0, 0, 1, 1]
+
+
+def test_the_caret_only_where_typing_goes():
+    """T018: two fields on screen, the chat and the recipe book's search; only the one
+    typed in shows its caret, wherever its cursor is."""
+    pygame.font.init()
+    font, field = pygame.font.Font(None, 22), TextField(text="hello", cursor=5)
+    drawn = {}
+    for caret in (True, False):
+        surface = pygame.Surface((200, 40))
+        at = draw_field(surface, font, field, surface.get_rect(), (255, 255, 255), caret=caret)
+        drawn[caret] = surface.get_at((at.x, at.centery))[:3]
+    assert drawn == {True: (255, 255, 255), False: (0, 0, 0)}
 
 
 def test_experiment_renders_both_languages_headless(monkeypatch):

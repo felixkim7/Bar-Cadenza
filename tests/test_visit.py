@@ -82,8 +82,7 @@ def make(visit, recipe_id, now=0, ingredients=None, shake_s=3.5) -> Outcome:
     """Choose `recipe_id`, pour its first `ingredients` (default all) at their recipe
     volumes into the shaker, shake for `shake_s` seconds, strain it into the glass, then
     serve."""
-    while visit.recipe_id != recipe_id:
-        visit.next_recipe()
+    visit.choose_recipe(recipe_id)
     for item in visit.recipe.ingredients[:ingredients]:
         now = pour(visit, item.ingredient_id, item.volume_ul, now)
     if shake_s:
@@ -154,13 +153,13 @@ def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalo
     v = new_visit(catalogue)
     locked = {r for r, d in catalogue.recipes.items() if d.unlock_level > 1}
     assert locked and not locked & set(v.available) and "negroni" in locked
-    first = v.recipe_id
-    for _ in v.available:
-        v.next_recipe()
-    assert v.recipe_id == first  # the chooser cycles
+    with pytest.raises(ValueError):
+        v.choose_recipe("negroni")  # locked: the book shows it, the card can't take it
+    v.choose_recipe("gin_rickey")
+    assert v.recipe_id == "gin_rickey"
     pour(v, "gin", 1_000)
     with pytest.raises(InvalidTransition):
-        v.next_recipe()  # the drink is started (discard comes with T020)
+        v.choose_recipe("daiquiri")  # the drink is started (discard comes with T020)
     v.pick_bottle("gin")
     v.aim("glass", 0)
     v.start_pour(0)

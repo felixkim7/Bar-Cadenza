@@ -25,6 +25,7 @@ from bar_cadenza.domain.encounter import (
     Talk,
 )
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
+from bar_cadenza.systems.recipe_book import RecipeBook
 from bar_cadenza.systems.shaking import style
 from bar_cadenza.systems.stirring import DEAD_ZONE, FULL_SPEED
 from bar_cadenza.systems.visit import (
@@ -55,6 +56,7 @@ from bar_cadenza.ui.bar_view import (
 from bar_cadenza.ui.buttons import ButtonList
 from bar_cadenza.ui.input_router import InputRouter
 from bar_cadenza.ui.palette import BALSAMICO, BURNT_COFFEE, CHAMPAGNE, HONEY_GARLIC, WHISKEY_SOUR
+from bar_cadenza.ui.recipe_book import BOOK, BookView
 from bar_cadenza.ui.shaker_swing import Swing
 from bar_cadenza.ui.text_input import TextField, draw_field, wrap_spans
 
@@ -459,7 +461,13 @@ class Bar:
     tongs) or small cubes or crushed ice (the scoop); the view comes back up with it in hand,
     and each click on the shaker (open), mixing glass or glass tips one more in. Click the
     closed shaker (its cap comes off) or the mixing glass, then the glass, and hold to strain
-    it in, its ice left behind; Finish pour puts it back. Serve hands over the glass."""
+    it in, its ice left behind; Finish pour puts it back. Serve hands over the glass.
+
+    The recipe book (T018, ui/recipe_book.py): the Recipe book button or Ctrl+F opens it over
+    the stage, typing in its search; the guest talks on and time goes on. A click on the chat
+    field types there again, on the search back there, each keeping its draft. Pin to card
+    (or Enter in the search) puts an unlocked recipe on the card before the drink is started
+    and closes it; so do the button again, Esc and a click outside it."""
 
     def __init__(self, app: App) -> None:
         self.app = app
@@ -491,7 +499,7 @@ class Bar:
             CAP: _standing(by_id[CAP], (seat[0], seat[1] - CAP_SEAT)),
         }
         items = [
-            ("recipe", t("bar.next_recipe")),
+            ("recipe", t("bar.recipe_book")),
             ("shaker", t("bar.close_shaker")),  # or "Open shaker" once closed (D029)
             ("serve", t("bar.serve")),
             ("close", t("bar.close")),
@@ -501,6 +509,8 @@ class Bar:
         pause_items = [("resume", t("bar.resume")), ("menu", t("results.main_menu"))]
         self.pause_buttons = ButtonList(pause_items, CENTER_X, 300)
         self.router = InputRouter(self.field, FIELD_RECT, self.buttons, {})
+        self.book = BookView(app, RecipeBook(app.catalogue, session.language))
+        self.book_open = False
         self.notice: str | None = None if self.visit else "bar.no_guest"
         self.save_notice: str | None = None
         self.spilled_ul = 0  # the last pour's overflow, for its notice
@@ -592,6 +602,8 @@ class Bar:
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
             self.show_state = not self.show_state
             return
+        if not self.paused and self._book_key(event):
+            return
         # ↓/↑ look down or up while typing (the field has no use for them); with the buttons
         # focused they move between the buttons, and an IME composition keeps them.
         arrow = event.type == pygame.KEYDOWN and event.key in (pygame.K_DOWN, pygame.K_UP)
@@ -621,14 +633,103 @@ class Bar:
         else:
             self._apply(self.router.handle(event))
 
+    def _book_key(self, event) -> bool:
+        """Ctrl+F opens the recipe book at its search (T018). While it is open, Esc closes
+        a filter's menu, else the book; ↑/↓ choose a recipe while typing, Enter in its search pins that one, Page Up/Down
+        and the wheel over it scroll it, and the view stays (no turning). True if used."""
+        key = event.key if event.type == pygame.KEYDOWN else None
+        ctrl = key is not None and event.mod & pygame.KMOD_CTRL
+        if key == pygame.K_f and ctrl:
+            self.open_book()
+            return True
+        if not self.book_open:
+            return False
+        router = self.router
+        typing = router.text_focus and not router.field.composition
+        if key == pygame.K_ESCAPE and self.book.menu:
+            self.book.menu = None
+        elif key == pygame.K_ESCAPE:
+            self.close_book()
+        elif key in (pygame.K_UP, pygame.K_DOWN) and typing:
+            self.book.move(1 if key == pygame.K_DOWN else -1)
+        elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and typing and self._searching():
+            self._pin(self.book.selected)
+        elif key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
+            self.book.page(1 if key == pygame.K_PAGEDOWN else -1)
+        elif event.type == pygame.MOUSEWHEEL and BOOK.collidepoint(self.pointer):
+            self.book.scroll(self.pointer, event.y)
+        elif not (key in (pygame.K_LEFT, pygame.K_RIGHT) and ctrl):  # (no turning)
+            return False
+        return True
+
+    def open_book(self) -> None:
+        """Open the recipe book, the card's recipe chosen if nothing is, typing in its
+        search."""
+        self.book_open = True
+        self.book.show(self.visit.recipe_id if self.visit else None)
+        self._type_in(self.book.field)
+
+    def close_book(self) -> None:
+        """Typing goes back to the chat field, its draft as it was."""
+        self.book_open = False
+        self._type_in(self.field)
+
+    def _searching(self) -> bool:
+        return self.router.field is self.book.field
+
+    def _type_in(self, field: TextField) -> None:
+        """Typing goes to `field` (the chat or the book's search); an IME composition in the
+        other is committed to its draft first."""
+        if self.router.field is not field:
+            self.router.set_text_focus(False)
+            self.router.field = field
+        self.router.set_text_focus(True)
+
+    def _book_press(self, what: str) -> None:
+        self.book.press(what)  # its filters and list; any press but a menu's closes the menu
+        if what == "close":
+            self.close_book()
+        elif what == "pin":
+            self._pin(self.book.selected)
+        elif what in ("search", "chat"):
+            self._type_in(self.book.field if what == "search" else self.field)
+
+    def _pin(self, rid: str | None) -> None:
+        """Pin to card: the card shows it, from the top, and the book closes."""
+        if rid is None or self.why_not(rid):
+            return
+        self.visit.choose_recipe(rid)
+        self.card_scroll = 0
+        self.close_book()
+
+    def why_not(self, rid: str) -> str | None:
+        """Why a recipe can't be pinned to the card now, if it can't."""
+        t, book = self.app.t, self.book.book
+        if level := book.locked(rid):
+            return t("book.locked_level", level=level)
+        if missing := book.missing(rid):
+            names = ", ".join(self._name(self.app.catalogue.ingredients[i]) for i in missing)
+            return t("book.no_bottle", names=names)
+        if blocked := self._drink_blocked():
+            return t(blocked, name=self.guest_name())
+        if self.visit.drink is not None:
+            return t("bar.recipe_locked")
+        return t("book.pinned") if rid == self.visit.recipe_id else None
+
     def _apply(self, routed) -> None:
         if routed is None:
             return
         kind, value = routed
         visit, now = self.visit, self.app.sim.sim_ns
+        if kind in ("hold", "miss") and not value.startswith("book:"):
+            self.book.menu = None  # a click anywhere else closes a filter's menu (T018)
         if kind == "send":  # the field sends only while the guest can answer
             visit.say(value, now)
             self._sync_field()
+        elif kind == "miss" and self.book_open:  # outside it and the panels: closes the book
+            panels = (self.transcript_rect(), self.recipe_rect(), BOOK)
+            if not any(p.collidepoint(self.pointer) for p in panels):
+                self.close_book()
         elif kind == "miss":  # a click on nothing, not on a panel: out of the pour view
             panels = (self.transcript_rect(), self.recipe_rect())
             if (
@@ -640,6 +741,8 @@ class Bar:
                 visit.finish_pour(now)
         elif kind == "hold" and value.startswith("panel:"):
             self.shrunk ^= {value.removeprefix("panel:")}
+        elif kind == "hold" and value.startswith("book:"):
+            self._book_press(value.removeprefix("book:"))
         elif kind == "hold" and value == "look":
             self.look(self.view == SCENE)
         elif kind == "hold" and value in ("side:left", "side:right"):
@@ -926,16 +1029,16 @@ class Bar:
                 self.app.finish_visit(visit.leave())
             self.app.go(Results(self.app))
             return
+        if action == "recipe":  # the recipe book (T018)
+            if self.book_open:
+                self.close_book()
+            else:
+                self.open_book()
+            return
         self.notice = self._drink_blocked()
         if self.notice:
             return
-        if action == "recipe":
-            if visit.drink is None:
-                visit.next_recipe()
-                self.card_scroll = 0
-            else:
-                self.notice = "bar.recipe_locked"
-        elif action == "shaker":  # nothing while its parts move or it is in hand
+        if action == "shaker":  # nothing while its parts move or it is in hand
             if visit.shaker_top.strainer.on:
                 visit.open_shaker(now)
             else:
@@ -971,6 +1074,7 @@ class Bar:
         self._sync_holds()
         self._sync_buttons()
         self.field.end_frame()
+        self.book.field.end_frame()
 
     def _animate(self, dt: int) -> None:
         """Advance the pour view's and the spoon's motion by `dt` ns of game time (frozen
@@ -1033,9 +1137,14 @@ class Bar:
         or else the vessels, the spoon and the bottles fetched there; at the back
         bar, its bottles; at the work station, the ice, garnishes, rack glasses, speed rack
         bottles and the fridges' doors; in a fridge, its bottles (and the glasses). What is
-        drawn over the counter comes first (the first hold under the pointer is pressed)."""
+        drawn over the counter comes first (the first hold under the pointer is pressed).
+        With the recipe book open, only the panels' arrows, the book's and the chat field."""
         cam, vessels, (w, h) = self.camera(), self.vessel_rects(), SCREEN.size
         holds = {f"panel:{p}": self.arrow_rect(p) for p in PANELS}
+        self.router.field_rect = self.field_rect()
+        if self.book_open:
+            self.router.holds = holds | self.book.holds() | {"book:chat": self.field_rect()}
+            return
         for font, _, _, iid, (_, y) in self._recipe_layout() if "recipe" not in self.shrunk else ():
             if iid and CARD_VIEW.top <= y and y + font.get_linesize() <= CARD_VIEW.bottom:
                 row = pygame.Rect(RECIPE_RECT.x, y, RECIPE_RECT.width, font.get_linesize())
@@ -1076,7 +1185,6 @@ class Bar:
             holds["spoon"] = cam.rect(self.spoon_rect)
             holds |= {f"shelf:{b}": cam.rect(hit) for b, (_, _, hit) in counter.items()}
         self.router.holds = holds
-        self.router.field_rect = self.field_rect()
 
     def _arrows(self) -> dict[str, pygame.Rect]:
         """The view's arrows (D030): at the counter, look down and turn either way; at the
@@ -1451,9 +1559,13 @@ class Bar:
         self.buttons.draw(screen, small, active=not (router.text_focus or self.paused))
         self._draw_stir_guide(screen, now)
         self._draw_tool_feedback(screen, cam, now)  # labels above the panels
+        if self.book_open:  # under the status plates
+            pinned = self.visit.recipe_id if self.visit else None
+            searching = router.text_focus and self._searching()
+            caret = self.book.draw(screen, searching, self.why_not, pinned)
         self._draw_status(screen, now)
 
-        focused, field = router.text_focus, self.field_rect()
+        focused, field = router.text_focus and not self._searching(), self.field_rect()
         pygame.draw.rect(screen, BURNT_COFFEE, field, border_radius=6)
         border = WHISKEY_SOUR if focused else HONEY_GARLIC
         pygame.draw.rect(screen, border, field, 4 if focused else 2, border_radius=6)
@@ -1461,9 +1573,10 @@ class Bar:
             hint = small.render(app.t("bar.chat_hint"), True, WHISKEY_SOUR)
             screen.blit(hint, (field.x + 16, field.y + 12))
         typed = field.inflate(-ARROW - 12, 0).move(-(ARROW + 12) // 2, 0)  # clear of its arrow
-        caret = draw_field(screen, small, self.field, typed, CHAMPAGNE)
+        typed_at = draw_field(screen, small, self.field, typed, CHAMPAGNE, caret=focused)
+        caret = caret if self.book_open and self._searching() else typed_at
         self._draw_arrows(screen)
-        if focused and caret != self._ime_rect:  # keep the IME candidate window at the caret
+        if router.text_focus and caret != self._ime_rect:  # the IME's window at the caret
             pygame.key.set_text_input_rect(caret)
             self._ime_rect = caret
 
@@ -2368,7 +2481,7 @@ class Bar:
         if self.view == FRIDGE:  # its one side arrow closes it
             for name, way, key in (("side:left", "left", "←"), ("side:right", "right", "→")):
                 names[name] = (way, t("bar.fridge_close", arrow=key))
-        for name, rect in self._arrows().items():
+        for name, rect in self._arrows().items() if not self.book_open else ():
             way, label = names[name]
             _arrow(screen, rect, way)
             if label and rect.collidepoint(pygame.mouse.get_pos()):
@@ -2461,9 +2574,9 @@ class Bar:
         ]
 
     def _draw_recipe(self, screen) -> None:
-        """The chosen recipe on Champagne paper (palette role); the searchable recipe book
-        comes with T018. A click on an ingredient picks its bottle. Shrunk, a tab at the
-        right edge."""
+        """The chosen recipe on Champagne paper (palette role), as pinned from the recipe book
+        (T018). A click on an ingredient picks its bottle. Shrunk, a tab at the right
+        edge."""
         card = self.recipe_rect()
         pygame.draw.rect(screen, CHAMPAGNE, card, border_radius=8)
         pygame.draw.rect(screen, HONEY_GARLIC, card, 2, border_radius=8)
@@ -2507,7 +2620,7 @@ def recipe_lines(
 
     if visit is None:
         return [
-            (small, HONEY_GARLIC, t("bar.recipe_book"), None),
+            (small, HONEY_GARLIC, t("bar.recipe_card"), None),
             (small, BALSAMICO, t("bar.no_guest"), None),
         ]
     recipe, drink = visit.recipe, visit.drink
@@ -2554,8 +2667,7 @@ def recipe_lines(
             amount = f"{t('bar.seconds', seconds=_s(active))} · {turns}"
             lines.append((small, HONEY_GARLIC, f"{t('bar.report_stirred')}\t{amount}", None))
         return lines
-    page = f"{visit.available.index(visit.recipe_id) + 1}/{len(visit.available)}"
-    lines = [(small, HONEY_GARLIC, f"{t('bar.recipe_book')} · {page}", None)]
+    lines = [(small, HONEY_GARLIC, t("bar.recipe_card"), None)]
     lines.append((app.font, BALSAMICO, called(recipe), None))
     for iid, target in targets.items():
         mark = "→" if iid == visit.bottle else "■" if iid in added else "□"

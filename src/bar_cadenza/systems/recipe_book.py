@@ -1,0 +1,158 @@
+"""The recipe book (T018): the catalogue's recipes found by name or ingredient, in English and
+Korean at once, filtered by method, base spirit, other ingredients, flavor, strength and what
+can be made now; and why a recipe can't be pinned to the card yet. No pygame.
+
+Search ignores case, accents, spaces and punctuation. Hangul is matched letter by letter, so
+a syllable still being typed matches (네그 while 넥 is on screen), and a query of initial
+consonants alone matches names by their syllables' initials (ㄴㄱㄹㄴ: 네그로니)."""
+
+import unicodedata
+from collections.abc import Collection, Mapping
+from typing import get_args
+
+from bar_cadenza.domain.catalogue import Catalogue, Flavor, Method, RecipeDefinition, Technique
+from bar_cadenza.systems.ice import SHAKEN_MAX, STIRRED_MAX
+from bar_cadenza.systems.visit import LEVEL
+
+CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"  # each syllable's initial consonant, in order
+JONG = "ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"  # its final, from 1
+FIRST, LAST = 0xAC00, 0xD7A3  # 가, 힣
+GROUPS = ("method", "base", "ingredient", "flavor", "strength")  # the filters, in order
+# Strength from the drink's alcohol by volume as served (D032): light below LIGHT_BELOW,
+# strong from STRONG_FROM, medium between. ponytail: provisional, like the dilution it uses.
+STRENGTHS = ("strong", "medium", "light")
+LIGHT_BELOW, STRONG_FROM = 0.15, 0.22
+
+
+def fold(text: str) -> str:
+    """`text` as searched: no case, accents, spaces or punctuation; Hangul in letters."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.casefold()) if c.isalnum())
+
+
+def initials(text: str) -> str:
+    """Each Hangul syllable's initial consonant (네그로니: ㄴㄱㄹㄴ), other letters as they are."""
+    return "".join(
+        CHO[(ord(c) - FIRST) // 588] if FIRST <= ord(c) <= LAST else c for c in text if c.isalnum()
+    )
+
+
+def _typed(term: str) -> list[str]:
+    """`term`, and if its last syllable has a final consonant, that consonant as the next
+    syllable's start, which is how the IME shows it until the next vowel (넥: 네ㄱ)."""
+    final = (ord(term[-1]) - FIRST) % 28 if FIRST <= ord(term[-1]) <= LAST else 0
+    if not final:
+        return [term]
+    return [term, term[:-1] + chr(ord(term[-1]) - final) + JONG[final - 1]]
+
+
+def matches(term: str, folded: str, initial: str) -> bool:
+    """Whether `term` is found in a text, given that text folded and its initials."""
+    if any(fold(t) in folded for t in _typed(term)):
+        return True
+    return all(c in CHO for c in term) and term in initial
+
+
+class RecipeBook:
+    def __init__(self, catalogue: Catalogue, language: str, level: int = LEVEL) -> None:
+        self.catalogue, self.language, self.level = catalogue, language, level
+        self.recipes = catalogue.recipes
+        stocked = {b.ingredient_id for b in catalogue.bottles.values()}
+        stocked |= {i for i, d in catalogue.ingredients.items() if d.category == "garnish"}
+        self.stocked = stocked  # the tray holds the garnishes no jar does
+        self._texts: dict[str, list[tuple[str, str]]] = {}
+        for rid, recipe in self.recipes.items():  # its names, its ingredients' and garnish's
+            ids = [i.ingredient_id for i in recipe.ingredients] + [recipe.garnish_id]
+            names = [recipe.name] + [catalogue.ingredients[i].name for i in ids if i]
+            texts = [text for name in names for text in (name.en, name.ko)]
+            self._texts[rid] = [(fold(text), initials(text)) for text in texts]
+        self.facets = {rid: self._facets(recipe) for rid, recipe in self.recipes.items()}
+
+    def _facets(self, recipe: RecipeDefinition) -> dict[str, set[str]]:
+        """What each filter finds a recipe by: its base spirits (spirit ingredients), its
+        other ingredients and garnish, its flavors (the tags strong and light are its
+        strength's), and its strength."""
+        ids = {i.ingredient_id for i in recipe.ingredients} | {recipe.garnish_id} - {None}
+        base = {i for i in ids if self.catalogue.ingredients[i].category == "spirit"}
+        return {
+            "method": {recipe.method.value},
+            "base": base,
+            "ingredient": ids - base,
+            "flavor": set(recipe.flavor_tags) - set(STRENGTHS),
+            "strength": {self.strength(recipe.recipe_id)},
+        }
+
+    def abv(self, rid: str) -> float:
+        """Alcohol by volume as served: what goes in, with the water its ice melts in as it
+        is shaken or stirred (systems/ice.py at its full share; built and not stirred, or
+        without ice, none)."""
+        recipe = self.recipes[rid]
+        poured = sum(i.volume_ul for i in recipe.ingredients)
+        alcohol = sum(
+            i.volume_ul * self.catalogue.ingredients[i.ingredient_id].abv_fraction
+            for i in recipe.ingredients
+        )
+        water = 0.0
+        if recipe.ice != "none":
+            mixed = {Technique.SHAKE: SHAKEN_MAX, Technique.STIR: STIRRED_MAX}
+            water = next((mixed[s] for s in recipe.steps if s in mixed), 0.0)
+        return alcohol / (poured * (1 + water))
+
+    def strength(self, rid: str) -> str:
+        abv = self.abv(rid)
+        return "light" if abv < LIGHT_BELOW else "strong" if abv >= STRONG_FROM else "medium"
+
+    def options(self, group: str) -> list[str]:
+        """What a filter can be set to: every method and strength; the base spirits,
+        ingredients and flavors the recipes have (ingredients in catalogue order)."""
+        if group == "method":
+            return [m.value for m in Method]
+        if group == "strength":
+            return list(STRENGTHS)
+        found = set().union(*(f[group] for f in self.facets.values()))
+        every = get_args(Flavor) if group == "flavor" else self.catalogue.ingredients
+        return [v for v in every if v in found]
+
+    def kind(self, iid: str) -> str:
+        """An ingredient's section in the Ingredients filter: alcohol, garnish or other."""
+        item = self.catalogue.ingredients[iid]
+        if item.category == "garnish":
+            return "garnish"
+        return "alcohol" if item.abv_fraction > 0 else "other"
+
+    def name(self, rid: str) -> str:
+        return getattr(self.recipes[rid].name, self.language)
+
+    def locked(self, rid: str) -> int | None:
+        """The level that unlocks it, if not reached yet."""
+        level = self.recipes[rid].unlock_level
+        return level if level > self.level else None
+
+    def missing(self, rid: str) -> list[str]:
+        """Its ingredients no bottle at the bar pours (and no garnish tray holds)."""
+        recipe = self.recipes[rid]
+        ids = [i.ingredient_id for i in recipe.ingredients] + [recipe.garnish_id]
+        return [i for i in ids if i and i not in self.stocked]
+
+    def makeable(self, rid: str) -> bool:
+        """Unlocked, with everything it needs at the bar (each glass is in the fridge)."""
+        return self.locked(rid) is None and not self.missing(rid)
+
+    def search(
+        self,
+        query: str = "",
+        filters: Mapping[str, Collection[str]] | None = None,
+        makeable: bool = False,
+    ) -> list[str]:
+        """Recipe IDs: each word of `query` found in one of its names; any of each filter
+        group's choices (filters: group -> values), every group chosen from. Unlocked first,
+        then by name."""
+        terms = query.split()
+        chosen = {g: set(v) for g, v in (filters or {}).items() if v}
+        found = [
+            rid
+            for rid in self.recipes
+            if all(any(matches(t, *text) for text in self._texts[rid]) for t in terms)
+            and all(self.facets[rid][g] & v for g, v in chosen.items())
+            and (not makeable or self.makeable(rid))
+        ]
+        return sorted(found, key=lambda rid: (self.locked(rid) is not None, self.name(rid)))

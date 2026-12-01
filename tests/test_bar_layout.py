@@ -30,6 +30,8 @@ from bar_cadenza.scenes.shell import (
     TIN,
     TOOLS,
     TRANSCRIPT_RECT,
+    TURN_LEFT,
+    TURN_RIGHT,
     UP_SHIFT,
     Bar,
     _card_rows,
@@ -160,12 +162,14 @@ def test_panels_buttons_and_typing_never_cover_a_tool(new_app):
         assert all(not rect.colliderect(r) for _, r in pressed[i + 1 :]), name
     assert all(r.collidelist([RECIPE_RECT, FIELD_RECT]) == -1 for r in bar.buttons.rects())
     assert bar.vessel_rects()["glass"].collidelist(ui) == -1
-    # The arrows (D030): each panel's inside it, shrunk or not; the look-down arrow between
-    # the counter's tools and the field; none on another, a tool or a button.
-    assert STAGE.contains(LOOK_DOWN) and LOOK_DOWN.bottom < FIELD_RECT.top
+    # The arrows (D030): each panel's inside it, shrunk or not; the look-down arrow and the
+    # turning ones beside it (T017B) between the counter's tools and the field; none on
+    # another, a tool or a button.
+    for a in (LOOK_DOWN, TURN_LEFT, TURN_RIGHT):
+        assert STAGE.contains(a) and a.bottom < FIELD_RECT.top
     for shrunk in (set(), set(PANELS)):
         bar.shrunk = shrunk
-        arrows = [bar.arrow_rect(p) for p in PANELS] + [LOOK_DOWN]
+        arrows = [bar.arrow_rect(p) for p in PANELS] + [LOOK_DOWN, TURN_LEFT, TURN_RIGHT]
         for (p, a), r in zip(
             zip(PANELS, arrows), [bar.transcript_rect(), bar.recipe_rect(), bar.field_rect()]
         ):

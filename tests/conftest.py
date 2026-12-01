@@ -49,11 +49,17 @@ def click_away(app) -> None:
 
 def glass_in_game(app, glass_id=None) -> None:
     """In the bar: down to the work station, click a glass in the rack (the recipe's by
-    default); the view comes back up."""
-    bar = app.scene
+    default), or in the right fridge (a click on its door) if the rack has none; the view
+    comes back up."""
+    bar, name = app.scene, f"glass:{glass_id or app.scene.visit.recipe.glass_id}"
     app.frame([E(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0, unicode="", scancode=0)], VIEW_NS)
     app.frame([], 0)
-    at = bar.router.holds[f"glass:{glass_id or bar.visit.recipe.glass_id}"].center
+    if name not in bar.router.holds:
+        door = bar.router.holds["fridge:right_fridge"].center
+        app.frame([E(pygame.MOUSEBUTTONDOWN, pos=door, button=1)], 0)
+        app.frame([E(pygame.MOUSEBUTTONUP, pos=door, button=1)], VIEW_NS)
+        app.frame([], 0)
+    at = bar.router.holds[name].center
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=at, button=1)], 0)
     app.frame([E(pygame.MOUSEBUTTONUP, pos=at, button=1)], VIEW_NS)
     app.frame([], 0)

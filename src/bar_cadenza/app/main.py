@@ -91,6 +91,7 @@ def check_art(catalogue: Catalogue, manifest: Manifest) -> None:
     still shows a placeholder; an unknown ID would not.)"""
     refs = [(f"ingredient {k}", d.asset_id) for k, d in catalogue.ingredients.items()]
     refs += [(f"glass {k}", d.asset_id) for k, d in catalogue.glasses.items()]
+    refs += [(f"bottle {k}", d.asset_id) for k, d in catalogue.bottles.items()]
     for k, c in catalogue.characters.items():
         refs += [(f"character {k}", a) for a in (c.portrait_id, *c.expressions.values())]
     if missing := [f"{where}: {a}" for where, a in refs if a and a not in manifest.by_id]:

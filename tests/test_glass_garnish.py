@@ -13,7 +13,17 @@ from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import InvalidTransition
 from bar_cadenza.domain.session import Session
-from bar_cadenza.scenes.shell import GARNISH_SPOTS, GLASS_SPOTS, SCENE, VIEW_NS, Bar
+from bar_cadenza.scenes.shell import (
+    FRIDGE,
+    FRIDGE_GLASS_SHELF,
+    GARNISH_SPOTS,
+    GLASS_SPOTS,
+    RACK_GLASSES,
+    SCENE,
+    SHELF_SPANS,
+    VIEW_NS,
+    Bar,
+)
 
 
 @pytest.fixture(scope="module")
@@ -86,8 +96,9 @@ def test_in_the_bar_the_glass_and_garnish_come_from_the_work_station(new_app):
         app.frame([E(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0, unicode="", scancode=0)], VIEW_NS)
         app.frame([], 0)
         bar.draw(app.screen)  # the rack's glasses and the garnish containers, named
-        tap(name, VIEW_NS)
-        app.frame([], 0)
+        if name != "look":
+            tap(name, VIEW_NS)
+            app.frame([], 0)
 
     bar.draw(app.screen)  # no glass on the counter
     assert bar.tool_label("glass", 0) == app.t("bar.glass_spot")
@@ -105,17 +116,27 @@ def test_in_the_bar_the_glass_and_garnish_come_from_the_work_station(new_app):
     tap("vessel:glass")
     assert bar.notice == "bar.garnished" and bar.visit.drink.garnishes == ["lemon_twist"]
     bar.draw(app.screen)  # the twist on the highball's rim
-    at_station("glass:coupe")
+    at_station("fridge:right_fridge")  # the coupe is only in the fridge: click its door
+    bar.draw(app.screen)  # the fridge's bottles and glasses, named
+    tap("glass:coupe")
     assert bar.notice == "bar.glass_in_use" and bar.visit.glass_id == "highball"
+    assert bar.view == FRIDGE
     card = [row for _, _, row, _, _ in bar._recipe_layout()]
     assert any("Lemon twist" in row for row in card)  # Bee's Knees: Shake · Coupe · Lemon twist
     app.frame([], S)
 
 
 def test_every_garnish_and_glass_has_its_place_in_the_painting(catalogue):
-    """The painting has six garnish compartments and five free glass bins: a garnish or glass
-    added to the catalogue beyond them would have nowhere to be taken from."""
+    """The painting has six garnish compartments and, in its bottom row, the speed rack's bins
+    and then two for the rocks and highball glasses (T017B): a garnish added beyond them would
+    have nowhere to be taken from. Every glass is in the fridge too, side by side."""
     garnishes = [i for i, d in catalogue.ingredients.items() if d.category == "garnish"]
-    assert len(garnishes) <= len(GARNISH_SPOTS) and len(catalogue.glasses) <= len(GLASS_SPOTS)
-    spots = GARNISH_SPOTS + GLASS_SPOTS
+    assert len(garnishes) <= len(GARNISH_SPOTS) and len(RACK_GLASSES) == len(GLASS_SPOTS)
+    assert set(RACK_GLASSES) <= set(catalogue.glasses)
+    left, right, _ = SHELF_SPANS["speed_rack"][0]
+    rack = pygame.Rect(left, GLASS_SPOTS[0].y, right - left, GLASS_SPOTS[0].h)
+    spots = GARNISH_SPOTS + GLASS_SPOTS + [rack]
     assert not any(a.colliderect(b) for i, a in enumerate(spots) for b in spots[i + 1 :])
+    left, right, _ = FRIDGE_GLASS_SHELF
+    step = (right - left) / len(catalogue.glasses)
+    assert step >= 80  # the glasses are 80 px wide, side by side

@@ -192,6 +192,411 @@
       "flavor_tags": ["sweet", "fruity"],
       "asset_id": "prop_garnish_cocktail_cherry",
       "provenance": "T012 fixture."
+    },
+    {
+      "ingredient_id": "vodka",
+      "name": {"en": "Vodka", "ko": "보드카"},
+      "category": "spirit",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["light"],
+      "color": "#eef2f2",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "tequila",
+      "name": {"en": "Tequila", "ko": "데킬라"},
+      "category": "spirit",
+      "abv_fraction": 0.38,
+      "flavor_tags": ["herbal", "spicy"],
+      "color": "#e7c27a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "gold_rum",
+      "name": {"en": "Gold rum", "ko": "골드 럼"},
+      "category": "spirit",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["sweet"],
+      "color": "#d9a441",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "dark_rum",
+      "name": {"en": "Dark rum", "ko": "다크 럼"},
+      "category": "spirit",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["sweet", "strong"],
+      "color": "#6b3a1e",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "overproof_rum",
+      "name": {"en": "Overproof rum", "ko": "오버프루프 럼"},
+      "category": "spirit",
+      "abv_fraction": 0.755,
+      "flavor_tags": ["strong"],
+      "color": "#c8963c",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "bourbon",
+      "name": {"en": "Bourbon", "ko": "버번"},
+      "category": "spirit",
+      "abv_fraction": 0.45,
+      "flavor_tags": ["sweet", "strong"],
+      "color": "#c47a2c",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "tennessee_whiskey",
+      "name": {"en": "Tennessee whiskey", "ko": "테네시 위스키"},
+      "category": "spirit",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["sweet", "smoky"],
+      "color": "#b8702c",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "irish_whiskey",
+      "name": {"en": "Irish whiskey", "ko": "아이리시 위스키"},
+      "category": "spirit",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["light"],
+      "color": "#d49a48",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "blended_scotch",
+      "name": {"en": "Blended Scotch", "ko": "블렌디드 스카치"},
+      "category": "spirit",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["smoky"],
+      "color": "#c98a3a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "single_malt_scotch",
+      "name": {"en": "Single malt Scotch", "ko": "싱글 몰트 스카치"},
+      "category": "spirit",
+      "abv_fraction": 0.4,
+      "flavor_tags": ["fruity", "sweet"],
+      "color": "#b5652a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "peated_scotch",
+      "name": {"en": "Peated Scotch", "ko": "피트 스카치"},
+      "category": "spirit",
+      "abv_fraction": 0.46,
+      "flavor_tags": ["smoky", "strong"],
+      "color": "#c08a3e",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "coconut_rum",
+      "name": {"en": "Coconut rum", "ko": "코코넛 럼"},
+      "category": "liqueur",
+      "abv_fraction": 0.21,
+      "flavor_tags": ["sweet"],
+      "color": "#f4f1ea",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "coffee_liqueur",
+      "name": {"en": "Coffee liqueur", "ko": "커피 리큐어"},
+      "category": "liqueur",
+      "abv_fraction": 0.2,
+      "flavor_tags": ["sweet", "bitter"],
+      "color": "#2e1a10",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "amaretto",
+      "name": {"en": "Amaretto", "ko": "아마레토"},
+      "category": "liqueur",
+      "abv_fraction": 0.28,
+      "flavor_tags": ["sweet", "nutty"],
+      "color": "#b5651d",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "elderflower_liqueur",
+      "name": {"en": "Elderflower liqueur", "ko": "엘더플라워 리큐어"},
+      "category": "liqueur",
+      "abv_fraction": 0.2,
+      "flavor_tags": ["sweet", "floral"],
+      "color": "#f2e6b0",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "creme_de_cassis",
+      "name": {"en": "Crème de cassis", "ko": "크렘 드 카시스"},
+      "category": "liqueur",
+      "abv_fraction": 0.16,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#4a0f2a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "creme_de_violette",
+      "name": {"en": "Crème de violette", "ko": "크렘 드 바이올렛"},
+      "category": "liqueur",
+      "abv_fraction": 0.16,
+      "flavor_tags": ["sweet", "floral"],
+      "color": "#5b3a8c",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "blue_curacao",
+      "name": {"en": "Blue curaçao", "ko": "블루 큐라소"},
+      "category": "liqueur",
+      "abv_fraction": 0.24,
+      "flavor_tags": ["sweet", "citrus"],
+      "color": "#1e6fd9",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "peach_schnapps",
+      "name": {"en": "Peach schnapps", "ko": "피치 슈냅스"},
+      "category": "liqueur",
+      "abv_fraction": 0.2,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#f6d5a8",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "orange_juice",
+      "name": {"en": "Orange juice", "ko": "오렌지 주스"},
+      "category": "juice",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "citrus"],
+      "color": "#f6a623",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "grapefruit_juice",
+      "name": {"en": "Grapefruit juice", "ko": "자몽 주스"},
+      "category": "juice",
+      "abv_fraction": 0,
+      "flavor_tags": ["sour", "bitter", "citrus"],
+      "color": "#f28c7a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "cranberry_juice",
+      "name": {"en": "Cranberry juice", "ko": "크랜베리 주스"},
+      "category": "juice",
+      "abv_fraction": 0,
+      "flavor_tags": ["sour", "fruity"],
+      "color": "#a3122a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "pineapple_juice",
+      "name": {"en": "Pineapple juice", "ko": "파인애플 주스"},
+      "category": "juice",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#f4d35e",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "tomato_juice",
+      "name": {"en": "Tomato juice", "ko": "토마토 주스"},
+      "category": "juice",
+      "abv_fraction": 0,
+      "flavor_tags": [],
+      "color": "#c0281e",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "grenadine",
+      "name": {"en": "Grenadine", "ko": "그레나딘"},
+      "category": "syrup",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#b0102a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "orgeat",
+      "name": {"en": "Orgeat", "ko": "오르쟈"},
+      "category": "syrup",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "nutty", "floral"],
+      "color": "#f3eee0",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "agave_syrup",
+      "name": {"en": "Agave syrup", "ko": "아가베 시럽"},
+      "category": "syrup",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet"],
+      "color": "#e2b35a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "demerara_syrup",
+      "name": {"en": "Demerara syrup", "ko": "데메라라 시럽"},
+      "category": "syrup",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet"],
+      "color": "#a8662a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "cream_of_coconut",
+      "name": {"en": "Cream of coconut", "ko": "코코넛 크림"},
+      "category": "syrup",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "creamy"],
+      "color": "#f6f3ec",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "tonic_water",
+      "name": {"en": "Tonic water", "ko": "토닉 워터"},
+      "category": "mixer",
+      "abv_fraction": 0,
+      "flavor_tags": ["bitter", "refreshing"],
+      "color": "#f1f4f4",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "ginger_beer",
+      "name": {"en": "Ginger beer", "ko": "진저 비어"},
+      "category": "mixer",
+      "abv_fraction": 0,
+      "flavor_tags": ["spicy", "refreshing"],
+      "color": "#e9d9a6",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "ginger_ale",
+      "name": {"en": "Ginger ale", "ko": "진저 에일"},
+      "category": "mixer",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "refreshing"],
+      "color": "#e8c87a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "cola",
+      "name": {"en": "Cola", "ko": "콜라"},
+      "category": "mixer",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet"],
+      "color": "#3a1a0e",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "lemon_lime_soda",
+      "name": {"en": "Lemon-lime soda", "ko": "레몬라임 소다"},
+      "category": "mixer",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "citrus", "refreshing"],
+      "color": "#eef5e6",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "energy_drink",
+      "name": {"en": "Energy drink", "ko": "에너지 드링크"},
+      "category": "mixer",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet"],
+      "color": "#e9d27a",
+      "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
+    },
+    {
+      "ingredient_id": "espresso",
+      "name": {"en": "Espresso", "ko": "에스프레소"},
+      "category": "mixer",
+      "abv_fraction": 0,
+      "flavor_tags": ["bitter"],
+      "color": "#3b2314",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "strawberry_puree",
+      "name": {"en": "Strawberry purée", "ko": "딸기 퓌레"},
+      "category": "syrup",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#d0283a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "peach_puree",
+      "name": {"en": "Peach purée", "ko": "복숭아 퓌레"},
+      "category": "syrup",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#f5b07a",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "passion_fruit_puree",
+      "name": {"en": "Passion fruit purée", "ko": "패션프루트 퓌레"},
+      "category": "syrup",
+      "abv_fraction": 0,
+      "flavor_tags": ["sour", "fruity"],
+      "color": "#e8a317",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "heavy_cream",
+      "name": {"en": "Heavy cream", "ko": "생크림"},
+      "category": "dairy",
+      "abv_fraction": 0,
+      "flavor_tags": ["creamy"],
+      "color": "#fbf8ef",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "whole_milk",
+      "name": {"en": "Whole milk", "ko": "우유"},
+      "category": "dairy",
+      "abv_fraction": 0,
+      "flavor_tags": ["creamy"],
+      "color": "#fbfbf6",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "apple_juice",
+      "name": {"en": "Apple juice", "ko": "사과 주스"},
+      "category": "juice",
+      "abv_fraction": 0,
+      "flavor_tags": ["sweet", "fruity"],
+      "color": "#f2b632",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "coconut_water",
+      "name": {"en": "Coconut water", "ko": "코코넛 워터"},
+      "category": "juice",
+      "abv_fraction": 0,
+      "flavor_tags": ["light", "refreshing"],
+      "color": "#f3f1e6",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "coconut_milk",
+      "name": {"en": "Coconut milk", "ko": "코코넛 밀크"},
+      "category": "dairy",
+      "abv_fraction": 0,
+      "flavor_tags": ["creamy"],
+      "color": "#f7f4ec",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
+    },
+    {
+      "ingredient_id": "orange_flower_water",
+      "name": {"en": "Orange flower water", "ko": "오렌지 플라워 워터"},
+      "category": "mixer",
+      "abv_fraction": 0,
+      "flavor_tags": ["floral"],
+      "color": "#f5f3ea",
+      "provenance": "T017B: for the user's new props (2026-12-01); review."
     }
   ]
 }

@@ -130,6 +130,7 @@ STIR_METER = pygame.Rect(890, 250, 10, 160)  # on screen: how fast it goes round
 # Views and panels (D030; code-drawn UI): the work station is below the counter, in the same
 # view, so tilting down moves the view down; each panel shrinks to a strip with its arrow.
 WELL = "well"  # assets/manifest.json: the work station under the bar top
+WELL_BG = "bg_well"  # its painting
 VIEW_NS = 250_000_000  # to tilt down, or back up
 LOOK_DOWN = pygame.Rect(CENTER_X - 14, 586, 28, 16)  # the counter: tilt down (or the ↓ key)
 LOOK_UP = pygame.Rect(CENTER_X - 14, 4, 28, 16)  # the work station: back up (or the ↑ key)
@@ -183,12 +184,49 @@ STRAIN_ART = {"shaker": TIN, "mixing_glass": MIXING_GLASS}  # tilted about their
 CLICK_NS = 300_000_000  # a press on the closed shaker let go sooner, unshaken, is a click
 # Garnishes and glasses at the work station (T017 round 2, D031), in its scene, measured from
 # the user's painting (bg_well): its six compartments along the top hold the garnishes, in
-# catalogue order; the glasses stand in its bottom row of eight bins, from the fourth on.
-# ponytail: six garnishes and five glasses fit; more need the painting's layout (or the
-# fridge, T017B).
+# catalogue order. Its bottom row of eight bins holds the speed rack (T017B; from the second:
+# the first is under the conversation), its last two the rack of rocks and highball glasses
+# (all the glasses are in the fridge too, kept cold; D030).
+# ponytail: six garnishes and two rack glasses fit; more need the painting's layout.
 GARNISH_SPOTS = [pygame.Rect(362 + i * 93, 120, 88, 70) for i in range(6)]
-GLASS_SPOTS = [pygame.Rect(round(317 + i * 80.6), 405, 80, 150) for i in range(3, 8)]
+GLASS_SPOTS = [pygame.Rect(round(317 + i * 80.6), 405, 80, 150) for i in (6, 7)]
+RACK_GLASSES = ("rocks", "highball")
 GLASS_FLOOR = 530  # the bins' floor, where the glasses stand
+# T017B (D030): turning round to the back bar, and the speed rack and the two fridges at the
+# work station. Each place's shelves are (left x, right x, the bottles' base y) in its own
+# view; a shelf's bottles are spaced evenly along it, in catalogue order
+# (content/catalog/bottles.json). The back bar is the user's painting, two screens wide: each
+# half has three shelves split by a pillar, and its bottles stand on the sections between the
+# panels. The fridges' inside is a placeholder until the user's painting comes.
+BACK, FRIDGE = "back_bar", "fridge"  # assets/manifest.json scenes (one inside, both fridges)
+LEFT_FRIDGE, RIGHT_FRIDGE = "left_fridge", "right_fridge"  # bottles.json places
+FRIDGE_SIDE = {LEFT_FRIDGE: -1, RIGHT_FRIDGE: 1}  # which way from the work station
+SLOTS = 3  # turning round: the front, the back bar's left half, its right half, round again
+TURN_NS = 300_000_000  # to turn one screen's width
+TURN_LEFT = pygame.Rect(CENTER_X - 50, 586, 28, 16)  # or Ctrl+←, at the counter or the work
+TURN_RIGHT = pygame.Rect(CENTER_X + 22, 586, 28, 16)  # station; in a fridge, back out of it
+SHELF_SPANS = {
+    BACK: [
+        (left + half, right + half, base)
+        for half in (0, 1280)
+        for base in (215, 371, 534)  # the painting's shelves, top to bottom
+        for left, right in ((376, 600), (676, 1040))  # either side of its pillar
+    ],
+    "speed_rack": [(317 + 80.6, 317 + 6 * 80.6, 545)],  # bins 2-6 (the first is under a panel)
+    LEFT_FRIDGE: [(376, 1040, 215), (376, 1040, 395), (376, 1040, 575)],
+    RIGHT_FRIDGE: [(376, 1040, 215), (376, 1040, 395)],
+}
+# × their size on the counter; the back bar's tallest bottle fits under the shelf above it
+SHELF_SCALE = {BACK: 0.7, "speed_rack": 0.75, LEFT_FRIDGE: 0.7, RIGHT_FRIDGE: 0.7}
+RACK_FRONT = pygame.Rect(300, 533, 680, 36)  # the bins' front, cut from the painting: over
+FRIDGE_DOORS = {  # their bottles. The fridges either side, there, opened by a click on them
+    LEFT_FRIDGE: pygame.Rect(15, 160, 270, 425),
+    RIGHT_FRIDGE: pygame.Rect(995, 160, 270, 425),
+}
+FRIDGE_GLASS_SHELF = (376, 1040, 575)  # where the glasses stand, in the right fridge
+# A bottle fetched to the counter stands a row back, behind the jigger (the front row is
+# full), pressed above it.
+FETCH_AT = (622, COUNTER_Y - 50)
 
 
 def _toward(value: float, on: bool, dt: int, duration: int) -> float:
@@ -467,7 +505,18 @@ class Bar:
         catalogue = app.catalogue
         garnishes = [i for i, d in catalogue.ingredients.items() if d.category == "garnish"]
         self.garnish_spots = dict(zip(garnishes, GARNISH_SPOTS))
-        self.glass_spots = dict(zip(catalogue.glasses, GLASS_SPOTS))
+        self.glass_spots = dict(
+            zip([g for g in RACK_GLASSES if g in catalogue.glasses], GLASS_SPOTS)
+        )
+        left, right, base = FRIDGE_GLASS_SHELF
+        step = (right - left) / max(len(catalogue.glasses), 1)
+        self.fridge_glasses = {  # all of them, kept cold
+            g: pygame.Rect(round(left + (i + 0.5) * step) - 40, base - 150, 80, 150)
+            for i, g in enumerate(catalogue.glasses)
+        }
+        self.shelves = {place: self._shelved(place) for place in SHELF_SPANS}
+        self.picked: str | None = None  # the bottle in hand, if fetched from away
+        self.fetched: str | None = None  # the bottle brought to the counter from away
         self.garnish_shown = next(iter(garnishes), None)  # the garnish last taken
         self.tip: Tip | None = None  # the jigger being tipped, while it is out of its place
         # The spoon's motion, each 0..1 in game time: risen out of its holder, come over to the
@@ -481,8 +530,13 @@ class Bar:
         self._world: pygame.Surface | None = None  # the zoomed view's 2× canvas
         self._ime_rect = None
         self._backs: dict[tuple[int, int], pygame.Surface] = {}  # the conversation's, by size
-        self.view = SCENE  # or WELL, the work station (D030)
+        self.view = SCENE  # or WELL, the work station, or FRIDGE, open there (D030)
         self.down = 0.0  # 0..1 in game time: how far the view has tilted down to it
+        self.open = 0.0  # 0..1: how far it has moved on from there into the fridge
+        self.turn = 0.0  # turned round (SLOTS): 0 the front (counter or work station), 1 and
+        # 2 the back bar
+        self.fridge = RIGHT_FRIDGE  # the one open, or last opened
+        self.facing = 0  # where it is turning to; past either end, round again
         self.shrunk: set[str] = set()  # panels shrunk to a strip
         self.card_scroll = 0  # px the recipe card is scrolled down
         self._sync_field()
@@ -522,6 +576,11 @@ class Bar:
         if arrow and self.router.text_focus and not (self.paused or self.field.composition):
             self.look(event.key == pygame.K_DOWN)
             return
+        # Ctrl+←/→ turn round (or into the fridge and out); plain ←/→ move the typing cursor.
+        side = event.type == pygame.KEYDOWN and event.key in (pygame.K_LEFT, pygame.K_RIGHT)
+        if side and event.mod & pygame.KMOD_CTRL and not (self.paused or self.field.composition):
+            self.side(1 if event.key == pygame.K_RIGHT else -1)
+            return
         # The wheel over the recipe card, or Page Up/Down, scrolls it (clamped as laid out).
         if event.type == pygame.MOUSEWHEEL and self.recipe_rect().collidepoint(self.pointer):
             self.card_scroll = max(0, self.card_scroll - event.y * SCROLL)
@@ -560,7 +619,11 @@ class Bar:
         elif kind == "hold" and value.startswith("panel:"):
             self.shrunk ^= {value.removeprefix("panel:")}
         elif kind == "hold" and value == "look":
-            self.look(self.view != WELL)
+            self.look(self.view == SCENE)
+        elif kind == "hold" and value in ("side:left", "side:right"):
+            self.side(-1 if value == "side:left" else 1)
+        elif kind == "hold" and value.startswith("fridge:"):
+            self.open_fridge(value.removeprefix("fridge:"))
         elif kind == "hold":
             self._hold(value, now)
         elif kind == "release" and value == "pour" and visit is not None:
@@ -586,15 +649,43 @@ class Bar:
             self.app.go(MainMenu(self.app))
 
     def look(self, down: bool) -> None:
-        """Tilt down to the work station, or back up to the guest (D030). Not in the middle
-        of a pour, shake or stir; whatever is picked comes along."""
-        if down == (self.view == WELL):
+        """Tilt down to the work station, or back up to the guest (D030), from the fridge too.
+        Not in the middle of a pour, shake or stir, nor turned round to the back bar; whatever
+        is picked comes along."""
+        if down == (self.view != SCENE) or self.turn or self.facing or self._busy():
             return
+        self.view = WELL if down else SCENE
+
+    def side(self, way: int) -> None:
+        """Ctrl+← (-1) or Ctrl+→ (1), or the arrows beside ↓ (T017B, D030): turn round a
+        screen's width that way, from the counter or the work station (the front) to the back
+        bar's left half, its right half and the front again, tilting back down to the work
+        station if it was there. In a fridge, the way back to the work station closes it. Not
+        in the middle of a pour, shake, stir or a move."""
+        if self.view == FRIDGE:
+            if way == -FRIDGE_SIDE[self.fridge]:
+                self.view = WELL
+        elif self._settled() and not self._busy():
+            self.facing += way
+
+    def open_fridge(self, fridge: str) -> None:
+        """A click on a fridge's door at the work station opens it (T017B)."""
+        if self.view == WELL and self._settled() and not self._busy():
+            self.fridge, self.view = fridge, FRIDGE
+
+    def _settled(self) -> bool:
+        """The view is at rest: not turning, tilting, or opening or closing a fridge."""
+        down = self.view != SCENE and self.facing % SLOTS == 0
+        at = (float(self.facing), float(down), float(self.view == FRIDGE))
+        return (self.turn, self.down, self.open) == at
+
+    def _busy(self) -> bool:
+        """Hands busy with a pour, shake, stir or the jigger's tip: the view stays (said)."""
         visit = self.visit if self.here else None
         if self.zoom or self.tip or (visit and (visit.target or visit.mixing)):
             self.notice = "bar.hands_busy"
-            return
-        self.view = WELL if down else SCENE
+            return True
+        return False
 
     def _hold(self, name: str, now: int) -> None:
         """A press: pour (held), a vessel, the spoon or a bottle (a click picks them)."""
@@ -625,8 +716,24 @@ class Bar:
         elif kind == "spoon":
             visit.pick_spoon()
             self.notice = "bar.spoon_picked" if visit.spoon else None
+        elif kind == "shelf":  # from the back bar, speed rack or a fridge, or fetched before
+            bottle = self.app.catalogue.bottles[what]
+            if visit.bottle == bottle.ingredient_id and self.picked != what:
+                visit.put_down()  # another bottle of the same: this one instead
+            visit.pick_bottle(bottle.ingredient_id)
+            self.picked = what
+            if visit.bottle:  # brought to the counter (the one there goes back), facing it
+                self.fetched, self.view = what, SCENE
+                self.facing = SLOTS if self.facing == 2 else 0  # the nearer way round
         else:  # "bottle" on the counter or "row" on the recipe card
+            if (
+                visit.bottle == what
+                and self.picked
+                and self.app.catalogue.ingredients[what].asset_id
+            ):
+                visit.put_down()  # the counter's own instead of the one fetched
             visit.pick_bottle(what)
+            self.picked = None
 
     def _press_vessel(self, vessel: str, now: int) -> None:
         """A picked bottle is poured into any vessel; a picked-up jigger is tipped into one; the
@@ -846,7 +953,15 @@ class Bar:
             self.ice_spin += (step / dt - self.ice_spin) * min(dt / SPIN_LAG_NS, 1.0)
             turned = self.ice_turn.get(self.spoon_in, 0.0) + self.ice_spin * ICE_DRAG * dt
             self.ice_turn[self.spoon_in] = turned
-        self.down = _toward(self.down, self.view == WELL, dt, VIEW_NS)
+        front = self.facing % SLOTS == 0  # turned round, the view is level
+        self.down = _toward(self.down, self.view != SCENE and front, dt, VIEW_NS)
+        self.open = _toward(self.open, self.view == FRIDGE, dt, VIEW_NS)
+        if self.turn != self.facing:  # a screen's width each TURN_NS, landing on the slot
+            step = dt / TURN_NS
+            near = min(abs(self.facing - self.turn), step)
+            self.turn += near if self.facing > self.turn else -near
+            if abs(self.turn - self.facing) < 1e-9:
+                self.turn = self.facing = self.facing % SLOTS
 
     def _sync_field(self) -> None:
         """Enter keeps the draft unless the guest can answer now (one turn in flight, D021)."""
@@ -859,27 +974,46 @@ class Bar:
         self.buttons.items[i] = ("shaker", self.app.t(f"bar.{'open' if on else 'close'}_shaker"))
 
     def _sync_holds(self) -> None:
-        """Press targets on screen: the panels' arrows; in the pour view, its vessel;
-        otherwise the vessels, the spoon and the bottles on the counter, while it is in view;
-        the look arrow. The recipe card's ingredient rows pick bottles while it is open and
-        they are scrolled into view; the card is over the counter, so they come first (the
-        first hold under the pointer is pressed)."""
-        cam, vessels = self.camera(), self.vessel_rects()
+        """Press targets on screen: the panels' arrows; the recipe card's ingredient rows,
+        which pick bottles while it is open and they are scrolled into view; the arrows to
+        look down or up and to turn (or into the fridge and out), as each view has them. Then
+        what is in the view once it has come to rest: at the counter, the pour view's vessel,
+        or else the vessels, the spoon and the bottles there (one fetched too); at the back
+        bar, its bottles; at the work station, the ice, garnishes, rack glasses, speed rack
+        bottles and the fridges' doors; in a fridge, its bottles (and the glasses). What is
+        drawn over the counter comes first (the first hold under the pointer is pressed)."""
+        cam, vessels, (w, h) = self.camera(), self.vessel_rects(), SCREEN.size
         holds = {f"panel:{p}": self.arrow_rect(p) for p in PANELS}
         for font, _, _, iid, (_, y) in self._recipe_layout() if "recipe" not in self.shrunk else ():
             if iid and CARD_VIEW.top <= y and y + font.get_linesize() <= CARD_VIEW.bottom:
                 row = pygame.Rect(RECIPE_RECT.x, y, RECIPE_RECT.width, font.get_linesize())
                 key = f"row:{iid}"
                 holds[key] = holds[key].union(row) if key in holds else row
-        if self.down == 1 and self.view == WELL:  # the work station; the counter is out of reach
+        holds |= self._arrows()
+        bottles = {  # on their shelves: the one fetched is on the counter
+            place: {b: hit for b, (_, _, hit) in s.items() if b != self.fetched}
+            for place, s in self.shelves.items()
+        }
+        if not self._settled():  # tilting, turning, or opening or closing a fridge
+            pass
+        elif self.view == FRIDGE:
+            spots = {f"shelf:{k}": r for k, r in bottles[self.fridge].items()}
+            if self.fridge == RIGHT_FRIDGE:
+                spots |= {f"glass:{g}": r for g, r in self.fridge_glasses.items()}
+            dx = FRIDGE_SIDE[self.fridge] * w
+            holds |= {k: cam.rect(r.move(dx, h)) for k, r in spots.items()}
+        elif self.turn:  # the back bar's half in view
+            back = self.back_camera()
+            holds |= {f"shelf:{k}": back.rect(r) for k, r in bottles[BACK].items()}
+        elif self.view == WELL:  # the counter's out of reach
             for kind, spots in (
                 ("ice", WELL_SPOTS),
                 ("garnish", self.garnish_spots),
                 ("glass", self.glass_spots),
+                ("shelf", bottles["speed_rack"]),
+                ("fridge", self._doors()),  # where the panels leave them in sight
             ):
-                holds |= {f"{kind}:{k}": cam.rect(r.move(0, SCREEN.h)) for k, r in spots.items()}
-        elif self.down:  # tilting
-            pass
+                holds |= {f"{kind}:{k}": cam.rect(r.move(0, h)) for k, r in spots.items()}
         elif self.visit and self.visit.target:
             holds["pour"] = cam.rect(vessels[self.visit.target])
         else:  # a vessel is picked where the aim is (ice in hand: its tool's end), first
@@ -887,9 +1021,22 @@ class Bar:
             holds |= {f"vessel:{v}": cam.rect(r.move(-dx, -dy)) for v, r in vessels.items()}
             holds["spoon"] = cam.rect(self.spoon_rect)
             holds |= {f"bottle:{i}": cam.rect(r) for i, r in self.bottle_rects.items()}
-        holds["look"] = LOOK_UP if self.view == WELL else LOOK_DOWN
+            if fetched := self._fetched():
+                holds[f"shelf:{self.fetched}"] = cam.rect(fetched[2])
         self.router.holds = holds
         self.router.field_rect = self.field_rect()
+
+    def _arrows(self) -> dict[str, pygame.Rect]:
+        """The view's arrows (D030): at the counter, look down and turn either way; at the
+        work station, look up and turn either way; at the back bar, turn either way; in a
+        fridge, look up and back out of it."""
+        turns = {"side:left": TURN_LEFT, "side:right": TURN_RIGHT}
+        if self.turn or self.facing:
+            return turns
+        if self.view == FRIDGE:  # the arrow toward the work station
+            out = "side:left" if self.fridge == RIGHT_FRIDGE else "side:right"
+            return {"look": LOOK_UP, out: turns[out]}
+        return {"look": LOOK_DOWN if self.view == SCENE else LOOK_UP, **turns}
 
     # --- the panels (D030) ---
     def transcript_rect(self) -> pygame.Rect:
@@ -943,8 +1090,15 @@ class Bar:
         }
 
     def tool_rects(self) -> dict[str, pygame.Rect]:
-        """Everything on the counter that can be pressed, by name."""
-        return {**self.vessel_rects(), "spoon": self.spoon_rect, **self.bottle_rects}
+        """Everything on the counter that can be pressed, by name (a bottle fetched to it:
+        "fetched")."""
+        fetched = self._fetched()
+        return {
+            **self.vessel_rects(),
+            "spoon": self.spoon_rect,
+            **self.bottle_rects,
+            **({"fetched": fetched[2]} if fetched else {}),
+        }
 
     def vessel_art(self, vessel: str) -> tuple[Asset, pygame.Rect]:
         """`vessel`'s image and where it stands; the shaker's is its open tin."""
@@ -1009,12 +1163,65 @@ class Bar:
         return home.move(round((on.x - home.x) * p), round((on.y - home.y) * p - lift))
 
     def camera(self) -> Camera:
-        if self.down:  # tilting down: the work station is below the counter (D030)
-            return Camera(pygame.FRect(0, ease(self.down) * SCREEN.h, *SCREEN.size))
+        """The counter's view (the scene's coordinates): the work station is below it and the
+        fridges either side of that (D030); turned round, the front goes off one side, or
+        comes back from the other (T017B)."""
+        if self.down or self.turn:
+            turned, side = self.turned(), FRIDGE_SIDE[self.fridge]
+            x = (turned if turned < 1.5 else turned - SLOTS) + ease(self.open) * side
+            at = (x * SCREEN.w, ease(self.down) * SCREEN.h)
+            return Camera(pygame.FRect(at, SCREEN.size))
         if self.focus is None or self.zoom == 0:
             return Camera(pygame.FRect(SCREEN))
         rim = self.vessel_rects()[self.focus]
         return Camera(view_rect((rim.centerx, rim.top), self.zoom, POUR_ANCHOR))
+
+    def turned(self) -> float:
+        """How far round the view is, 0 ≤ x < SLOTS, eased within each screen's width."""
+        whole = math.floor(self.turn)
+        return (whole + ease(self.turn - whole)) % SLOTS
+
+    def back_camera(self) -> Camera:
+        """The back bar's view, in its own coordinates (two screens wide): its left half at
+        the first turn round, its right half at the second (T017B)."""
+        return Camera(pygame.FRect((self.turned() - 1) * SCREEN.w, 0, *SCREEN.size))
+
+    def _shelved(self, place: str) -> dict[str, tuple[Asset, pygame.Rect, pygame.Rect]]:
+        """Each bottle in `place` (art, where it is drawn, where it is pressed) in that view's
+        coordinates (the speed rack's in the work station's), at its scale there: spaced
+        evenly along its shelf, standing on it, in catalogue order (T017B)."""
+        by_id, scale, spots = self.app.assets.manifest.by_id, SHELF_SCALE[place], {}
+        for shelf, (left, right, base) in enumerate(SHELF_SPANS[place]):
+            here = [
+                b
+                for b in self.app.catalogue.bottles.values()
+                if (b.place, b.shelf) == (place, shelf)
+            ]
+            for i, bottle in enumerate(here):
+                art, x = by_id[bottle.asset_id], left + (i + 0.5) * (right - left) / len(here)
+                (dw, dh), (ax, ay) = art.display, art.anchor
+                w, h = round(dw * scale), round(dh * scale)
+                rect = pygame.Rect(round(x - ax * w), round(base - ay * h), w, h)
+                hx, hy, hw, hh = art.hit or (0, 0, dw, dh)
+                hit = pygame.Rect(
+                    rect.x + round(hx * scale),
+                    rect.y + round(hy * scale),
+                    round(hw * scale),
+                    round(hh * scale),
+                )
+                spots[bottle.bottle_id] = (art, rect, hit)
+        return spots
+
+    def _fetched(self) -> tuple[Asset, pygame.Rect, pygame.Rect] | None:
+        """The bottle fetched to the counter (T017B): its art, where it stands and where it
+        is pressed (above the jigger in front of it)."""
+        if self.fetched is None:
+            return None
+        art = self.app.assets.manifest.by_id[self.app.catalogue.bottles[self.fetched].asset_id]
+        rect = _standing(art, FETCH_AT)
+        hit = pygame.Rect(art.hit or (0, 0, *art.display)).move(rect.topleft)
+        hit.height = min(hit.bottom, self.homes[JIGGER].top) - hit.top
+        return art, rect, hit
 
     def bottle_pose(self) -> tuple[tuple[float, float], float] | None:
         """The shown bottle's mouth (scene point) and tilt angle."""
@@ -1074,9 +1281,11 @@ class Bar:
         if aloft:
             near = (pour[0], pour[1] - HOVER)
         if home is None:
-            home = near
-            if asset is not None and asset.asset_id in self.homes:
-                place = self.homes[asset.asset_id]
+            home, fetched = near, self._fetched()
+            place = self.homes.get(asset.asset_id) if asset is not None else None
+            if place is None and fetched and asset is fetched[0]:
+                place = fetched[1]  # fetched to the counter: from where it stands
+            if place is not None:
                 home = (place.x + pivot[0], place.y + pivot[1])
         r, t = ease(reach), ease(tilt)
         mouth = [home[k] + (near[k] - home[k]) * r for k in (0, 1)]
@@ -1087,7 +1296,20 @@ class Bar:
         return (mouth[0], mouth[1]), -degrees * t
 
     def _bottle_art(self, ingredient_id: str) -> Asset | None:
-        return self._tilting(self.app.catalogue.ingredients[ingredient_id].asset_id)
+        """The bottle poured from: the one picked away from the counter, else the
+        ingredient's own (on the counter), else the one fetched to it, else its first bottle
+        elsewhere (T017B)."""
+        catalogue = self.app.catalogue
+        picked, fetched = (catalogue.bottles.get(b or "") for b in (self.picked, self.fetched))
+        if picked and picked.ingredient_id == ingredient_id:
+            return self._tilting(picked.asset_id)
+        own = catalogue.ingredients[ingredient_id].asset_id
+        if not own and fetched and fetched.ingredient_id == ingredient_id:
+            own = fetched.asset_id
+        others = (
+            b.asset_id for b in catalogue.bottles.values() if b.ingredient_id == ingredient_id
+        )
+        return self._tilting(own or next(others, None))
 
     def _tilting(self, asset_id: str | None) -> Asset | None:
         """The image, if it can tilt (a pivot at its mouth or rim)."""
@@ -1140,12 +1362,16 @@ class Bar:
         now, small = app.sim.sim_ns, app.small_font
         cam = self.camera()
         if cam.scale == 1:
-            if self.down < 1:
+            if self.down < 1 and abs(cam.view.x) < SCREEN.w:  # the counter, or some of it
                 self._draw_scene(screen, cam, now)
+            if self.turn:  # the back bar, or some of it
+                self._draw_back_bar(screen)
             for asset, rect in app.assets.placed(WELL) if self.down else ():  # below it
                 screen.blit(app.assets.image(asset.asset_id), cam.point(rect.move(0, SCREEN.h)))
             if self.down:
                 self._draw_well(screen, cam)
+            if self.open:  # beside the work station
+                self._draw_fridge(screen, cam)
         else:  # the zoomed view: drawn from the 2× art, then fitted to the screen
             if self._world is None:
                 self._world = pygame.Surface((SCREEN.w * ZOOM, SCREEN.h * ZOOM)).convert()
@@ -1188,7 +1414,8 @@ class Bar:
     def _draw_scene(self, dst, cam: Camera, now: int) -> None:
         """The room, guest, counter and props, at the camera's art scale."""
         app, visit, s = self.app, self.visit, cam.scale
-        away = app.catalogue.ingredients[self.shown].asset_id if self.shown else None
+        shown = self._bottle_art(self.shown) if self.shown else None
+        away = shown.asset_id if shown else None  # its place on the counter is empty
         lifted = self.shaker_offset(now)
         puddled = visit is None
         surfaces = {}  # each see-through vessel's liquid surface (scene y), for the streams
@@ -1197,6 +1424,10 @@ class Bar:
             if asset.layer == "props" and not puddled:  # on the counter, under the props
                 self._draw_puddles(dst, cam, now)
                 puddled = True
+                fetched = self._fetched()  # a row back, behind them (unless being poured)
+                if fetched and fetched[0].asset_id != away:
+                    image = app.assets.image(fetched[0].asset_id, s)
+                    dst.blit(image, cam.point(fetched[1].topleft, s))
             if asset.layer == "customer":  # the guest's own portrait, while present
                 if not self.here:
                     continue
@@ -1504,7 +1735,7 @@ class Bar:
         hand or in use), the garnishes in their compartments and the glasses in their bins,
         over the work station's painting. What is under the pointer, in hand or on the counter
         is outlined and named."""
-        app, visit, pointer = self.app, self.visit if self.here else None, pygame.mouse.get_pos()
+        app, visit = self.app, self.visit if self.here else None
         catalogue, by_id = app.catalogue, app.assets.manifest.by_id
         layer, area = self._well_heap()
         screen.blit(layer, cam.point(area.move(0, SCREEN.h).topleft))
@@ -1513,9 +1744,8 @@ class Bar:
             away.add(self.tip.art)
         for tool, rest in WELL_TOOLS.items():
             if tool not in away:
-                art, image = by_id[tool], app.assets.image(tool, 2)
-                w, h = round(art.display[0] * WELL_SCALE), round(art.display[1] * WELL_SCALE)
-                image = _fitted(image, w, h)
+                art, image = by_id[tool], app.assets.image(tool, WELL_SCALE)
+                w, h = image.get_size()
                 at = (rest[0] - art.anchor[0] * w, rest[1] + SCREEN.h - art.anchor[1] * h)
                 screen.blit(image, cam.point(at))
         spots = [
@@ -1532,11 +1762,75 @@ class Bar:
             art = by_id[catalogue.glasses[g].asset_id]
             at = _standing(art, (spot.centerx, GLASS_FLOOR)).move(0, SCREEN.h)
             screen.blit(app.assets.image(art.asset_id), cam.point(at.topleft))
+        spots += self._draw_bottles(screen, cam, "speed_rack", (0, SCREEN.h))
+        band = RACK_FRONT.move(0, SCREEN.h)  # the bins' front, over the bottles in them
+        screen.blit(app.assets.image(WELL_BG), cam.point(band.topleft), RACK_FRONT)
+        spots += [(door, app.t("bar.fridge"), False) for door in self._doors().values()]
+        self._outline(screen, cam, spots, (0, SCREEN.h))
+
+    def _doors(self) -> dict[str, pygame.Rect]:
+        """Each fridge's door at the work station, where the panels leave it in sight."""
+        left, right = self.transcript_rect().right, self.recipe_rect().left
+        sight = pygame.Rect(left, 0, right - left, SCREEN.h)
+        return {f: d.clip(sight) for f, d in FRIDGE_DOORS.items() if d.colliderect(sight)}
+
+    def _draw_bottles(self, screen, cam: Camera, place: str, offset) -> list[tuple]:
+        """The bottles standing in `place` but the one fetched to the counter, drawn `offset`
+        into the camera's world at its scale (resampled once from their file, T017B); their
+        spots (where pressed, named) to outline."""
+        catalogue, image, scale, spots = (
+            self.app.catalogue,
+            self.app.assets.image,
+            SHELF_SCALE[place],
+            [],
+        )
+        for bottle_id, (art, rect, hit) in self.shelves[place].items():
+            if bottle_id == self.fetched:
+                continue  # on the counter
+            screen.blit(image(art.asset_id, scale), cam.point(rect.move(offset).topleft))
+            ingredient = catalogue.ingredients[catalogue.bottles[bottle_id].ingredient_id]
+            spots.append((hit, self._name(ingredient), False))
+        return spots
+
+    def _outline(self, screen, cam: Camera, spots, offset, above=False) -> None:
+        """Outline and name the spot under the pointer, and what is in hand or chosen: named
+        inside its foot (a compartment, a bin), or `above` it (a bottle on a shelf)."""
+        pointer = pygame.mouse.get_pos()
         for spot, label, held in spots:
-            rect = cam.rect(spot.move(0, SCREEN.h))
+            rect = cam.rect(spot.move(offset))
             if rect.collidepoint(pointer) or held:
                 pygame.draw.rect(screen, WHISKEY_SOUR, rect, 4, 8)
-                _tag(screen, app.small_font, label, (rect.centerx, rect.bottom - 8))
+                at = (rect.centerx, rect.top - 6) if above else (rect.centerx, rect.bottom - 8)
+                _tag(screen, self.app.small_font, label, at)
+
+    def _draw_back_bar(self, screen) -> None:
+        """The back bar (T017B, D030), as far round as the view has turned: the user's
+        painting, its bottles on its shelves at 70% of the counter's scale, the one under the
+        pointer outlined and named once the view is at rest."""
+        app, cam = self.app, self.back_camera()
+        for asset, rect in app.assets.placed(BACK):
+            screen.blit(app.assets.image(asset.asset_id), cam.point(rect.topleft))
+        spots = self._draw_bottles(screen, cam, BACK, (0, 0))
+        if self.turn == self.facing:
+            self._outline(screen, cam, spots, (0, 0), above=True)
+
+    def _draw_fridge(self, screen, cam: Camera) -> None:
+        """The open fridge, beside the work station (T017B, D030): the left one's juices,
+        dairy and coffee on three shelves; the right one's syrups and sodas on two, and all
+        the glasses kept cold on its third; outlined and named as at the work station. A
+        placeholder painting until the user's comes."""
+        app, visit = self.app, self.visit if self.here else None
+        offset = (FRIDGE_SIDE[self.fridge] * SCREEN.w, SCREEN.h)
+        catalogue, by_id = app.catalogue, app.assets.manifest.by_id
+        for asset, rect in app.assets.placed(FRIDGE):
+            screen.blit(app.assets.image(asset.asset_id), cam.point(rect.move(offset).topleft))
+        spots = self._draw_bottles(screen, cam, self.fridge, offset)
+        for g, spot in self.fridge_glasses.items() if self.fridge == RIGHT_FRIDGE else ():
+            spots.append((spot, self._name(catalogue.glasses[g]), visit and visit.glass_id == g))
+            art = by_id[catalogue.glasses[g].asset_id]
+            at = _standing(art, (spot.centerx, spot.bottom)).move(offset)
+            screen.blit(app.assets.image(art.asset_id), cam.point(at.topleft))
+        self._outline(screen, cam, spots, offset, above=True)
 
     def _well_heap(self) -> tuple[pygame.Surface, pygame.Rect]:
         """The ice heaped in the well's compartments (the user's art, WELL_SCALE× its size at
@@ -1806,7 +2100,7 @@ class Bar:
         """Outline and name what the pointer is on, or what is in hand: the pour view's or the
         stirred vessel, the picked-up jigger or spoon, or the shaker being shaken."""
         app, visit, small = self.app, self.visit, self.app.small_font
-        if visit is None or self.down:  # the counter is out of sight
+        if visit is None or self.down or self.turn:  # the counter is out of sight
             return
         if visit.served and self.here:
             _, glass = self.glass_place()
@@ -1848,7 +2142,9 @@ class Bar:
         app, visit = self.app, self.visit
         if name == "glass" and visit and visit.glass_id is None:
             return app.t("bar.glass_spot")
-        if name in self.bottle_rects:
+        if name == "fetched":
+            name = app.catalogue.bottles[self.fetched].ingredient_id
+        if name in app.catalogue.ingredients:  # a bottle
             return self._name(app.catalogue.ingredients[name])
         if name == "spoon":
             how = "picked" if visit and visit.spoon else "pick"
@@ -1933,10 +2229,20 @@ class Bar:
         }
         for panel in PANELS:
             _arrow(screen, self.arrow_rect(panel), ways[panel][panel in self.shrunk])
-        look = LOOK_UP if self.view == WELL else LOOK_DOWN
-        _arrow(screen, look, "up" if self.view == WELL else "down")
-        if look.collidepoint(pygame.mouse.get_pos()) and look is LOOK_DOWN:
-            _tag(screen, self.app.small_font, self.app.t("bar.look_down"), look.midtop)
+        t = self.app.t
+        names = {  # what each of the view's arrows does, named with its key under the pointer
+            "look": ("down", t("bar.look_down")) if self.view == SCENE else ("up", None),
+            "side:left": ("left", t("bar.turn_left")),
+            "side:right": ("right", t("bar.turn_right")),
+        }
+        if self.view == FRIDGE:  # its one side arrow closes it
+            for name, way, key in (("side:left", "left", "←"), ("side:right", "right", "→")):
+                names[name] = (way, t("bar.fridge_close", arrow=key))
+        for name, rect in self._arrows().items():
+            way, label = names[name]
+            _arrow(screen, rect, way)
+            if label and rect.collidepoint(pygame.mouse.get_pos()):
+                _tag(screen, self.app.small_font, label, rect.midtop)
 
     def status_lines(self, now: int) -> list[str]:
         """The one-line plates across the top, between the panels."""

@@ -2,4 +2,9 @@
 
 Production asset slot. No production assets yet. Follow docs/ASSET_SPEC.md and record source/license/approval in the asset manifest introduced in T008.
 
-`well.png`: the work station under the bar top (T017, D030), the user's temporary painting (2212×1245, supplied 2026-12-01); the game's places are measured from it (scenes/shell.py), so a new painting needs them measured again.
+`well.png`: the work station under the bar top (T017, D030), the user's temporary painting (2212×1245, supplied 2026-12-01); the game's places are measured from it (scenes/shell.py), so a new painting needs them measured again. Its bottom row of eight bins holds the speed rack (bins 2-6, T017B) and the rocks and highball glasses (bins 7-8); the bins' front (y 533-569) is cut from it and drawn over the bottles.
+
+`Bar_Cadenza_Backbar.png` (`bg_back_bar`): the back bar (T017B, D030), the user's painting (5120×1440, supplied 2026-12-01), shown 2560×720, two screens wide: its left half at the first turn round, its right half at the second. Each half has three shelves (tops at y 215, 371 and 534 at display size, under a cornice ending at y 65) split by a pillar (x 617-660); the bottles stand on the sections between the panels (x 376-600 and 676-1040 of each half) at 70% of their counter size, the most that fits the tallest under the shelf above. A new painting needs these measured again (scenes/shell.py SHELF_SPANS).
+
+Awaited from the user (T017B, D030; the game shows the missing-asset placeholder until then):
+- `fridge.png` (`bg_fridge`): inside an open fridge, seen from the work station, 1280×720 (2560×1440), opaque, anchor top-left; for now both fridges (well.png's left and right doors) show it. Bottles, cartons and cans stand on shelves with bases at y 215, 395 and 575 between x 376 and 1040 at 70% of their counter size; the right fridge keeps the glasses on its third. These are placeholders: paint the shelves where they look right and the game is measured to the painting afterwards.

@@ -39,6 +39,9 @@ Supply each image at no less than 2× its logical display size; larger is fine. 
 | Shaker | 64×160 | 128×320 or larger, 2:5 | |
 | Jigger | 38×70 | 6:11 | |
 | Work station (T017, `bg_well`) | 1280×720 | 2560×1440 | Opaque; looking down at about 45° under the bar top; anchor top-left. |
+| Back bar (T017B, `bg_back_bar`) | 2560×720 | 5120×1440 | Opaque; two screens wide, the back wall's shelves; anchor top-left. Bottles are separate sprites at 70% of their counter size (supplied: Bar_Cadenza_Backbar.png). |
+| Fridge (T017B, `bg_fridge`) | 1280×720 | 2560×1440 | Opaque; an open fridge seen from the work station (both of its fridges, for now): shelves for bottles, cartons and cans (70%), the right one's glasses on its third; anchor top-left. |
+| Speed rack (T017B) | — | — | Painted into the work station (well.png): its bottom row of bins; bottles stand in them at 75% of their counter size. |
 | Ice scoop, tongs (T017) | 110×45, 110×30 | 220×90, 220×60 | Side view, working end on the left (pivot there: they tip it down into a vessel). |
 | Julep strainer (T017) | 100×35 | 200×70 | Side view; sits in the mixing glass's rim (pivot) when it strains. |
 | Garnishes (T017) | 40×40 | 80×80 | Side view as it sits on a glass's rim (lemon twist, orange twist, lime wedge, lemon wedge, orange wedge, cocktail cherry); anchor where it touches the rim (a wedge's slit). Margins are fine: the manifest sizes the canvas so the object is the right size. |

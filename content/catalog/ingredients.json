@@ -99,6 +99,7 @@
       "abv_fraction": 0,
       "flavor_tags": ["sour", "citrus"],
       "color": "#f3e8a0",
+      "asset_id": "prop_pourer_lemon_juice_idle",
       "provenance": "T012 fixture."
     },
     {
@@ -126,6 +127,7 @@
       "abv_fraction": 0,
       "flavor_tags": ["sweet", "floral"],
       "color": "#e0a83a",
+      "asset_id": "prop_pourer_honey_syrup_idle",
       "provenance": "T012 fixture; 1:1 honey and warm water by volume."
     },
     {

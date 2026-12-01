@@ -14,7 +14,7 @@ from conftest import click_away, glass_on, strain_in_game
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import DrinkState, Outcome, Talk
 from bar_cadenza.domain.session import Session
-from bar_cadenza.scenes.shell import LIFT_NS, SPOON_NS, ZOOM_NS, Bar
+from bar_cadenza.scenes.shell import ICE_DRAG, LIFT_NS, SPOON_NS, ZOOM_NS, Bar
 from bar_cadenza.systems.stirring import DEAD_ZONE, MAX_GAP_MS, Stir
 from bar_cadenza.systems.visit import MIN_MIX_MS, REPLY_DELAY_NS, Visit, script_for_shift
 
@@ -331,3 +331,22 @@ def test_a_stirred_drink_counts_as_mixed_once_it_has_gone_round_long_enough(new_
         v.end_stir(now)
         assert (v.mixed_ms(now) >= MIN_MIX_MS) is (seconds == 4)
         assert v.serve(now) is outcome  # she asked for gin; stirred too briefly is unfinished
+
+
+def test_stirred_ice_goes_round_with_the_spoon_then_coasts(new_app):
+    """Ice in the mixing glass goes round the way the spoon does, slower, and keeps going a
+    little once the stir stops, then stops (T017)."""
+    app = new_app
+    bar = bar_with_drink(app)
+    bar.visit.pick_ice("small")
+    assert bar.visit.add_ice("mixing_glass", app.sim.sim_ns)
+    still = bar.ice_heap("mixing_glass")[0][0][2]
+    stir_in_game(app, 1, 1)  # one turn
+    turned = bar.ice_turn["mixing_glass"]
+    assert 0 < turned < math.tau * ICE_DRAG and bar.ice_spin > 0
+    assert bar.ice_heap("mixing_glass")[0][0][2] != still  # its cubes moved round
+    app.frame([], S // 5)
+    assert bar.ice_turn["mixing_glass"] > turned  # coasting
+    for _ in range(10):
+        app.frame([], S)
+    assert bar.ice_spin < 1e-12  # stopped

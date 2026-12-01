@@ -73,6 +73,32 @@
       "license": "temporary test art, not for release"
     },
     {
+      "asset_id": "prop_pourer_lemon_juice_idle",
+      "file": "props/ingredients/pourer_lemon_juice_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [60, 180],
+      "anchor": [0.5, 0.991],
+      "hit": [8, 2, 45, 176],
+      "pivot": [48, 2],
+      "state": "idle",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_pourer_honey_syrup_idle",
+      "file": "props/ingredients/pourer_honey_syrup_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [60, 180],
+      "anchor": [0.5, 0.991],
+      "hit": [8, 2, 45, 176],
+      "pivot": [48, 2],
+      "state": "idle",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
       "asset_id": "prop_shaker_idle",
       "file": "props/tools/shaker_idle.png",
       "kind": "prop",
@@ -402,6 +428,8 @@
       {"asset": "prop_shaker_tin_idle", "at": [790, 578]},
       {"asset": "prop_shaker_strainer_idle", "at": [848, 578]},
       {"asset": "prop_shaker_cap_idle", "at": [893, 578]},
+      {"asset": "prop_pourer_lemon_juice_idle", "at": [950, 578]},
+      {"asset": "prop_pourer_honey_syrup_idle", "at": [1008, 578]},
       {"asset": "prop_spoon_holder_idle", "at": [410, 578]},
       {"asset": "prop_mixing_glass_idle", "at": [553, 578]}
     ],

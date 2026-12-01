@@ -78,8 +78,11 @@ class InputRouter:
             if t == pygame.MOUSEBUTTONUP and event.button == 1:
                 return self.release()  # inside or outside the control
             return None
-        if t == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            for name, rect in self.holds.items():
+        on_button = t == pygame.MOUSEBUTTONDOWN and any(
+            r.collidepoint(event.pos) for r in self.buttons.rects()
+        )
+        if t == pygame.MOUSEBUTTONDOWN and event.button == 1 and not on_button:
+            for name, rect in self.holds.items():  # under a button: the button is over it
                 if rect.collidepoint(event.pos):
                     self.captured = name
                     return ("hold", name)
@@ -96,7 +99,6 @@ class InputRouter:
             return None
         if (action := self.buttons.handle(event)) is not None:
             return ("button", action)
-        if t == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if not any(r.collidepoint(event.pos) for r in self.buttons.rects()):
-                return ("miss", "")
+        if t == pygame.MOUSEBUTTONDOWN and event.button == 1 and not on_button:
+            return ("miss", "")
         return None

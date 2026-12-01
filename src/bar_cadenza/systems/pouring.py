@@ -25,6 +25,7 @@ class Vessel:
     capacity_ul: int
     contents: dict[str, int] = field(default_factory=dict)  # µl per ingredient (and water)
     ice: dict[str, int] = field(default_factory=dict)  # µl of ice put in, by kind (T017)
+    ice_order: list[str] = field(default_factory=list)  # each scoop or cube's kind, as put in
     melted_ul: int = 0  # of that ice, melted into the contents as water
     chill_ms: float = 0.0  # how long it has been mixed with ice, weighted (systems/ice.py)
 

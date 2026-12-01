@@ -39,6 +39,7 @@ def add_ice(vessel: Vessel, kind: IceKind) -> bool:
     if ICE_UL[kind] > vessel.room_ul:
         return False
     vessel.ice[kind] = vessel.ice.get(kind, 0) + ICE_UL[kind]
+    vessel.ice_order.append(kind)
     return True
 
 

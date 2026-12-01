@@ -16,11 +16,17 @@ from bar_cadenza.scenes.shell import (
     ICE_FALL_NS,
     REACH_NS,
     SCENE,
+    SCOOP,
     TILT_NS,
     TIP_HOLD_NS,
     TIP_NS,
+    TOOL_GRIP,
+    TOOL_TIP,
     VIEW_NS,
     Bar,
+    _area,
+    _below,
+    _level,
 )
 from bar_cadenza.systems.ice import ICE_UL, WATER, add_ice, dilute
 from bar_cadenza.systems.pouring import Vessel
@@ -169,9 +175,11 @@ def test_in_the_bar_ice_from_the_well_then_a_strained_pour(new_app):
 
 
 def test_tipped_ice_falls_piece_by_piece_onto_its_place(new_app):
-    """The scoop carries its four small cubes over from the counter; tipped, they leave it
-    one by one and each falls onto its own place in the glass's heap, shown there once it
-    lands; the scoop goes back (T017)."""
+    """In hand, the scoop carrying four small cubes follows the pointer, held by its handle;
+    its end with the ice picks the vessel (not the pointer); clicked on the glass, it comes
+    over from there; tipped, they leave it one by one and each
+    falls onto its own place in the glass's heap, shown there once it lands; the scoop goes
+    back (T017)."""
     app = new_app
     app.session = Session(language="en")
     app.go(Bar(app))
@@ -179,9 +187,20 @@ def test_tipped_ice_falls_piece_by_piece_onto_its_place(new_app):
     bar = app.scene
     glass_in_game(app)
     bar.visit.pick_ice("small")
-    bar.draw(app.screen)  # the scoop lies ready on the counter, carrying it
+    for point in ((300, 200), (700, 450)):  # it goes where the pointer goes
+        app.frame([E(pygame.MOUSEMOTION, pos=point, rel=(0, 0), buttons=(0, 0, 0))], 0)
+        hand = bar.in_hand("small")
+        grip = TOOL_GRIP[SCOOP]
+        pivot = app.assets.manifest.by_id[SCOOP].pivot
+        assert hand == (point[0] - grip[0] + pivot[0], point[1] - grip[1] + pivot[1])
+    bar.draw(app.screen)  # the scoop in hand, carrying it
     at = bar.router.holds["vessel:glass"].center
+    tip = (at[0] + TOOL_TIP[SCOOP][0] - grip[0], at[1] + TOOL_TIP[SCOOP][1] - grip[1])
+    glass = bar.vessel_rects()["glass"]
+    assert glass.collidepoint(tip) and not glass.collidepoint(at)  # its end is over the glass
+    app.frame([E(pygame.MOUSEMOTION, pos=at, rel=(0, 0), buttons=(0, 0, 0))], 0)
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=at, button=1)], 0)
+    assert bar.jigger_pose(app.sim.sim_ns) == (bar.tip.hand, 0)  # from the hand, untilted
     app.frame([E(pygame.MOUSEBUTTONUP, pos=at, button=1)], REACH_NS + TILT_NS - 1)
     assert [f < 0 for f in bar.ice_falls(app.sim.sim_ns)] == [True] * 4  # all in the scoop
     app.frame([], TIP_HOLD_NS // 2 + 1)
@@ -194,3 +213,31 @@ def test_tipped_ice_falls_piece_by_piece_onto_its_place(new_app):
     assert all(f >= 1 for f in bar.ice_falls(app.sim.sim_ns))  # all landed
     app.frame([], TIP_NS)
     assert bar.tip is None and bar.ice_falls(app.sim.sim_ns) == []
+
+
+def test_ice_heaps_in_the_order_it_went_in(new_app):
+    """Small cubes, then a big cube: the big one lies on top of them, not under them; the
+    vessel keeps the order (T017)."""
+    app = new_app
+    app.session = Session(language="en")
+    app.go(Bar(app))
+    app.frame([], 0)
+    bar, v = app.scene, app.scene.visit
+    v.choose_glass("rocks")
+    for kind in ("small", "big"):
+        v.pick_ice(kind)
+        assert v.add_ice("glass", 0)
+    assert v.vessels["glass"].ice_order == ["small", "big"]
+    cubes = bar.ice_heap("glass")[0]
+    assert [k for k, _, _, _ in cubes] == ["small"] * 4 + ["big"]
+    assert cubes[-1][2][1] < min(at[1] for k, _, at, _ in cubes[:-1])  # above them
+
+
+def test_a_tilted_vessels_liquid_lies_level():
+    """The mixing glass tilted over the glass: its liquid fills its share of the turned
+    outline from the lowest point up, with a level top (T017)."""
+    square = [(0, 0), (10, 0), (10, 10), (0, 10)]
+    assert _level(square, 0.25) == pytest.approx(7.5, abs=1e-3)
+    diamond = [(0, -10), (10, 0), (0, 10), (-10, 0)]  # turned 45°: area 200
+    assert _level(diamond, 0.5) == pytest.approx(0, abs=1e-3)
+    assert _area(_below(diamond, 0)) == pytest.approx(100)

@@ -28,7 +28,7 @@ All tasks start not_started. Follow dependency order; document any safe deferral
 | [T017C](T017C.md) | P3 | Muddling, blending and cocktail picks | T017B, T019, T020 | done |
 | [T021](T021.md) | P4 | Continuous-time chat during busy actions | T020, T003 | done |
 | [T022](T022.md) | P4 | Long visits and conversation after serving | T021 | done |
-| [T023](T023.md) | P4 | Complete localization and journal UI | T022, T011 | in_progress |
+| [T023](T023.md) | P4 | Complete localization and journal UI | T022, T011 | done |
 | [T024](T024.md) | P5 | AI interface, context assembly and prompt contracts | T023, T004 | not_started |
 | [T025](T025.md) | P5 | Initial live provider integration | T024 | not_started |
 | [T026](T026.md) | P5 | AI failures, usage limits and offline recovery | T025 | not_started |

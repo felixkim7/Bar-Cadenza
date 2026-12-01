@@ -38,6 +38,7 @@ Supply each image at no less than 2× its logical display size; larger is fine. 
 | Bottle | 70×210 | 140×420 or larger, 1:3 | |
 | Shaker | 64×160 | 128×320 or larger, 2:5 | |
 | Jigger | 38×70 | 6:11 | |
+| Work station (T017, `bg_well`) | 1280×720 | 2560×1440 | Opaque; looking down at about 45° under the bar top; anchor top-left. |
 
 ### Anchors
 - **Room:** top-left (0, 0).
@@ -61,6 +62,7 @@ All new art follows this. The current images are temporary drafts and are not re
 - The hover and selection outline in Whiskey Sour, with the tool name.
 - The shaker while shaken (T015, B016): the whole shaker image held at the pointer by the point grabbed and going back, and its intensity meter. On the counter the shaker stands open: the tin, with the strainer and cap each in its own spot beside it (the user's part art); closing arcs the strainer, then the cap, onto the tin, and opening or serving moves them back (D029). In hand, the whole shaker image is rotated about the point grabbed as it hangs and swings (B016).
 - The bar spoon while stirring (T016, B017): it rises out of its holder when picked, arcs over to the stirred vessel and back, and goes round inside it (the lying-down spoon art rotated upright about its bowl, `pivot`, which rests at the holder's `pivot` on the counter); the guide ring, its arc and dead middle, and the speed meter.
+- The views and panels (T017, D030): the tilt down to the work station (the view moves down; the work station is drawn below the counter), the arrows on the panels and for looking down and up, and the panels' strips.
 - The missing-asset placeholder.
 - The pour view (T014, D028): the zoom, the bottle's move and tilt (the upright art rotated about its pivot), the pour stream and the liquid in a glass, in each ingredient's colour; overflow running down a vessel, its puddle on the counter and a brimming jigger's or full glass's surface. The user may replace the stream and liquid with art later.
 

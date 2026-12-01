@@ -11,9 +11,13 @@ from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import PreparationEvent, ShakeMetrics, StirMetrics
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
+    ARROW,
     COLUMN_GAP,
     FIELD_RECT,
+    LOOK_DOWN,
+    LOOK_UP,
     PAD,
+    PANELS,
     RECIPE_RECT,
     SCENE,
     SHAKE_AREA,
@@ -24,6 +28,7 @@ from bar_cadenza.scenes.shell import (
     TIN,
     TOOLS,
     TRANSCRIPT_RECT,
+    UP_SHIFT,
     Bar,
     _card_rows,
     _wrapped,
@@ -66,8 +71,10 @@ def open_bar(app, lang):
 
 def assert_card_fits(lines, height=True):
     """The recipe card's rows, wrapped, fit inside it; a right-aligned amount never touches
-    its row's name."""
+    its row's name; the first row leaves room for the card's arrow (D030)."""
     width = RECIPE_RECT.width - 2 * PAD
+    first_font, _, first, _ = lines[0]
+    assert first_font.size(first)[0] <= width - ARROW - 8, first
     rows = [(font, _card_rows(font, text)) for font, _, text, _ in lines]
     if height:
         total = sum(font.get_linesize() * len(wrapped) for font, wrapped in rows)
@@ -152,6 +159,21 @@ def test_panels_buttons_and_typing_never_cover_a_tool(new_app):
         assert all(not rect.colliderect(r) for _, r in pressed[i + 1 :]), name
     assert all(r.collidelist([RECIPE_RECT, FIELD_RECT]) == -1 for r in bar.buttons.rects())
     assert bar.vessel_rects()["glass"].collidelist(ui) == -1
+    # The arrows (D030): each panel's inside it, shrunk or not; the look-down arrow between
+    # the counter's tools and the field; none on another, a tool or a button.
+    assert STAGE.contains(LOOK_DOWN) and LOOK_DOWN.bottom < FIELD_RECT.top
+    for shrunk in (set(), set(PANELS)):
+        bar.shrunk = shrunk
+        arrows = [bar.arrow_rect(p) for p in PANELS] + [LOOK_DOWN]
+        for (p, a), r in zip(
+            zip(PANELS, arrows), [bar.transcript_rect(), bar.recipe_rect(), bar.field_rect()]
+        ):
+            assert r.contains(a.inflate(8, 8)), p
+        for i, a in enumerate(arrows):
+            assert (
+                a.collidelist([*arrows[i + 1 :], *bar.buttons.rects(), *bar.tool_rects().values()])
+                == -1
+            )
     # The shaker in hand stays between the panels, and its outline clear of the meter.
     assert STAGE.contains(SHAKE_AREA) and STAGE.contains(SHAKE_METER)
     assert SHAKE_METER.collidelist([*ui, SHAKE_AREA.inflate(8, 8)]) == -1
@@ -189,8 +211,12 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
     for label in labels:
         assert small.size(label)[0] <= bar.buttons.width - 2 * FOCUS_MARKER, label
     assert small.get_linesize() <= bar.buttons.height
-    assert small.size(t("bar.chat_hint"))[0] <= FIELD_RECT.width - 2 * 12
-    assert app.font.size(t("bar.transcript"))[0] <= TRANSCRIPT_RECT.width - 2 * PAD
+    beside = ARROW + 8  # a panel's arrow sits in its top-right corner (D030)
+    assert small.size(t("bar.chat_hint"))[0] <= FIELD_RECT.width - 2 * 12 - beside
+    assert app.font.size(t("bar.transcript"))[0] <= TRANSCRIPT_RECT.width - 2 * PAD - beside
+    assert bar.strip_h >= ARROW + 16  # a strip holds its arrow
+    # The status plates sit under the look-up arrow at the work station.
+    assert 38 + UP_SHIFT - small.size(t("bar.shift_time", time="99:59"))[1] - 4 > LOOK_UP.bottom
 
     bar.visit.available = list(app.catalogue.recipes)  # every recipe, locked ones too
     for recipe_id in [*app.catalogue.recipes, None]:

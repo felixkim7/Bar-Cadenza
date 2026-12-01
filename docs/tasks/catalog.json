@@ -227,9 +227,22 @@
         "T016"
       ],
       "requirements": [
-        "R011"
+        "R011",
+        "R037"
       ],
       "file": "docs/tasks/T017.md"
+    },
+    {
+      "id": "T017B",
+      "phase": "P3",
+      "title": "Back bar, speed rack and fridge",
+      "dependencies": [
+        "T017"
+      ],
+      "requirements": [
+        "R037"
+      ],
+      "file": "docs/tasks/T017B.md"
     },
     {
       "id": "T018",
@@ -237,7 +250,7 @@
       "title": "Bilingual searchable recipe book",
       "dependencies": [
         "T012",
-        "T017"
+        "T017B"
       ],
       "requirements": [
         "R012",

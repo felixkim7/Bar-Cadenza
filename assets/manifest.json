@@ -12,6 +12,16 @@
       "license": "temporary test art, not for release"
     },
     {
+      "asset_id": "bg_well",
+      "file": "backgrounds/well.png",
+      "kind": "background",
+      "layer": "room",
+      "display": [1280, 720],
+      "anchor": [0.0, 0.0],
+      "source": "to be supplied by the user (D023, D030)",
+      "license": "not supplied yet"
+    },
+    {
       "asset_id": "character_test_patron_neutral",
       "file": "characters/test_patron_neutral.png",
       "kind": "character",
@@ -234,6 +244,9 @@
       {"asset": "prop_shaker_cap_idle", "at": [893, 578]},
       {"asset": "prop_spoon_holder_idle", "at": [410, 578]},
       {"asset": "prop_mixing_glass_idle", "at": [553, 578]}
+    ],
+    "well": [
+      {"asset": "bg_well", "at": [0, 0]}
     ]
   }
 }

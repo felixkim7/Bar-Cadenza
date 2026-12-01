@@ -102,6 +102,8 @@
   "bar.stir_where": "Stir in the mixing glass or the glass.",
   "bar.nothing_to_stir": "There is nothing in it to stir.",
   "bar.pick_first": "Pick a bottle to pour, or the bar spoon to stir.",
+  "bar.hands_busy": "Finish the pour, shake or stir first.",
+  "bar.look_down": "Look down (↓)",
   "bar.report_stirred": "Stirred",
   "bar.turns": "{n} turns",
   "bar.turn": "{n} turn"

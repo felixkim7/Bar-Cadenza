@@ -102,6 +102,8 @@
   "bar.stir_where": "믹싱 글라스나 잔에서 저으세요.",
   "bar.nothing_to_stir": "저을 것이 없습니다.",
   "bar.pick_first": "따를 병이나 저을 바 스푼을 고르세요.",
+  "bar.hands_busy": "따르기나 셰이크, 젓기를 먼저 마치세요.",
+  "bar.look_down": "아래 보기 (↓)",
   "bar.report_stirred": "스터",
   "bar.turns": "{n}바퀴",
   "bar.turn": "{n}바퀴"

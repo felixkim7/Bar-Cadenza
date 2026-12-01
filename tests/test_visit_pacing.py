@@ -52,8 +52,19 @@ def test_the_long_visit_ends_at_a_pause_once_her_drink_is_finished(catalogue):
     v.update(served + drink + pause)
     assert v.gone and v.lines[-1].text == v.script.farewell.en
     assert v.glass_id is None and not v.vessels["glass"].total_ul  # the glass cleared away
-    record = VisitRecord("shift1-margot_hale", 1, "margot_hale", "bees_knees", Outcome.PLEASED)
+    record = VisitRecord(
+        "shift1-margot_hale",
+        1,
+        "margot_hale",
+        "bees_knees",
+        Outcome.PLEASED,
+        tuple(v.lines),
+        tuple(v.facts),
+        v.order.revealed,
+    )
     assert v.record == record
+    # T023: what she told is kept: her savings, said after serving
+    assert v.record.facts == ("margot_studio",)  # served before any talk
 
 
 def test_the_short_visit_ends_with_his_reply_once_his_lines_have_run_out(catalogue):
@@ -151,4 +162,15 @@ def test_in_the_bar_his_glass_empties_and_the_visit_ends_once(new_app, monkeypat
     for _ in range(30):
         app.frame([], S)
     assert bar.notice == "bar.guest_left" and v.lines[-1].text == getattr(v.script.farewell, lang)
-    assert saved == [VisitRecord("shift2-theo_park", 2, "theo_park", "daiquiri", Outcome.PLEASED)]
+    assert saved == [
+        VisitRecord(
+            "shift2-theo_park",
+            2,
+            "theo_park",
+            "daiquiri",
+            Outcome.PLEASED,
+            tuple(v.lines),
+            (),
+            v.script.revealed,
+        )
+    ]  # served at once: none of his lines that tell about him were said

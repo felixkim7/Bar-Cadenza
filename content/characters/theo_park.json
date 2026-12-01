@@ -9,14 +9,11 @@
       "personality": ["upbeat", "proud of his craft", "always watching the clock"],
       "voice": "Quick and cheerful; talks about food the way other people talk about music.",
       "stable_facts": [
-        "Line cook at a neighbourhood bistro.",
-        "His first dish has just gone on the menu."
+        {"fact_id": "theo_cook", "text": {"en": "Line cook at a neighbourhood bistro.", "ko": "동네 비스트로의 라인 쿡이다."}},
+        {"fact_id": "theo_first_dish", "text": {"en": "His first dish, a short rib with a gochujang glaze, has just gone on the menu.", "ko": "그의 이름이 붙은 첫 요리, 고추장 글레이즈 소갈비가 막 메뉴에 올랐다."}}
       ],
       "private_facts": [
-        "Left business school to cook and has not told his parents yet."
-      ],
-      "initial_revealed_facts": [
-        "Has a bus to catch."
+        {"fact_id": "theo_business_school", "text": {"en": "Left business school to cook and has not told his parents yet.", "ko": "요리를 하려고 경영대를 그만뒀고, 부모님께는 아직 말하지 않았다."}}
       ],
       "preferences": {
         "likes": ["sour", "citrus"],
@@ -50,7 +47,8 @@
         },
         {
           "en": "Short rib with a gochujang glaze. Chef said it was too much for the regulars. Then she finished the whole tasting plate.",
-          "ko": "고추장 글레이즈를 바른 소갈비예요. 셰프님이 단골들한테는 너무 세다고 하시더니, 시식 접시를 혼자 다 비우셨어요."
+          "ko": "고추장 글레이즈를 바른 소갈비예요. 셰프님이 단골들한테는 너무 세다고 하시더니, 시식 접시를 혼자 다 비우셨어요.",
+          "reveals": ["theo_cook", "theo_first_dish"]
         }
       ],
       "waiting": {

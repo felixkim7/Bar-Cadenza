@@ -62,6 +62,11 @@ T017C additions (D033):
 - **`PreparationEvent.presses`** (≥ 0, a `muddle` needs it) and **`.pick`** (`ball` or `ring`: the garnish went in on that pick). `drop`, `garnish`, `muddle` and `blend` need a vessel; `drop` and `garnish` an ingredient. **`Drink.dropped`**: the pieces dropped in, in order; consumed like garnishes.
 - `Vessel.pieces` and `.pressed` (systems/pouring.py): the pieces in a vessel and the presses on them; the blender is a vessel (2 L). `dilute(vessel, how, active_ms)` takes the technique.
 
+T023 additions (D034):
+- **`Fact`** (`fact_id`, `text`: ko/en): `CharacterProfile.stable_facts` and `.private_facts` are lists of facts, their IDs unique per guest (`CharacterProfile.facts` maps them); `initial_revealed_facts` is gone. **`ScriptLine`**: a `VisitScript.before_serving` / `after_serving` line (ko/en) with `reveals`, the IDs of the guest's facts it tells; checked at startup against the guest's facts.
+- **`Line`** (speaker `you` or `guest`, text) moved to domain/encounter.py. **`VisitRecord.lines`** (the conversation, both sides, in the save's language), **`.facts`** (fact IDs told, in order) and **`.told`** (the `Preferences` the order told). `Visit.facts`: the fact IDs told so far.
+- **`journal(catalogue, visits, live)`** (systems/journal.py): each guest met as a `Guest` (visits, facts told, tastes told, whether at the bar); facts or guests the content no longer has are left out.
+
 ## AI request envelope
 `request_id`, `encounter_id`, `conversation_revision`, `kind`, `language`, `context`, `output_contract_version`. Context includes stable identity, private facts as private, known/revealed facts, relevant memory, recent turns, and a bounded game snapshot. Server/provider errors never masquerade as dialogue text.
 
@@ -80,7 +85,7 @@ T011 baseline (B013):
 - **Tables so far:**
   - `saves` (save_id, language, content_version, created_at, updated_at);
   - `progress` (save_id, shift);
-  - `visits` (T013, migration 2): encounter_id, save_id, shift, character_id, served recipe_id, outcome, finished_at. One row per finished visit, written once (`record_visit`); a reload never replays a visit listed there.
+  - `visits` (T013, migration 2): encounter_id, save_id, shift, character_id, served recipe_id, outcome, finished_at. One row per finished visit, written once (`record_visit`); a reload never replays a visit listed there. Since T023 (migration 3) also `lines` (JSON `[[speaker, text], ...]`), `facts` (JSON list of fact IDs) and `told` (JSON `Preferences`); a visit saved before has `[]`, `[]` and `{}`. `load_visits` reads them back, oldest first, and refuses a value that does not parse (`SaveError("unreadable")`, the file left unchanged).
 - **Growth:** later tasks add tables and columns as appended migrations. Use foreign keys and transactions. Profile snapshots must stay available for saved visits even if authored content changes. Store structured event payloads as versioned JSON where useful; avoid dozens of tables for transient animation state.
 
 ## Save boundaries

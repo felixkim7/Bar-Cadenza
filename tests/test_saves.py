@@ -7,7 +7,8 @@ import stat
 
 import pytest
 
-from bar_cadenza.domain.encounter import Outcome, VisitRecord
+from bar_cadenza.domain.catalogue import Preferences
+from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
 from bar_cadenza.domain.session import Session
 from bar_cadenza.persistence import saves
 from bar_cadenza.persistence.saves import (
@@ -16,6 +17,7 @@ from bar_cadenza.persistence.saves import (
     create_save,
     latest_save,
     load_save,
+    load_visits,
     record_visit,
     write_save,
 )
@@ -174,6 +176,9 @@ def test_only_the_listed_fields_are_stored(tmp_path, monkeypatch):
             "recipe_id",
             "outcome",
             "finished_at",
+            "lines",
+            "facts",
+            "told",
         ],
     }
 
@@ -200,6 +205,64 @@ def test_a_t011_save_gains_the_visits_table_on_load(tmp_path, monkeypatch):
     assert load_save(path) == Session("en", shift=4)
     assert rows(path, "PRAGMA user_version") == [(SCHEMA_VERSION,)]
     assert record_visit(path, VISIT) and load_save(path).visited == {VISIT.encounter_id}
+
+
+@pytest.mark.parametrize("language", ["ko", "en"])
+def test_a_visits_conversation_and_what_was_learned_come_back(tmp_path, language):
+    """T023: both sides of the talk, in the save's language, the facts and tastes told."""
+    said = {
+        "ko": ("오늘 어땠어요? 🍸", '길었어요. "정말"로요.'),
+        "en": ("Long day?", 'Very. "Very."'),
+    }
+    lines = (Line("guest", said[language][1]), Line("you", said[language][0]))
+    told = Preferences(likes=("citrus",), dislikes=("bitter",), favorite_spirits=("gin",))
+    visit = VisitRecord(
+        "shift1-margot_hale",
+        1,
+        "margot_hale",
+        "gimlet",
+        Outcome.POOR_FIT,
+        lines,
+        ("margot_sews", "margot_team_lead"),
+        told,
+    )
+    path = create_save(tmp_path, Session(language))
+    record_visit(path, visit)
+    assert load_save(path).language == language
+    assert load_visits(path) == [visit]
+    second = VisitRecord("shift2-theo_park", 2, "theo_park", None, Outcome.NOT_SERVED)
+    record_visit(path, second)
+    assert load_visits(path) == [visit, second]  # oldest first
+
+
+def test_a_visit_saved_before_t023_comes_back_without_a_conversation(tmp_path, monkeypatch):
+    monkeypatch.setattr(saves, "MIGRATIONS", saves.MIGRATIONS[:2])
+    monkeypatch.setattr(saves, "SCHEMA_VERSION", 2)
+    path = create_save(tmp_path, Session("ko"))
+    monkeypatch.undo()
+    db = sqlite3.connect(path)
+    with db:  # as T013 wrote it
+        db.execute(
+            "INSERT INTO visits VALUES (?, (SELECT save_id FROM saves), 1, ?, ?, ?, '')",
+            (VISIT.encounter_id, VISIT.character_id, VISIT.recipe_id, VISIT.outcome.value),
+        )
+    db.close()
+    assert rows(path, "PRAGMA user_version") == [(2,)]
+    assert load_visits(path) == [VISIT]
+    assert rows(path, "PRAGMA user_version") == [(SCHEMA_VERSION,)]
+
+
+def test_a_damaged_conversation_is_refused_and_left_alone(tmp_path):
+    path = create_save(tmp_path, Session("en"))
+    record_visit(path, VISIT)
+    db = sqlite3.connect(path)
+    with db:
+        db.execute("""UPDATE visits SET lines = '[["narrator", "hi"]]'""")
+    db.close()
+    before = path.read_bytes()
+    with pytest.raises(SaveError) as caught:
+        load_visits(path)
+    assert caught.value.reason == "unreadable" and path.read_bytes() == before
 
 
 def test_a_visit_that_cannot_be_stored_fails_and_changes_nothing(tmp_path):

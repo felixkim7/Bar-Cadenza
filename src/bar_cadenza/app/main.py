@@ -24,6 +24,7 @@ from bar_cadenza.persistence.saves import (
     create_save,
     latest_save,
     load_save,
+    load_visits,
     record_visit,
     write_save,
 )
@@ -135,6 +136,7 @@ class App:
         self.assets = AssetStore(root / "assets", manifest, self.small_font)
         self.sim = SimClock()
         self.session: Session | None = None
+        self.visits: list[VisitRecord] = []  # the save's finished visits, for the journal (T023)
         self.saves, self.save_path = saves, None
         self.running = True
         self.scene = MainMenu(self)
@@ -142,7 +144,7 @@ class App:
     # Saves happen at shift boundaries and safe encounter checkpoints (DATA_MODELS): when a game
     # starts, when a visit ends and when a shift ends. Each returns the notice's locale key.
     def new_game(self, language: Language) -> str:
-        self.session, self.save_path = Session(language=language), None
+        self.session, self.save_path, self.visits = Session(language=language), None, []
         return self.save_game(self.session)
 
     def continue_game(self) -> str | None:
@@ -150,7 +152,7 @@ class App:
         if (path := latest_save(self.saves)) is None:
             return "menu.no_save"
         try:
-            self.session = load_save(path)
+            self.session, self.visits = load_save(path), load_visits(path)
         except SaveError as exc:
             log.warning("cannot load save: %s", exc)
             return f"save.{exc.reason}"
@@ -160,6 +162,8 @@ class App:
     def finish_visit(self, visit: VisitRecord) -> str:
         """A finished visit is saved once, keyed by its encounter, so a reload never replays
         it. Leaving mid-visit saves nothing: the visit starts over."""
+        if visit.encounter_id not in self.session.visited:
+            self.visits.append(visit)
         self.session.visited.add(visit.encounter_id)
         return self.save_game(self.session, visit)
 

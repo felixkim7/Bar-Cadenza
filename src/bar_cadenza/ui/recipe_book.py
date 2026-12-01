@@ -1,11 +1,12 @@
 """The recipe book's page (T018, D032), code-drawn in the user's walnut-and-cognac palette over
 the stage, under the status plates' first two rows: a walnut frame with a brass-ornamented
-title band; a search box, Makeable now, Clear and close; five filter dropdowns (method, base
+title band; two tabs, the recipes and the guest journal (T023, ui/journal.py); a search box, Makeable now, Clear and close; five filter dropdowns (method, base
 spirit, other ingredients, flavor, strength), each a menu of checkboxes drawn over whatever
 is under it; the recipes found on a walnut list; the chosen one's details on a parchment card
 (names in both languages, method, glass, ice, flavors, ingredients and numbered steps;
 scrolled with the wheel or Page Up/Down) over its Pin to card button, or why it can't be
-pinned. The bar (scenes/shell.py) routes the input; nothing here pauses."""
+pinned. The bar and the pre-shift screen (scenes/shell.py) route the input; nothing here
+pauses."""
 
 import math
 from collections.abc import Callable
@@ -77,10 +78,15 @@ SECTIONS = ("alcohol", "other", "garnish")  # the Ingredients menu's
 
 
 class BookView:
-    def __init__(self, app, book: RecipeBook) -> None:
+    def __init__(self, app, book: RecipeBook, live: Callable = lambda: None) -> None:
+        """`live`: the visit under way's record, if any, for the journal (T023)."""
+        from bar_cadenza.ui.journal import JournalPage  # (it draws with this module's helpers)
+
         self.app, self.book = app, book
         self.f = {size: load_font(resource_root(), size) for size in (15, 17, 19, 26, 30)}
         self.f[22] = app.small_font
+        self.tab = "recipes"  # or "guests"
+        self.journal = JournalPage(app, self.f, live)
         self.field = TextField(max_chars=40, send_blocked=True)  # Enter never sends
         self.picked: dict[str, set[str]] = {g: set() for g in GROUPS}
         self.makeable = False
@@ -126,7 +132,11 @@ class BookView:
         (the menu stays open), Makeable now, Clear or a recipe in the list. Any other press
         closes the menu open."""
         kind, _, rest = what.partition(":")
-        if kind == "drop":
+        if kind == "tab":
+            self.tab, self.menu = rest, None
+        elif kind == "journal":
+            self.journal.press(rest)
+        elif kind == "drop":
             self.menu = None if self.menu == rest else rest
             self.menu_scroll = 0
         elif kind == "opt":
@@ -147,6 +157,8 @@ class BookView:
 
     def move(self, way: int) -> None:
         """↑ (-1) or ↓ (1): the recipe above or below in the list."""
+        if self.tab == "guests":
+            return self.journal.move(way)
         found = self.found()
         if found:
             i = found.index(self.selected) + way if self.selected in found else 0
@@ -156,6 +168,8 @@ class BookView:
     def scroll(self, pos, notches: int) -> None:
         """The wheel over the list scrolls it, over an open menu the menu (clamped as laid
         out), anywhere else in the book the details."""
+        if self.tab == "guests":
+            return self.journal.scroll(pos, notches)
         menu = self._menu()
         if menu and menu[0].collidepoint(pos):
             self.menu_scroll = max(0, self.menu_scroll - notches * SCROLL)
@@ -167,6 +181,8 @@ class BookView:
 
     def page(self, way: int) -> None:
         """Page Up (-1) or Page Down (1) through the details."""
+        if self.tab == "guests":
+            return self.journal.page(way)
         step = max(self._detail_h - self.f[19].get_linesize(), SCROLL)
         self.detail_scroll = max(0, self.detail_scroll + way * step)
 
@@ -192,9 +208,14 @@ class BookView:
         return t("book.selected", count=len(chosen)) if chosen else t("book.all")
 
     def _layout(self) -> dict[str, pygame.Rect]:
-        """What is pressed outside the menus: the controls, the dropdowns and Pin to card."""
+        """What is pressed outside the menus: the tabs, close, the controls, the dropdowns and
+        Pin to card; on the Guests tab only the tabs and close."""
         t, h = self.app.t, CONTROLS.h
         spots = {"close": pygame.Rect(RIGHT - h, CONTROLS.y, h, h)}
+        for tab, (_, at) in self._tabs().items():
+            spots[f"tab:{tab}"] = pygame.Rect(at.x - 8, PAGE.y + 1, at.w + 16, 25)
+        if self.tab == "guests":
+            return spots
         x = RIGHT - h
         for name in ("clear", "makeable"):  # each with its icon
             w = self.f[17].size(t(f"book.{name}"))[0] + 48
@@ -259,6 +280,8 @@ class BookView:
     def holds(self) -> dict[str, pygame.Rect]:
         """Press targets, each "book:<name>": the open menu's first (it is over the rest),
         then the controls, the list's rows as far as they are in view, and Pin to card."""
+        if self.tab == "guests":
+            return {f"book:{k}": r for k, r in self._layout().items()} | self.journal.holds()
         holds = {}
         if menu := self._menu():
             rect, items = menu
@@ -379,10 +402,16 @@ class BookView:
     ) -> pygame.Rect:
         """The page; `focused` when typing goes to its search, `why_not` a recipe can't be
         pinned (None if it can), `pinned` the card's recipe. Returns the search's caret."""
-        t, f = self.app.t, self.f
-        found, mouse = self.found(), pygame.mouse.get_pos()
+        t, f, mouse = self.app.t, self.f, pygame.mouse.get_pos()
         spots = self._layout()
-        self._draw_frame(screen)
+        self._draw_frame(screen, mouse)
+        close = spots["close"]
+        _plate(screen, close, WALNUT, close.collidepoint(mouse))
+        _cross(screen, close.inflate(-20, -20), IVORY)
+        if self.tab == "guests":
+            self.journal.draw(screen, mouse)
+            return pygame.Rect(close.topleft, (0, 0))
+        found = self.found()
         caret = self._draw_search(screen, spots["search"], focused, mouse)
         _toggle(screen, f[17], spots["makeable"], t("book.makeable"), self.makeable, mouse)
         clear = spots["clear"]
@@ -390,9 +419,6 @@ class BookView:
         label = f[17].render(t("book.clear"), True, IVORY)
         screen.blit(label, label.get_rect(midleft=(clear.x + 34, clear.centery)))
         _refresh(screen, (clear.x + 19, clear.centery), IVORY)
-        close = spots["close"]
-        _plate(screen, close, WALNUT, close.collidepoint(mouse))
-        _cross(screen, close.inflate(-20, -20), IVORY)
         for group in GROUPS:
             self._draw_drop(screen, group, spots[f"drop:{group}"], mouse)
         _rule(screen, LEFT, RIGHT, RULE_Y)
@@ -401,9 +427,22 @@ class BookView:
         self._draw_menu(screen, mouse)  # over everything under it
         return caret
 
-    def _draw_frame(self, screen) -> None:
+    def _tabs(self, mouse=None) -> dict[str, tuple[pygame.Surface, pygame.Rect]]:
+        """The page's top row: the two tabs either side of a diamond, the open one in ink."""
+        tabs = {}
+        for tab, side in (("recipes", -1), ("guests", 1)):
+            label = self.app.t(f"book.tab.{tab}")
+            surface = _spaced(self.f[15], label, INK if tab == self.tab else MUTED, 3)
+            mid = (PAGE.centerx + 18 * side, PAGE.y + 14)
+            at = surface.get_rect(midright=mid) if side < 0 else surface.get_rect(midleft=mid)
+            if tab != self.tab and mouse is not None and at.inflate(16, 6).collidepoint(mouse):
+                surface = _spaced(self.f[15], label, LIGHT_WALNUT, 3)
+            tabs[tab] = surface, at
+        return tabs
+
+    def _draw_frame(self, screen, mouse=None) -> None:
         """The walnut frame, its band's title between brass ornaments, the parchment page
-        and its subtitle."""
+        and its tabs."""
         pygame.draw.rect(screen, WALNUT, BOOK, border_radius=8)
         pygame.draw.rect(screen, BRASS, BOOK.inflate(-6, -6), 1, border_radius=6)
         title = _spaced(self.f[26], self.app.t("app.title").upper(), IVORY, 5)
@@ -421,8 +460,13 @@ class BookView:
                 pygame.draw.lines(screen, BRASS, False, corner_lines)
         pygame.draw.rect(screen, PARCHMENT, PAGE)
         pygame.draw.rect(screen, BRASS, PAGE, 1)
-        sub = _spaced(self.f[15], self.app.t("book.subtitle"), MUTED, 3)
-        screen.blit(sub, sub.get_rect(center=(PAGE.centerx, PAGE.y + 14)))
+        for tab, (surface, at) in self._tabs(mouse).items():
+            screen.blit(surface, at)
+            if tab == self.tab:
+                pygame.draw.line(
+                    screen, COGNAC, (at.x, at.bottom + 1), (at.right, at.bottom + 1), 2
+                )
+        _diamond(screen, (PAGE.centerx, PAGE.y + 14), 4)
 
     def _draw_search(self, screen, rect, focused, mouse) -> pygame.Rect:
         font = self.f[19]

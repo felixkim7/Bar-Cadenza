@@ -68,7 +68,14 @@ def test_discard_clears_the_counter_and_the_remake_is_judged_on_its_own(catalogu
     assert [d.state for d in v.encounter.drinks] == [DrinkState.DISCARDED, DrinkState.SERVED]
     assert v.order is order  # still the one order
     assert v.record == VisitRecord(
-        "shift1-margot_hale", 1, "margot_hale", "bees_knees", Outcome.UNFINISHED
+        "shift1-margot_hale",
+        1,
+        "margot_hale",
+        "bees_knees",
+        Outcome.UNFINISHED,
+        tuple(v.lines),
+        tuple(v.facts),
+        v.order.revealed,
     )
 
 
@@ -130,7 +137,16 @@ def test_a_drink_left_unfinished_when_the_guest_leaves_is_thrown_out(catalogue):
     record = v.leave()
     assert v.encounter.drinks[0].state is DrinkState.DISCARDED
     assert v.encounter.drinks[0].consumed.ingredients == {"gin": 30_000}
-    assert record == VisitRecord("shift1-margot_hale", 1, "margot_hale", None, Outcome.NOT_SERVED)
+    assert record == VisitRecord(
+        "shift1-margot_hale",
+        1,
+        "margot_hale",
+        None,
+        Outcome.NOT_SERVED,
+        tuple(v.lines),
+        tuple(v.facts),
+        v.order.revealed,
+    )
     assert v.lines[-1].text == v.script.farewell.en  # no remark: she is leaving
 
 

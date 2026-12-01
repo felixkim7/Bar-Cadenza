@@ -4,6 +4,8 @@ Gameplay coordination. Follow docs/ARCHITECTURE.md: no pygame, no provider SDK c
 
 `visit.py` (T013): one offline visit on the encounter tracks: greeting, scripted replies, the drink (pick a bottle, pick any vessel, hold to pour, finish; tip a full jigger into a vessel; close the shaker (strainer, then cap), hold and move it to shake; pick the bar spoon, hold the mixing glass or the glass and circle to stir), serving, a simple reaction, talk after serving and departure. The reaction is replaced by the evaluation of T019.
 
+`journal.py` (T023): what the player knows about each guest met, folded from the saved visits and the one under way: only facts a line revealed and tastes told.
+
 `pouring.py` (T014): vessels with a capacity, and a held pour whose amount comes from the total game time held, so frame rate never changes it (B015).
 
 `shaking.py` (T015): one hold of the shaker read from the pointer on two axes (up/down, front/back): strokes, active time, intensity, circularity and levels, the same at any frame rate, and the style (pattern, levels, strength) read from them: live from the last second, and for the hold as the pattern shaken longest (B016). `ShakerTop` times the strainer and cap going on and off (D029).

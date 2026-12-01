@@ -9,14 +9,11 @@
       "personality": ["warm but guarded", "quick wit", "notices small details"],
       "voice": "Light and teasing at first; careful and precise once the talk turns serious.",
       "stable_facts": [
-        "Team lead at a customer-service call center.",
-        "Sews her own vintage-style dresses and posts them online."
+        {"fact_id": "margot_team_lead", "text": {"en": "Team lead at a customer-service call center.", "ko": "고객센터 콜센터의 팀장이다."}},
+        {"fact_id": "margot_sews", "text": {"en": "Sews her own vintage-style dresses.", "ko": "빈티지풍 드레스를 직접 지어 입는다."}}
       ],
       "private_facts": [
-        "Has saved enough to rent a small studio for made-to-measure dresses but is afraid to leave a steady job."
-      ],
-      "initial_revealed_facts": [
-        "Has just finished a double shift."
+        {"fact_id": "margot_studio", "text": {"en": "Has saved a year's rent for a small made-to-measure dress studio, but is afraid to leave a steady job.", "ko": "작은 맞춤 드레스 작업실을 얻을 일 년 치 월세를 모아 뒀지만, 안정된 직장을 그만두기가 두렵다."}}
       ],
       "preferences": {
         "likes": ["citrus", "sweet"],
@@ -55,11 +52,13 @@
         },
         {
           "en": "My team's lovely, at least. I'm the lead, so the angriest callers get passed up to me. Apparently I have a soothing voice.",
-          "ko": "그래도 팀원들은 좋아요. 제가 팀장이라 제일 화난 고객은 다 저한테 넘어와요. 제 목소리가 사람을 진정시킨대요."
+          "ko": "그래도 팀원들은 좋아요. 제가 팀장이라 제일 화난 고객은 다 저한테 넘어와요. 제 목소리가 사람을 진정시킨대요.",
+          "reveals": ["margot_team_lead"]
         },
         {
           "en": "I sewed this dress myself, you know. Three Sundays. It's the one thing I made this week that I'm proud of.",
-          "ko": "이 드레스, 제가 직접 지었어요. 일요일 세 번이 걸렸죠. 이번 주에 만든 것 중에 자랑스러운 건 이것뿐이에요."
+          "ko": "이 드레스, 제가 직접 지었어요. 일요일 세 번이 걸렸죠. 이번 주에 만든 것 중에 자랑스러운 건 이것뿐이에요.",
+          "reveals": ["margot_sews"]
         }
       ],
       "waiting": {
@@ -99,7 +98,8 @@
         },
         {
           "en": "I've even got the savings. Enough for a year of rent, if I'm careful. It's not the money. It's walking away from a steady paycheck at thirty-one.",
-          "ko": "모아 둔 돈도 있어요. 아껴 쓰면 일 년 치 월세는 돼요. 돈 문제가 아니에요. 서른하나에 꼬박꼬박 나오는 월급을 놓는 게 무서운 거죠."
+          "ko": "모아 둔 돈도 있어요. 아껴 쓰면 일 년 치 월세는 돼요. 돈 문제가 아니에요. 서른하나에 꼬박꼬박 나오는 월급을 놓는 게 무서운 거죠.",
+          "reveals": ["margot_studio"]
         },
         {
           "en": "Maybe I'll start small. Take orders on weekends, see if anyone actually pays.",

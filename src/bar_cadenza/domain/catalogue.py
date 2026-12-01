@@ -77,6 +77,20 @@ class Localized(Record):
     ko: Text
 
 
+class ScriptLine(Localized):
+    """A guest's line and the facts about them it tells the player (T023)."""
+
+    reveals: tuple[ID, ...] = ()
+
+
+class Fact(Record):
+    """Something the player can learn about a guest; the journal shows it only once a line
+    has revealed it (T023)."""
+
+    fact_id: ID
+    text: Localized
+
+
 class IngredientDefinition(Record):
     ingredient_id: ID
     name: Localized
@@ -185,14 +199,25 @@ class CharacterProfile(Record):
     appearance: Text
     personality: tuple[Text, ...] = Field(min_length=1)
     voice: Text
-    stable_facts: tuple[Text, ...] = ()
-    private_facts: tuple[Text, ...] = ()  # never shown in the journal or used to penalize
-    initial_revealed_facts: tuple[Text, ...] = ()
+    stable_facts: tuple[Fact, ...] = ()
+    private_facts: tuple[
+        Fact, ...
+    ] = ()  # backstory: in the journal only once told, never penalized
     preferences: Preferences = Preferences()
     opening: Localized
     portrait_id: ID  # the neutral portrait
     expressions: dict[Expression, ID] = {}  # other expressions' portraits, when supplied
     provenance: Text
+
+    @model_validator(mode="after")
+    def _unique_facts(self) -> "CharacterProfile":
+        if len(self.facts) != len(self.stable_facts) + len(self.private_facts):
+            raise ValueError("fact_ids must be unique")
+        return self
+
+    @property
+    def facts(self) -> dict[str, Fact]:
+        return {f.fact_id: f for f in (*self.stable_facts, *self.private_facts)}
 
 
 class Reactions(Record):
@@ -227,12 +252,12 @@ class VisitScript(Record):
     recipe_id: ID | None = None  # a named order; None asks the player for a recommendation
     revealed: Preferences = Preferences()
     adjustments: tuple[Adjustment, ...] = ()
-    before_serving: tuple[Localized, ...] = Field(min_length=1)
+    before_serving: tuple[ScriptLine, ...] = Field(min_length=1)
     waiting: Localized  # repeated once the lines before serving run out
     discarded: Localized  # said when the player throws the drink out to start again (T020)
     nudge: Localized  # said once when a line has waited the reply grace unanswered (T021)
     reactions: Reactions
-    after_serving: tuple[Localized, ...] = ()
+    after_serving: tuple[ScriptLine, ...] = ()
     lingering: Localized  # repeated once those run out while the drink lasts (T022)
     drink_ms: int = Field(gt=0)  # how long the served drink lasts: the visit's length (T022)
     farewell: Localized
@@ -445,8 +470,12 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
         yield from preferences("characters", cid, f"character {cid!r}: ", character.preferences)
     for vid, visit in c.visits.items():
         where = f"visit {vid!r}: "
-        if visit.character_id not in c.characters:
+        if (guest := c.characters.get(visit.character_id)) is None:
             yield "visits", vid, where + f"unknown character {visit.character_id!r}"
+        for line in () if guest is None else (*visit.before_serving, *visit.after_serving):
+            for fid in line.reveals:
+                if fid not in guest.facts:
+                    yield "visits", vid, where + f"reveals unknown fact {fid!r}"
         if visit.recipe_id is not None and visit.recipe_id not in c.recipes:
             yield "visits", vid, where + f"unknown recipe {visit.recipe_id!r}"
         yield from preferences("visits", vid, where + "revealed.", visit.revealed)

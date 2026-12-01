@@ -163,13 +163,13 @@ def draw_field(
     rows = max((rect.height - 2 * pad) // line_h, 1)
     shown = field.text[: field.cursor] + field.composition + field.text[field.cursor :]
     spans = wrap_spans(shown, rect.width - 2 * pad, lambda s: font.size(s)[0])
-    caret = field.cursor + len(field.composition)
-    caret_line = line_of(spans, caret)
+    at = field.cursor + len(field.composition)
+    caret_line = line_of(spans, at)
     first = max(0, caret_line - rows + 1)
     for n, (a, b) in enumerate(spans[first : first + rows]):
         screen.blit(font.render(shown[a:b], True, color), (rect.x + pad, rect.y + pad + n * line_h))
     a = spans[caret_line][0]
-    cx = rect.x + pad + font.size(shown[a:caret])[0]
+    cx = rect.x + pad + font.size(shown[a:at])[0]
     cy = rect.y + pad + (caret_line - first) * line_h
     if caret:
         pygame.draw.line(screen, color, (cx, cy + 2), (cx, cy + line_h - 2), 2)

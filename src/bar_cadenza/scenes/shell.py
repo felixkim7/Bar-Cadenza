@@ -635,7 +635,7 @@ class Bar:
 
     def _book_key(self, event) -> bool:
         """Ctrl+F opens the recipe book at its search (T018). While it is open, Esc closes
-        it, ↑/↓ choose a recipe while typing, Enter in its search pins that one, Page Up/Down
+        a filter's menu, else the book; ↑/↓ choose a recipe while typing, Enter in its search pins that one, Page Up/Down
         and the wheel over it scroll it, and the view stays (no turning). True if used."""
         key = event.key if event.type == pygame.KEYDOWN else None
         ctrl = key is not None and event.mod & pygame.KMOD_CTRL
@@ -646,7 +646,9 @@ class Bar:
             return False
         router = self.router
         typing = router.text_focus and not router.field.composition
-        if key == pygame.K_ESCAPE:
+        if key == pygame.K_ESCAPE and self.book.menu:
+            self.book.menu = None
+        elif key == pygame.K_ESCAPE:
             self.close_book()
         elif key in (pygame.K_UP, pygame.K_DOWN) and typing:
             self.book.move(1 if key == pygame.K_DOWN else -1)
@@ -684,14 +686,13 @@ class Bar:
         self.router.set_text_focus(True)
 
     def _book_press(self, what: str) -> None:
+        self.book.press(what)  # its filters and list; any press but a menu's closes the menu
         if what == "close":
             self.close_book()
         elif what == "pin":
             self._pin(self.book.selected)
         elif what in ("search", "chat"):
             self._type_in(self.book.field if what == "search" else self.field)
-        else:
-            self.book.press(what)
 
     def _pin(self, rid: str | None) -> None:
         """Pin to card: the card shows it, from the top, and the book closes."""
@@ -720,6 +721,8 @@ class Bar:
             return
         kind, value = routed
         visit, now = self.visit, self.app.sim.sim_ns
+        if kind in ("hold", "miss") and not value.startswith("book:"):
+            self.book.menu = None  # a click anywhere else closes a filter's menu (T018)
         if kind == "send":  # the field sends only while the guest can answer
             visit.say(value, now)
             self._sync_field()

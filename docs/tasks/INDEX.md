@@ -20,9 +20,9 @@ All tasks start not_started. Follow dependency order; document any safe deferral
 | [T014](T014.md) | P3 | Measured pouring and vessel transfer | T013 | done |
 | [T015](T015.md) | P3 | Shaking interaction | T014 | done |
 | [T016](T016.md) | P3 | Stirring interaction | T014 | done |
-| [T017](T017.md) | P3 | Ice, strain, glass and garnish | T015, T016 | in_progress |
-| [T017B](T017B.md) | P3 | Back bar, speed rack and fridge | T017 | in_progress |
-| [T018](T018.md) | P3 | Bilingual searchable recipe book | T012, T017B | in_progress |
+| [T017](T017.md) | P3 | Ice, strain, glass and garnish | T015, T016 | done |
+| [T017B](T017B.md) | P3 | Back bar, speed rack and fridge | T017 | done |
+| [T018](T018.md) | P3 | Bilingual searchable recipe book | T012, T017B | done |
 | [T019](T019.md) | P3 | Deterministic craft and taste-fit evaluation | T017, T018 | not_started |
 | [T020](T020.md) | P3 | Discard, remake and drink-state recovery | T019 | not_started |
 | [T021](T021.md) | P4 | Continuous-time chat during busy actions | T020, T003 | not_started |

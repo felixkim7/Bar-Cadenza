@@ -29,8 +29,8 @@
       "provenance": "T012 fixture; typical ABV, products vary."
     },
     {
-      "ingredient_id": "rye_whiskey",
-      "name": {"en": "Rye whiskey", "ko": "라이 위스키"},
+      "ingredient_id": "rye_whisky",
+      "name": {"en": "Rye whisky", "ko": "라이 위스키"},
       "category": "spirit",
       "abv_fraction": 0.45,
       "flavor_tags": ["spicy", "strong"],
@@ -245,8 +245,8 @@
       "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
     },
     {
-      "ingredient_id": "tennessee_whiskey",
-      "name": {"en": "Tennessee whiskey", "ko": "테네시 위스키"},
+      "ingredient_id": "tennessee_whisky",
+      "name": {"en": "Tennessee whisky", "ko": "테네시 위스키"},
       "category": "spirit",
       "abv_fraction": 0.4,
       "flavor_tags": ["sweet", "smoky"],
@@ -254,8 +254,8 @@
       "provenance": "T017B: for the user's bottle art (2026-12-01); typical ABV, products vary; review."
     },
     {
-      "ingredient_id": "irish_whiskey",
-      "name": {"en": "Irish whiskey", "ko": "아이리시 위스키"},
+      "ingredient_id": "irish_whisky",
+      "name": {"en": "Irish whisky", "ko": "아이리시 위스키"},
       "category": "spirit",
       "abv_fraction": 0.4,
       "flavor_tags": ["light"],

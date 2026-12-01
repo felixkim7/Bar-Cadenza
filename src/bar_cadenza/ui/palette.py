@@ -1,4 +1,5 @@
-"""The five approved palette colors (docs/ART_DIRECTION.md). Add colors only after approval."""
+"""The five approved palette colors (docs/ART_DIRECTION.md). Add colors only after approval.
+The recipe book has its own palette, the user's (D032): ui/recipe_book.py."""
 
 CHAMPAGNE = (234, 206, 170)  # #EACEAA recipe pages, handwritten orders; main UI text
 HONEY_GARLIC = (133, 67, 30)  # #85431E walnut counter, shelves; borders

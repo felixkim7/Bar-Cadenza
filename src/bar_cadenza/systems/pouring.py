@@ -12,7 +12,8 @@ NS_PER_S = 1_000_000_000
 # come with the technique work (T016/T017) if playtests need them.
 POUR_RATE_UL_PER_S = 20_000
 JIGGER_UL = 60_000  # ponytail: a single 60 ml measure; a double jigger needs its own art
-TIN_UL = 750_000  # the shaker tin, also the vessel for stirred and built drinks until T016/T017
+TIN_UL = 750_000  # the shaker tin
+MIXING_GLASS_UL = 500_000  # stirred drinks are mixed in it (T016)
 
 
 @dataclass

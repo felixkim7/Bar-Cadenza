@@ -165,7 +165,8 @@ def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalo
     after = [
         v.start_pour,
         lambda now: v.start_shake(now, (0, 0)),
-        v.start_stir,
+        lambda now: v.start_stir("glass", now, (0, 0), (90, 0)),
+        lambda now: v.pick_spoon(),
         v.serve,
         v.pick_bottle,
         lambda now: v.aim("glass", now),

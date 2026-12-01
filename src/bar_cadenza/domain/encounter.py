@@ -102,6 +102,15 @@ class ShakeMetrics(Record):
     pattern: Literal["up_down", "front_back", "diagonal", "circular"]  # shaken longest
 
 
+class StirMetrics(Record):
+    """What a stir did (T016, B017) besides its turns (the event's `rotations`): the time spent
+    going round, pauses left out, and how often the stirring changed direction. Observations
+    only, judged later (T019)."""
+
+    active_ms: int = Field(ge=0)
+    reversals: int = Field(ge=0)
+
+
 class PreparationEvent(Record):
     """One observed action on a drink, in simulation ms. Observations only: recipe targets are
     never copied in as actuals (DATA_MODELS)."""
@@ -113,10 +122,11 @@ class PreparationEvent(Record):
     ingredient_id: ID | None = None
     amount_ul: int | None = Field(default=None, ge=0)  # what landed in the vessel
     spilled_ul: int | None = Field(default=None, ge=0)  # poured past the brim (T014)
-    vessel_id: ID | None = None  # where it went: the jigger, the shaker or the glass
-    rotations: float | None = Field(default=None, ge=0)  # stirring
+    vessel_id: ID | None = None  # where it went (a pour) or what was stirred
+    rotations: float | None = Field(default=None, ge=0)  # stirring: full turns
     intensity: float | None = Field(default=None, ge=0, le=1)  # shaking
     shake: ShakeMetrics | None = None  # shaking (T015)
+    stir: StirMetrics | None = None  # stirring (T016)
 
     @model_validator(mode="after")
     def _valid(self) -> "PreparationEvent":

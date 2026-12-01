@@ -110,6 +110,46 @@
       "license": "temporary test art, not for release"
     },
     {
+      "asset_id": "prop_mixing_glass_idle",
+      "file": "props/tools/mixing_glass_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [64, 99],
+      "anchor": [0.5, 0.996],
+      "hit": [0, 0, 58, 99],
+      "liquid": [[9, 6], [55, 6], [55, 85], [9, 85]],
+      "surface": [9, 2, 46, 6],
+      "state": "idle",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_spoon_holder_idle",
+      "file": "props/tools/spoon_holder_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [53, 98],
+      "anchor": [0.5, 0.944],
+      "hit": [7, 8, 40, 85],
+      "pivot": [26, 79],
+      "state": "idle",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
+      "asset_id": "prop_bar_spoon_idle",
+      "file": "props/tools/bar_spoon_idle.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [229, 76],
+      "anchor": [0.5, 0.5],
+      "hit": [9, 31, 210, 15],
+      "pivot": [9, 38],
+      "state": "idle",
+      "source": "ChatGPT image, supplied by the user (D023)",
+      "license": "temporary test art, not for release"
+    },
+    {
       "asset_id": "character_margot_pleased",
       "file": "characters/margot_pleased.png",
       "kind": "character",
@@ -191,7 +231,9 @@
       {"asset": "prop_jigger_idle", "at": [610, 580]},
       {"asset": "prop_shaker_tin_idle", "at": [790, 578]},
       {"asset": "prop_shaker_strainer_idle", "at": [848, 578]},
-      {"asset": "prop_shaker_cap_idle", "at": [893, 578]}
+      {"asset": "prop_shaker_cap_idle", "at": [893, 578]},
+      {"asset": "prop_spoon_holder_idle", "at": [410, 578]},
+      {"asset": "prop_mixing_glass_idle", "at": [553, 578]}
     ]
   }
 }

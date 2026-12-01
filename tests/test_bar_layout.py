@@ -1,12 +1,14 @@
-"""T009/T013: the composed bar keeps tools clear of the panels, and its text fits in ko and en."""
+"""T009/T013: the composed bar keeps tools clear of the panels and of each other, and its
+text fits in ko and en."""
 
+import itertools
 from types import SimpleNamespace
 
 import pygame
 import pytest
 
 from bar_cadenza.domain.catalogue import Technique
-from bar_cadenza.domain.encounter import PreparationEvent, ShakeMetrics
+from bar_cadenza.domain.encounter import PreparationEvent, ShakeMetrics, StirMetrics
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
     COLUMN_GAP,
@@ -17,6 +19,8 @@ from bar_cadenza.scenes.shell import (
     SHAKE_AREA,
     SHAKE_METER,
     STAGE,
+    STIR_METER,
+    STIR_RING,
     TIN,
     TOOLS,
     TRANSCRIPT_RECT,
@@ -25,6 +29,7 @@ from bar_cadenza.scenes.shell import (
     _wrapped,
     recipe_lines,
 )
+from bar_cadenza.systems.visit import STIRRED_IN
 from bar_cadenza.ui.bar_view import SCREEN
 
 FOCUS_MARKER = 40  # ButtonList draws its focus triangle inside this margin
@@ -38,6 +43,11 @@ NOTICES = [
     "shaker_closed",
     "close_first",
     "not_shaken",
+    "spoon_picked",
+    "not_stirred",
+    "stir_where",
+    "nothing_to_stir",
+    "pick_first",
     "served",
     "recipe_locked",
     "already_served",
@@ -72,8 +82,10 @@ def assert_card_fits(lines, height=True):
 @pytest.mark.parametrize("lang", ["ko", "en"])
 def test_the_served_card_fits_every_recipe(new_app, lang):
     """Once served, the card lists each ingredient's ml and how far over or under, plus the
-    longest-named ingredient poured in by mistake, the total and the spill. At up to 99.9 ml
-    each it fits on one row apiece; at 999.9 ml long names wrap beside their amount."""
+    longest-named ingredient poured in by mistake, the total, the spill and how it was shaken
+    or stirred. At up to 99.9 ml each it fits on one row apiece; at 999.9 ml long names wrap
+    beside their amount. (A drink both shaken and stirred, on the longest recipe with a
+    mistake in it, runs one row past the card: clipped, clear of the buttons.)"""
     app = new_app
     open_bar(app, lang)
     ingredients, small = app.catalogue.ingredients, app.small_font
@@ -88,7 +100,7 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
         levels=3,
         pattern="circular",
     )
-    mixed = [  # shaken (a row, T015) and stirred (its row comes with T016)
+    shaken, stirred = (  # a row each: how long and how hard (T015), or how many turns (T016)
         PreparationEvent(
             event_id="e1",
             action=Technique.SHAKE,
@@ -97,21 +109,29 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
             intensity=1,
             shake=metrics,
         ),
-        PreparationEvent(event_id="e2", action=Technique.STIR, start_ms=0, end_ms=999_900),
-    ]
+        PreparationEvent(
+            event_id="e2",
+            action=Technique.STIR,
+            start_ms=0,
+            end_ms=999_900,
+            rotations=999.9,
+            stir=StirMetrics(active_ms=999_900, reversals=9),
+        ),
+    )
     for recipe in app.catalogue.recipes.values():
         used = [i.ingredient_id for i in recipe.ingredients]
         extra = next(i for i in longest if i not in used)
-        for ul in (99_900, 999_900):
+        for ul, mixed in itertools.product((99_900, 999_900), (shaken, stirred)):
             drink = SimpleNamespace(
-                additions=dict.fromkeys([*used, extra], ul), spills={extra: ul}, events=mixed
+                additions=dict.fromkeys([*used, extra], ul), spills={extra: ul}, events=[mixed]
             )
             lines = recipe_lines(app, SimpleNamespace(served=True, recipe=recipe, drink=drink))
             assert_card_fits(lines, height=ul < 100_000)
             (row,) = [text for *_, text, iid in lines if iid == extra]
             ml = f"{ul / 1000:.1f}"
             assert row.endswith(f"\t{ml} (+{ml})")  # not in the recipe: all of it is over
-            assert lines[-1][2].endswith(" · 100%")  # shaken: how long and how hard
+            how = " · 100%" if mixed is shaken else f" · {app.t('bar.turns', n=999)}"
+            assert lines[-1][2].endswith(how)
 
 
 def test_panels_buttons_and_typing_never_cover_a_tool(new_app):
@@ -126,14 +146,27 @@ def test_panels_buttons_and_typing_never_cover_a_tool(new_app):
     for asset, hit in tools.values():
         assert asset.layer == "props" and hit.collidelist(ui) == -1, asset.asset_id
     assert bar.mix_rect == tools[TIN][1]  # hold the open tin to shake
+    assert bar.spoon_rect.collidelist(ui) == -1 and STAGE.contains(bar.spoon_rect)
+    pressed = list(bar.tool_rects().items())  # a press on the counter is never ambiguous
+    for i, (name, rect) in enumerate(pressed):
+        assert all(not rect.colliderect(r) for _, r in pressed[i + 1 :]), name
     assert all(r.collidelist([RECIPE_RECT, FIELD_RECT]) == -1 for r in bar.buttons.rects())
     assert bar.vessel_rects()["glass"].collidelist(ui) == -1
     # The shaker in hand stays between the panels, and its outline clear of the meter.
     assert STAGE.contains(SHAKE_AREA) and STAGE.contains(SHAKE_METER)
     assert SHAKE_METER.collidelist([*ui, SHAKE_AREA.inflate(8, 8)]) == -1
+    # Stirring: the ring to circle on, around the zoomed vessel, and the meter stay between
+    # the panels, above the typing field, clear of each other, for every glass.
+    assert STAGE.contains(STIR_METER) and STIR_METER.collidelist(ui) == -1
+    for recipe_id in bar.visit.available:
+        bar.visit.recipe_id = recipe_id
+        for vessel in STIRRED_IN:
+            ring = pygame.Rect(0, 0, 2 * STIR_RING, 2 * STIR_RING)
+            ring.center = bar.stir_centre(vessel)
+            assert STAGE.contains(ring) and ring.collidelist([*ui, STIR_METER]) == -1
 
 
-@pytest.mark.parametrize("vessel", ["jigger", "shaker", "glass"])
+@pytest.mark.parametrize("vessel", ["jigger", "shaker", "mixing_glass", "glass"])
 def test_the_pour_view_shows_its_vessel_and_bottle_between_the_panels(new_app, vessel):
     bar = open_bar(new_app, "en")
     for recipe_id in bar.visit.available:  # each glass
@@ -168,6 +201,7 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
     name = bar.guest_name()
     longest = {"phase": "departing", "drink": "assembling", "talk": "response_available"}
     drinks = [getattr(r.name, lang) for r in app.catalogue.recipes.values()]
+    stirred = t("bar.stirred", seconds="999.9", turns=t("bar.turns", n=999))
     styles = [
         " · ".join([t(f"bar.shake.{p}"), t("bar.shake.levels", n=3), t(f"bar.shake.{s}")])
         for p in ("front_back", "up_down", "diagonal", "circular")
@@ -181,25 +215,34 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
             f"{t('bar.shaking', seconds='999.9')} · {style}"
             for style in [*styles, t("bar.shake_hint")]
         ),
-        *(
-            f"{getattr(g.name, lang)} · {t('bar.hold.stir')} · {t('bar.stirred', seconds='999.9')}"
-            for g in app.catalogue.glasses.values()
+        *(  # with the spoon picked, a glass says how to stir it (T016)
+            f"{name} · {t('bar.hold.stir')}"
+            for name in [
+                *(getattr(g.name, lang) for g in app.catalogue.glasses.values()),
+                t("bar.prop_mixing_glass"),
+            ]
         ),
+        *(f"{t('bar.prop_spoon')} · {t(f'bar.spoon.{how}')}" for how in ("pick", "picked")),
         *(t("bar.served_glass", drink=drink) for drink in drinks),
     ]
     visit, pour_labels = bar.visit, []
-    for vessel in ("jigger", "shaker", "glass"):  # the pour view's label, any bottle or none
+    for vessel in ("jigger", "shaker", "mixing_glass", "glass"):  # the pour view's label
         for bottle in [*app.catalogue.ingredients, None]:
             visit.bottle, visit.target = bottle, vessel
             pour_labels.append(bar.pour_label())
     visit.bottle = visit.target = None
-    tags += [bar.tool_label(name, 999_900_000_000) for name in ("jigger", "shaker", "glass")]
+    tags += [
+        bar.tool_label(name, 999_900_000_000)
+        for name in ("jigger", "shaker", "mixing_glass", "glass", "spoon")
+    ]
     assert all(small.size(text)[0] + 16 <= STAGE.width for text in tags), tags
     # Status lines sit between the conversation and the recipe card without covering them.
     gap = RECIPE_RECT.left - TRANSCRIPT_RECT.right
     status = [t("bar.shift_time", time="99:59"), t("save.done"), t("save.failed")]
     status += [t(f"bar.{k}", name=name, ml="999.9") for k in NOTICES] + pour_labels
     status += [t("bar.shaken", seconds="999.9", style=style) for style in styles]
+    stirring = t("bar.stirring", seconds="999.9", turns=t("bar.turns", n=999))
+    status += [stirred, stirring, t("bar.stir_hint")]  # T016
     assert all(small.size(text)[0] + 16 <= gap for text in status), status
 
     message = t(

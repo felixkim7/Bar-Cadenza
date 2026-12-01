@@ -9,8 +9,10 @@ picked up and tipped into a vessel. Every pour and tip is recorded with the amou
 actually went in, whatever the recipe says. Holding the shaker and moving the pointer
 shakes it (T015, B016, systems/shaking.py), whatever the recipe says, once its strainer
 and cap are on (D029): the shaker is closed to shake and open to pour into, and serving
-takes its cap off. Holding the glass stirs it, timed only, until T016. The reaction is a
-simple check until the evaluation of T019.
+takes its cap off. With the bar spoon picked, holding the mixing glass or the glass and
+circling the pointer around it stirs it (T016, B017, systems/stirring.py); let go, the
+spoon goes back. Serving pours the shaker and the mixing glass into the glass. The
+reaction is a simple check until the evaluation of T019.
 """
 
 from dataclasses import dataclass
@@ -34,16 +36,19 @@ from bar_cadenza.domain.encounter import (
     VisitRecord,
 )
 from bar_cadenza.domain.session import Language
-from bar_cadenza.systems.pouring import JIGGER_UL, TIN_UL, Pour, Vessel
+from bar_cadenza.systems.pouring import JIGGER_UL, MIXING_GLASS_UL, TIN_UL, Pour, Vessel
 from bar_cadenza.systems.shaking import Shake, ShakerTop
+from bar_cadenza.systems.stirring import Stir
 
 NS_PER_MS = 1_000_000
 REPLY_DELAY_NS = 1_500 * NS_PER_MS
 LEVEL = 1  # ponytail: fixed until levels exist (T032); recipes above it stay locked
 # ponytail: a drink counts as mixed after this much shaking (strokes, not holding) or
-# stirring; T019 judges how it was done.
+# stirring (going round, not holding); T019 judges how it was done.
 MIN_MIX_MS = 3_000
 MIXING = (Technique.SHAKE, Technique.STIR)
+STIRRED_IN = ("mixing_glass", "glass")  # the spoon goes into these
+SERVED_FROM = ("shaker", "mixing_glass")  # serving pours these into the glass
 
 
 def script_for_shift(catalogue: Catalogue, shift: int) -> VisitScript:
@@ -57,10 +62,11 @@ def encounter_id(shift: int, character_id: str) -> str:
 
 
 def mixed_ms(drink: Drink | None, technique: Technique | None = None) -> int:
-    """How long the drink was shaken (actually shaking) and stirred, or only `technique`."""
+    """How long the drink was shaken and stirred (actually shaking or going round), or only
+    `technique`."""
     events = drink.events if drink else ()
     return sum(
-        e.shake.active_ms if e.shake else e.end_ms - e.start_ms
+        e.shake.active_ms if e.shake else e.stir.active_ms if e.stir else e.end_ms - e.start_ms
         for e in events
         if e.action in MIXING and technique in (None, e.action)
     )
@@ -119,12 +125,18 @@ class Visit:
         self._next_line = 0  # the script's next line for the current stage
         self._reply_due: tuple[int, int] | None = None  # (time, conversation revision)
         self.shake: Shake | None = None  # the shaker is held to shake
-        self._stir_from: int | None = None  # the glass is held to stir (until T016)
+        self.stir: Stir | None = None  # a vessel is held to stir, the spoon in it
+        self.stirring: str | None = None  # which one
+        self.spoon = False  # the bar spoon is picked, to stir with
         self.bottle: str | None = None  # the picked bottle (an ingredient ID)
         self.tipping = False  # the full jigger is picked up, to tip into a vessel
         self.target: str | None = None  # the vessel poured into: the pour view is open
         self.pour: Pour | None = None
-        self.vessels = {"jigger": Vessel("jigger", JIGGER_UL), "shaker": Vessel("shaker", TIN_UL)}
+        self.vessels = {
+            "jigger": Vessel("jigger", JIGGER_UL),
+            "shaker": Vessel("shaker", TIN_UL),
+            "mixing_glass": Vessel("mixing_glass", MIXING_GLASS_UL),
+        }
         self.shaker_top = ShakerTop()  # open: the strainer and cap beside the tin
         self._set_glass()
         # The guest arrives, sits down and orders.
@@ -155,15 +167,15 @@ class Visit:
 
     @property
     def mixing(self) -> bool:
-        return self.shake is not None or self._stir_from is not None
+        return self.shake is not None or self.stir is not None
 
     def mixed_ms(self, now_ns: int, technique: Technique | None = None) -> int:
         """Shaking and stirring so far, the one in progress included."""
         running = 0
         if self.shake and technique in (None, Technique.SHAKE):
             running = self.shake.active_ms
-        elif self._stir_from is not None and technique in (None, Technique.STIR):
-            running = (now_ns - self._stir_from) // NS_PER_MS
+        elif self.stir and technique in (None, Technique.STIR):
+            running = self.stir.active_ms
         return mixed_ms(self.drink, technique) + running
 
     @property
@@ -205,7 +217,7 @@ class Visit:
         """The guest says goodbye and goes; the visit is over. Closing the bar ends it this way too."""
         if not self.gone:
             self._guest_says(self.script.farewell)
-            self.shake = self._stir_from = self.pour = self.target = None  # nobody waits
+            self.shake = self.stir = self.pour = self.target = None  # nobody waits
             self.encounter.move(Phase.DEPARTING)
             self.encounter.move(Phase.CLOSED)
         return self.record
@@ -229,8 +241,8 @@ class Visit:
         return self.pour is not None
 
     def spills(self, vessel: str) -> dict[str, int]:
-        """What overflowed `vessel` (jigger, shaker or glass) for this drink, µl per
-        ingredient, the pour in progress included."""
+        """What overflowed `vessel` for this drink, µl per ingredient, the pour in progress
+        included."""
         into, totals = self.vessels[vessel], {}
         events = self.drink.events if self.drink else []
         spilled = [(e.ingredient_id, e.spilled_ul) for e in events if e.vessel_id == into.vessel_id]
@@ -243,8 +255,8 @@ class Visit:
 
     @property
     def drink_ul(self) -> int:
-        """What is in the drink so far: the shaker and the glass (not the jigger)."""
-        return self.vessels["shaker"].total_ul + self.vessels["glass"].total_ul
+        """What is in the drink so far: everywhere but the jigger."""
+        return sum(v.total_ul for name, v in self.vessels.items() if name != "jigger")
 
     def pick_bottle(self, ingredient_id: str) -> None:
         """Pick a bottle to pour. Picking it again puts it down; in the pour view, a new
@@ -255,18 +267,24 @@ class Visit:
         if self.pouring:
             return  # both hands are on the pour
         same = ingredient_id == self.bottle and self.target is None
-        self.bottle, self.tipping = None if same else ingredient_id, False
+        self.bottle, self.tipping, self.spoon = None if same else ingredient_id, False, False
 
     def pick_jigger(self) -> bool:
         """Pick up the jigger to tip it into a vessel; False if it is empty."""
         self._check_open()
         if not self.vessels["jigger"].total_ul:
             return False
-        self.bottle, self.tipping = None, True
+        self.bottle, self.tipping, self.spoon = None, True, False
         return True
 
+    def pick_spoon(self) -> None:
+        """Pick the bar spoon to stir with (picking it again puts it back)."""
+        self._check_open()
+        if not self.pouring:
+            self.spoon, self.bottle, self.tipping = not self.spoon, None, False
+
     def put_down(self) -> None:
-        self.bottle, self.tipping = None, False
+        self.bottle, self.tipping, self.spoon = None, False, False
 
     def aim(self, vessel: str, now_ns: int) -> None:
         """Bring the picked bottle to `vessel` (any vessel on the counter, the shaker only
@@ -382,22 +400,40 @@ class Visit:
         self._mixed()
         return self.drink.events[-1] if metrics.active_ms else None
 
-    def start_stir(self, now_ns: int) -> bool:
-        """Hold the glass to stir it (timed only, until T016); False if it is empty."""
+    def start_stir(
+        self, vessel: str, now_ns: int, centre: tuple[float, float], at: tuple[float, float]
+    ) -> bool:
+        """Put the picked spoon into `vessel` (the mixing glass or the glass) to stir it by
+        circling the pointer around `centre`, from pointer point `at`; False without the
+        spoon, in another vessel or an empty one."""
         self._check_open()
-        if not self.vessels["glass"].total_ul:
+        if not (self.spoon and vessel in STIRRED_IN and self.vessels[vessel].total_ul):
             return False
         if not self.mixing:
             self.encounter.move_drink(DrinkState.MIXING)
-            self._stir_from = now_ns
+            self.stir, self.stirring = Stir(centre, at, now_ns), vessel
         return True
 
-    def end_stir(self, now_ns: int) -> None:
-        if self._stir_from is None:
-            return
-        start, self._stir_from = self._stir_from, None
-        self._record(Technique.STIR, start // NS_PER_MS, now_ns // NS_PER_MS)
+    def stir_move(self, at: tuple[float, float], now_ns: int) -> None:
+        """The pointer moved while stirring."""
+        if self.stir:
+            self.stir.move(at, now_ns)
+
+    def end_stir(self, now_ns: int) -> PreparationEvent | None:
+        """Let go: the spoon goes back to its holder. Returns the recorded stir, or None if
+        it never went a full turn one way."""
+        if self.stir is None:
+            return None
+        stir, self.stir, self.spoon = self.stir, None, False
+        metrics = stir.metrics()
+        if metrics.active_ms:
+            start, end = stir.start_ns // NS_PER_MS, now_ns // NS_PER_MS
+            rotations, vessel = stir.rotations, self.vessels[self.stirring].vessel_id
+            self._record(
+                Technique.STIR, start, end, vessel=vessel, rotations=rotations, stir=metrics
+            )
         self._mixed()
+        return self.drink.events[-1] if metrics.active_ms else None
 
     def _mixed(self) -> None:
         """Mixing stopped: ready if it was ever mixed, else back to adding ingredients."""
@@ -415,8 +451,9 @@ class Visit:
         self.end_stir(now_ns)
         self.shaker_top.uncap(now_ns)  # the strainer stays on to strain through (D029)
         glass = self.vessels["glass"]
-        for ingredient_id, amount in self.vessels["shaker"].empty().items():
-            glass.fill(ingredient_id, amount)  # ponytail: the strained pour comes in T017
+        for vessel in SERVED_FROM:  # ponytail: the strained pour comes in T017
+            for ingredient_id, amount in self.vessels[vessel].empty().items():
+                glass.fill(ingredient_id, amount)
         if self.drink.state is not DrinkState.READY:
             self.encounter.move_drink(DrinkState.READY)
         self._record(Technique.SERVE, now_ns // NS_PER_MS, now_ns // NS_PER_MS)
@@ -452,6 +489,8 @@ class Visit:
         vessel=None,
         intensity=None,
         shake=None,
+        rotations=None,
+        stir=None,
     ) -> None:
         drink = self.drink
         drink.record(
@@ -466,6 +505,8 @@ class Visit:
                 vessel_id=vessel,
                 intensity=intensity,
                 shake=shake,
+                rotations=rotations,
+                stir=stir,
             )
         )
 

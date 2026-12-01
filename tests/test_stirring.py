@@ -312,8 +312,7 @@ def test_a_stirred_drink_counts_as_mixed_once_it_has_gone_round_long_enough(new_
     catalogue = new_app.catalogue
     for seconds, outcome in ((4, Outcome.POOR_FIT), (2, Outcome.UNFINISHED)):
         v = Visit(catalogue, script_for_shift(catalogue, 1), 1, "en")
-        while v.recipe_id != "old_fashioned":  # built and stirred in its glass
-            v.next_recipe()
+        v.choose_recipe("old_fashioned")  # built and stirred in its glass
         glass_on(v)
         now = 0
         for item in v.recipe.ingredients:

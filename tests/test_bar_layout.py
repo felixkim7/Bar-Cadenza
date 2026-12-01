@@ -288,8 +288,8 @@ def test_bar_text_fits_its_panels_in_both_languages(new_app, lang):
 
 def test_a_long_card_scrolls_by_wheel_or_page_keys(new_app):
     """At 60% of its first width the card can run past its bottom (D030): the wheel over it,
-    or Page Up/Down, scrolls it as far as its last row; only rows in view pick a bottle; the
-    next recipe starts at the top."""
+    or Page Up/Down, scrolls it as far as its last row; only rows in view pick a bottle; a
+    recipe pinned from the recipe book (T018) starts at the top."""
     app = new_app
     bar = open_bar(app, "en")
     bar.visit.available = list(app.catalogue.recipes)
@@ -323,5 +323,5 @@ def test_a_long_card_scrolls_by_wheel_or_page_keys(new_app):
         [away, E(pygame.MOUSEWHEEL, x=0, y=1, flipped=False, precise_x=0.0, precise_y=1.0)], 0
     )
     assert bar.card_scroll == most  # the wheel elsewhere leaves it be
-    bar._button("recipe")
+    bar._pin(next(r for r in ("daiquiri", "gin_rickey") if r != bar.visit.recipe_id))
     assert bar.card_scroll == 0

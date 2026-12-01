@@ -246,12 +246,14 @@ class Visit:
         return self.record
 
     # --- the drink ---
-    def next_recipe(self) -> None:
-        """Choose the next unlocked recipe; only before the first ingredient goes in."""
+    def choose_recipe(self, recipe_id: str) -> None:
+        """Pin an unlocked recipe to the card (T018); only before the first ingredient goes
+        in."""
         if self.drink is not None:
             raise InvalidTransition("the drink is already started")
-        i = self.available.index(self.recipe_id)
-        self.recipe_id = self.available[(i + 1) % len(self.available)]
+        if recipe_id not in self.available:
+            raise ValueError(f"recipe {recipe_id!r} is locked or unknown")
+        self.recipe_id = recipe_id
 
     def choose_glass(self, glass_id: str) -> None:
         """Put a glass from the work station on the counter (D031), whatever the recipe

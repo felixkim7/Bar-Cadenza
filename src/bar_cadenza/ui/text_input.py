@@ -154,9 +154,11 @@ def draw_field(
     rect: pygame.Rect,
     color: tuple[int, int, int],
     pad: int = 12,
+    caret: bool = True,
 ) -> pygame.Rect:
     """Draw the draft with the IME composition inline at the cursor (no underline, D021),
-    keeping the caret line visible. Returns the caret rect for set_text_input_rect."""
+    keeping the caret line visible; the caret itself only if `caret` (typing goes here).
+    Returns the caret rect for set_text_input_rect."""
     line_h = font.get_linesize()
     rows = max((rect.height - 2 * pad) // line_h, 1)
     shown = field.text[: field.cursor] + field.composition + field.text[field.cursor :]
@@ -169,5 +171,6 @@ def draw_field(
     a = spans[caret_line][0]
     cx = rect.x + pad + font.size(shown[a:caret])[0]
     cy = rect.y + pad + (caret_line - first) * line_h
-    pygame.draw.line(screen, color, (cx, cy + 2), (cx, cy + line_h - 2), 2)
+    if caret:
+        pygame.draw.line(screen, color, (cx, cy + 2), (cx, cy + line_h - 2), 2)
     return pygame.Rect(cx, cy, 2, line_h)

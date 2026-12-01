@@ -66,6 +66,10 @@
         "en": "Starting over? Take your time.",
         "ko": "다시 만드시는 거예요? 천천히 하세요."
       },
+      "nudge": {
+        "en": "…You went quiet on me. Long day for you too?",
+        "ko": "…갑자기 조용해지셨네요. 그쪽도 하루가 길었나 봐요?"
+      },
       "reactions": {
         "pleased": {
           "en": "Oh, that's lovely. Bright, just like I asked. You were listening.",

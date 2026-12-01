@@ -7,7 +7,7 @@ All implementation requirements initially **not_verified**. R032/R033 include ex
 | R001 | Windows application | Launch/quit cleanly on target Windows and report missing required resources. | T001, T002, T006, T046 | not_verified |
 | R002 | Korean/English new game | Both choices create a save with persisted language; load restores it. | T003, T006, T011, T023 | not_verified |
 | R003 | Free typing and IME | Korean composition, English editing and scrollback work; Enter sends the complete text (including a composing syllable) exactly once, Shift+Enter breaks lines (D021). | T003, T021, T023, T043 | not_verified |
-| R004 | Continuous time | Reading, typing, busy actions and pending AI do not pause simulation. | T002, T007, T021 | not_verified |
+| R004 | Continuous time | Reading, typing, busy actions and pending AI do not pause simulation. | T002, T007, T021 | verified |
 | R005 | Independent encounter states | Dialogue continues during preparation and after serving until departure. | T007, T013, T021, T022 | not_verified |
 | R006 | Data-driven catalogue | Recipes/ingredients load by IDs and validate without per-recipe screen code; no six-drink cap. | T010, T012, T039, T040 | not_verified |
 | R007 | Named and recommended orders | Both modes respect available recipes and revealed preferences; invalid IDs are rejected. | T010, T012, T013, T019, T024, T040 | not_verified |

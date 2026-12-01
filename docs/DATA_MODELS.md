@@ -46,6 +46,11 @@ T020 additions:
 - **`Consumption`** (`Drink.consumed`, `domain/encounter.py`): what a drink used up, served or discarded: µl per ingredient that left a bottle (landed plus spilled; tipping, straining and melting move what was already used), µl of ice by kind, the garnishes and the glass. Discarded drinks stay in `Encounter.drinks` (state discarded) with their events, so the economy (T031) can count waste.
 - **`VisitScript.discarded`**: the guest's line when the player throws the drink out to start again (B019).
 
+T021 additions (B020):
+- **`GuestTurn`** (`Encounter.turns`, `domain/encounter.py`): one spell of the guest waiting for a reply, in game ns: `said_ns`, `read_ns` (first on screen), `started_ns` (the answer's first keystroke, or a draft already there), `answered_ns`, `busy_ns` (hands busy while it waited) and `silent_ns` (hands free and the chat field empty), and `nudged`. A guest line opens one when none is open; the player's message closes it; the farewell opens none. For the conversation's evaluation (T029/T030).
+- **`VisitScript.nudge`**: the guest's line once a wait's silence reaches `Balance.reply_grace_ms` (ms; provisional 30 000).
+- `Visit.update(now, typing, seeing)`: the scene says whether the chat field holds a draft and whether the newest line is on screen; `Visit.unread` counts the guest's lines not yet shown; `Visit.busy` is a pour, shake or stir held.
+
 ## AI request envelope
 `request_id`, `encounter_id`, `conversation_revision`, `kind`, `language`, `context`, `output_contract_version`. Context includes stable identity, private facts as private, known/revealed facts, relevant memory, recent turns, and a bounded game snapshot. Server/provider errors never masquerade as dialogue text.
 

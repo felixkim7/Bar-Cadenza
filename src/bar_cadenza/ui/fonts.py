@@ -9,7 +9,10 @@ from pathlib import Path
 import pygame
 
 KOREAN = "assets/fonts/NanumGothic-Regular.ttf"
-LATIN = "assets/fonts/Jost-Regular.ttf"  # optional until the user adds it (D023)
+# Jost, the user's (D023, round 6): a variable font, drawn at its default instance, weight 400
+# (Regular); without it, NanumGothic draws everything.
+LATIN = "assets/fonts/Jost-VariableFont_wght.ttf"
+TALL, DEEP = "ÀÉÎÕÜÅÇbdfhkl|()[]", "Çgjpqy|()[]"  # the Latin letters reaching highest, lowest
 
 
 class MixedFont:
@@ -19,9 +22,13 @@ class MixedFont:
 
     def __init__(self, latin: pygame.font.Font, korean: pygame.font.Font) -> None:
         self.latin, self.korean = latin, korean
-        self._ascent = max(latin.get_ascent(), korean.get_ascent())
-        self._height = self._ascent + max(-latin.get_descent(), -korean.get_descent())
-        self._linesize = max(latin.get_linesize(), korean.get_linesize(), self._height)
+        # The Latin font's line as far as its letters reach (Jost's own metrics leave 4 px
+        # more at 22 px): lines as close as NanumGothic's alone (round 6).
+        up = max(m[3] for m in latin.metrics(TALL) if m)
+        down = -min(m[2] for m in latin.metrics(DEEP) if m)
+        self._ascent = max(up, korean.get_ascent())
+        self._height = self._ascent + max(down, -korean.get_descent())
+        self._linesize = max(korean.get_linesize(), self._height)
         self._which: dict[str, pygame.font.Font] = {}
 
     def _font(self, char: str) -> pygame.font.Font:

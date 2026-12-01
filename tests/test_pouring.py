@@ -11,6 +11,7 @@ from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import (
+    GAUGE,
     POUR_ANCHOR,
     REACH_NS,
     TAPER_NS,
@@ -36,6 +37,7 @@ from bar_cadenza.ui.bar_view import (
     puddle_width,
     view_rect,
 )
+from bar_cadenza.ui.palette import HONEY_GARLIC
 
 S = 1_000_000_000
 E = pygame.event.Event
@@ -184,6 +186,8 @@ def test_the_pour_view_zooms_in_brings_the_bottle_and_tilts_it_while_held(new_ap
     assert (bar.zoom, bar.reach, cam.zoom) == (1.0, 1.0, ZOOM)
     assert bar.router.holds["pour"] == cam.rect(jigger)  # the jigger, twice the size
     assert cam.point((jigger.centerx, jigger.top)) == POUR_ANCHOR
+    bar.draw(app.screen)  # the jigger's gauge beside it, only while pouring into it (T017B)
+    assert app.screen.get_at(cam.rect(GAUGE, cam.scale).topleft)[:3] == HONEY_GARLIC
     upright = bar.bottle_pose()
     assert upright[1] == 0 and upright[0][0] < jigger.left  # beside the jigger
 
@@ -201,6 +205,8 @@ def test_the_pour_view_zooms_in_brings_the_bottle_and_tilts_it_while_held(new_ap
         app.frame([], ZOOM_NS // 10)
     assert (bar.zoom, bar.reach, bar.shown, bar.camera().zoom) == (0, 0, None, 1)
     assert "vessel:shaker" in bar.router.holds and "pour" not in bar.router.holds
+    bar.draw(app.screen)  # the gauge gone with the pour view
+    assert app.screen.get_at(GAUGE.topleft)[:3] != HONEY_GARLIC
     assert bar.visit.vessels["jigger"].contents == {"gin": 4_000}  # held for 200 ms
 
 

@@ -1926,6 +1926,17 @@
       "license": "temporary test art, not for release"
     },
     {
+      "asset_id": "prop_garnish_tajin_rim",
+      "file": "props/garnishes/tajin_rim.png",
+      "kind": "prop",
+      "layer": "props",
+      "display": [81, 27],
+      "anchor": [0.5, 0.508],
+      "state": "idle",
+      "source": "supplied by the user (D023) as 타힌 스타일 칠리 라임 시즈닝 띠.png, 2026-12-01; a strip drawn along a glass's rim, scaled to it (its band is 2140 of the canvas's 2172 px wide)",
+      "license": "temporary test art, not for release"
+    },
+    {
       "asset_id": "prop_garnish_lemon_wedge",
       "file": "props/garnishes/lemon_wedge.png",
       "kind": "prop",

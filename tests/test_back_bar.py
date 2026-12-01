@@ -2,8 +2,9 @@
 from the counter or the work station; the fridges either side of the work station, opened by
 a click on their door; a bottle from the back bar, the speed rack or a fridge is fetched to
 the counter, pours as its ingredient and is drawn as itself; bottles.json is validated and
-every bottle stands on its shelf between the panels, clear of the others, under the shelf
-above it in the user's painting."""
+every bottle stands on its shelf, clear of the others, under the shelf above it in the user's
+painting: between the panels, but the back bar's from end to end of each section, behind
+them, pressed only where they leave it in sight (round 5)."""
 
 import pygame
 import pytest
@@ -14,6 +15,7 @@ from bar_cadenza.scenes.shell import (
     FIELD_RECT,
     FRIDGE,
     GLASS_SPOTS,
+    JIGGER,
     LEFT_FRIDGE,
     RIGHT_FRIDGE,
     SCENE,
@@ -73,15 +75,22 @@ def test_a_bottle_names_its_ingredient_and_a_shelf_of_its_place():
     assert build(data).bottles["rum_x"].ingredient_id == "olive_x"
 
 
-def test_every_bottle_stands_on_its_shelf_between_the_panels_apart(new_app):
+def test_every_bottle_stands_on_its_shelf_apart(new_app):
     bar, catalogue = open_bar(new_app), new_app.catalogue
     assert {b for spots in bar.shelves.values() for b in spots} == set(catalogue.bottles)
+    buttons = bar.buttons.rects()  # they do not fold: no bottle behind them
     for place, spots in bar.shelves.items():
         hits = [hit for _, _, hit in spots.values()]
+        area = SCREEN if place == "back_bar" else STAGE  # behind the panels, which fold
         for b, hit in zip(spots, hits):
-            half = hit.x // SCREEN.w * SCREEN.w  # the back bar's right half
-            assert STAGE.contains(hit.move(-half, 0)) and hit.bottom < FIELD_RECT.top, b
+            hit = hit.move(-(hit.x // SCREEN.w * SCREEN.w), 0)  # the back bar's right half
+            assert area.contains(hit) and hit.bottom < FIELD_RECT.top, b
+            assert hit.collidelist(buttons) == -1, b
         assert not any(a.colliderect(h) for i, a in enumerate(hits) for h in hits[i + 1 :]), place
+    for shelf, (left, right, _) in enumerate(SHELF_SPANS["back_bar"]):  # from end to end
+        here = [hit for b, (_, _, hit) in bar.shelves["back_bar"].items()
+                if catalogue.bottles[b].shelf == shelf]  # fmt: skip
+        assert (here[0].left, here[-1].right) == (left, right), shelf
     # On the paintings: within a shelf's section (the back bar's either side of its pillar),
     # under the shelf above (the back bar's lip ends 7 px below it, a fridge's 10) or, on the
     # top shelf, the back bar's cornice or a fridge's light.
@@ -120,8 +129,12 @@ def test_turning_round_to_the_back_bar_and_back(new_app):
     app.frame([], 0)
     holds = bar.router.holds
     assert bar.turn == bar.facing == 1 and "look" not in holds and "vessel:glass" not in holds
-    assert STAGE.contains(holds["shelf:bombay_sapphire"])  # the left half; the right's off it
-    assert not SCREEN.colliderect(holds["shelf:campari"])
+    assert STAGE.contains(holds["shelf:hendricks_gin"])  # the left half; the right's off it
+    assert "shelf:campari" not in holds
+    assert "shelf:bombay_sapphire" not in holds  # behind the conversation: not through it
+    click(app, "panel:transcript")  # folded, it is in sight
+    assert bar.router.holds["shelf:bombay_sapphire"].left > bar.transcript_rect().right
+    click(app, "panel:transcript")
     key(app, pygame.K_DOWN, VIEW_NS)  # nothing below the back bar
     assert bar.view == SCENE and bar.down == 0
     ctrl(app, pygame.K_RIGHT, TURN_NS)
@@ -140,7 +153,7 @@ def test_turning_round_to_the_back_bar_and_back(new_app):
     assert bar.view == WELL and {"side:left", "side:right"} <= set(bar.router.holds)
     ctrl(app, pygame.K_RIGHT, TURN_NS)
     assert bar.turn == bar.facing == 1 and bar.down == 0
-    assert STAGE.contains(bar.router.holds["shelf:bombay_sapphire"])
+    assert STAGE.contains(bar.router.holds["shelf:hendricks_gin"])
     assert "ice:small" not in bar.router.holds
     ctrl(app, pygame.K_LEFT, TURN_NS)
     assert bar.turn == bar.facing == 0 and bar.view == WELL and bar.down == 1
@@ -185,6 +198,9 @@ def test_a_bottle_from_away_is_fetched_to_the_counter_and_poured_as_itself(new_a
     bar = open_bar(app)
     by_id = app.assets.manifest.by_id
     assert bar.counter_bottles() == {} and not any(h.startswith("shelf:") for h in bar.router.holds)
+    jigger = bar.homes[JIGGER]
+    bar.draw(app.screen)
+    alone = pygame.image.tobytes(app.screen.subsurface(jigger), "RGB")
     down(app)
     bar.draw(app.screen)  # the speed rack and the fridge's door, named
     click(app, "shelf:smirnoff", VIEW_NS)
@@ -203,10 +219,12 @@ def test_a_bottle_from_away_is_fetched_to_the_counter_and_poured_as_itself(new_a
     assert bar.visit.bottle == "honey_syrup" and bar.picked == "house_honey_syrup"
     stood = bar.counter_bottles()
     assert stood["house_lemon_juice"][2].right < stood["house_honey_syrup"][2].left
-    bar.draw(app.screen)
+    bar.draw(app.screen)  # the jigger in its place, not where the last one fetched stands
+    assert pygame.image.tobytes(app.screen.subsurface(jigger), "RGB") == alone  # (round 5)
     assert bar.tool_label("house_lemon_juice", 0) == "Fresh lemon juice"
     # Another gin from the back bar takes the alcohol's place; the card's gin is that one.
     ctrl(app, pygame.K_RIGHT, TURN_NS)
+    click(app, "panel:transcript")  # Bombay is behind the conversation: folded
     click(app, "shelf:bombay_sapphire", TURN_NS)
     assert bar.turn == bar.facing == 0 and bar.spirit == "bombay_sapphire"
     assert bar._bottle_art("gin") is by_id["prop_bottle_bombay_sapphire_idle"]
@@ -253,6 +271,10 @@ def test_a_garnish_jar_puts_its_garnish_in_hand_and_stays(new_app):
     ctrl(app, pygame.K_LEFT, TURN_NS)  # the back bar's left half
     click(app, "shelf:tajin_clasico", TURN_NS)
     assert bar.visit.garnish == "tajin_rim" and bar.turn == bar.facing == 0
+    tap(app, bar.router.holds["vessel:glass"].center)
+    assert bar.visit.drink.garnishes == ["olive", "tajin_rim"]
+    bar.draw(app.screen)  # the user's strip round the rim (round 6), under the olive
+    assert not app.assets.diagnostics
 
 
 def test_shelf_bottles_are_resampled_once_at_their_size(new_app):

@@ -44,7 +44,7 @@ Supply each image at no less than 2× its logical display size; larger is fine. 
 | Speed rack (T017B) | — | — | Painted into the work station (well.png): its bottom row of bins; bottles stand in them at 75% of their counter size. |
 | Ice scoop, tongs (T017) | 110×45, 110×30 | 220×90, 220×60 | Side view, working end on the left (pivot there: they tip it down into a vessel). |
 | Julep strainer (T017) | 100×35 | 200×70 | Side view; sits in the mixing glass's rim (pivot) when it strains. |
-| Garnishes (T017) | 40×40 | 80×80 | Side view as it sits on a glass's rim (lemon twist, orange twist, lime wedge, lemon wedge, orange wedge, cocktail cherry, green olive); anchor where it touches the rim (a wedge's slit). Margins are fine: the manifest sizes the canvas so the object is the right size. |
+| Garnishes (T017) | 40×40 | 80×80 | Side view as it sits on a glass's rim (lemon twist, orange twist, lime wedge, lemon wedge, orange wedge, cocktail cherry, green olive; a rim coating such as the Tajín rim is a straight horizontal strip, scaled to the glass's rim and bent round it in code); anchor where it touches the rim (a wedge's slit). Margins are fine: the manifest sizes the canvas so the object is the right size. |
 | Garnish containers (T017) | — | — | Painted into the work station (well.png): six open compartments along its top. |
 | Ice (T017) | big cube 35×35, small cube 18×18, crushed 128×128 | 70×70, 36×36, 256×256 | Clear or translucent; three small-cube variants; crushed is a seamless tile. Laid out in code inside see-through vessels. |
 

@@ -637,6 +637,7 @@
       "category": "garnish",
       "abv_fraction": 0,
       "flavor_tags": ["spicy", "citrus", "savory"],
+      "asset_id": "prop_garnish_tajin_rim",
       "provenance": "T017B: for the user's new props (2026-12-01); review."
     },
     {

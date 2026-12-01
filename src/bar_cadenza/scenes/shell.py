@@ -186,12 +186,15 @@ CLICK_NS = 300_000_000  # a press on the closed shaker let go sooner, unshaken, 
 # Garnishes and glasses at the work station (T017 round 2, D031), in its scene, measured from
 # the user's painting (bg_well): its six compartments along the top hold the garnishes, in
 # catalogue order, a few pieces heaped in each; one kept in a jar (cherries, olives, Tajín)
-# comes only from its jar, so the cherries' compartment is empty (T017B round 4). Its bottom row of eight bins holds the speed rack (T017B; from the second:
-# the first is under the conversation), its last two the rack of rocks and highball glasses
-# (all the glasses are in the fridge too, kept cold; D030).
+# comes only from its jar, so the cherries' compartment is empty (T017B round 4). Its bottom
+# row of eight bins holds the speed rack (T017B; from the second: the first is under the
+# conversation), its last two the rack of rocks and highball glasses (all the glasses are in
+# the fridge too, kept cold; D030).
 # ponytail: six garnishes and two rack glasses fit; more need the painting's layout.
 GARNISH_SPOTS = [pygame.Rect(362 + i * 93, 120, 88, 70) for i in range(6)]
 GARNISH_PIECES, GARNISH_PIECE = 7, 0.55  # pieces heaped in each, × its compartment
+RIMS = ("tajin_rim",)  # coating the glass's rim: its strip drawn round it (T017B round 6)
+RIM_THICK = 1.6  # × the strip's own proportion at the rim's width, to read at its size
 GLASS_SPOTS = [pygame.Rect(round(317 + i * 80.6), 405, 80, 150) for i in (6, 7)]
 RACK_GLASSES = ("rocks", "highball")
 GLASS_FLOOR = 530  # the bins' floor, where the glasses stand
@@ -199,8 +202,9 @@ GLASS_FLOOR = 530  # the bins' floor, where the glasses stand
 # work station. Each place's shelves are (left x, right x, the bottles' base y) in its own
 # view; a shelf's bottles are spaced evenly along it, in catalogue order
 # (content/catalog/bottles.json). The back bar is the user's painting, two screens wide: each
-# half has three shelves split by a pillar, and its bottles stand on the sections between the
-# panels. Each fridge is its own painting.
+# half has three shelves split by a pillar, and its bottles stand from end to end of each
+# section (round 5), behind the panels, which fold; the bottom shelf's right section stops
+# short of the buttons under the recipe card, which do not. Each fridge is its own painting.
 BACK, FRIDGE = "back_bar", "fridge"  # a manifest scene; the view inside either fridge
 LEFT_FRIDGE, RIGHT_FRIDGE = "left_fridge", "right_fridge"  # bottles.json places, scenes
 FRIDGE_SIDE = {LEFT_FRIDGE: -1, RIGHT_FRIDGE: 1}  # which way from the work station
@@ -213,7 +217,7 @@ SHELF_SPANS = {
         (left + half, right + half, base)
         for half in (0, 1280)
         for base in (215, 371, 534)  # the painting's shelves, top to bottom
-        for left, right in ((376, 600), (676, 1040))  # either side of its pillar
+        for left, right in ((56, 602), (676, 1044 if base == 534 else 1222))  # by its pillar
     ],
     "speed_rack": [(317 + 80.6, 317 + 6 * 80.6, 545)],  # bins 2-6 (the first is under a panel)
     # the paintings' wire shelves, from their inner wall left of the transcript's edge
@@ -1051,9 +1055,10 @@ class Bar:
                 spots |= {f"glass:{g}": r for g, r in self.fridge_glasses.items()}
             dx = FRIDGE_SIDE[self.fridge] * w
             holds |= {k: cam.rect(r.move(dx, h)) for k, r in spots.items()}
-        elif self.turn:  # the back bar's half in view
-            back = self.back_camera()
-            holds |= {f"shelf:{k}": back.rect(r) for k, r in bottles[BACK].items()}
+        elif self.turn:  # the back bar's half in view, where the panels leave it in sight
+            back, sight = self.back_camera(), self._sight()
+            on = {f"shelf:{k}": back.rect(r) for k, r in bottles[BACK].items()}
+            holds |= {k: r.clip(sight) for k, r in on.items() if r.colliderect(sight)}
         elif self.view == WELL:  # the counter's out of reach
             for kind, spots in (
                 ("ice", WELL_SPOTS),
@@ -1235,7 +1240,8 @@ class Bar:
         """Each bottle in `place` (art, where it is drawn, where it is pressed) in that view's
         coordinates (the speed rack's in the work station's), at its scale there, standing
         on its shelf in catalogue order (T017B): packed with even gaps between them (round
-        4: wide and narrow ones share a shelf), the speed rack's one to a bin."""
+        4: wide and narrow ones share a shelf), the back bar's from end to end (round 5), the
+        speed rack's one to a bin."""
         by_id, scale, spots = self.app.assets.manifest.by_id, SHELF_SCALE[place], {}
         for shelf, (left, right, base) in enumerate(SHELF_SPANS[place]):
             here = [
@@ -1243,17 +1249,18 @@ class Bar:
                 for b, d in self.app.catalogue.bottles.items()
                 if (d.place, d.shelf) == (place, shelf)
             ]
-            widths = [(art.hit or (0, 0, *art.display))[2] * scale for _, art in here]
+            widths = [round((art.hit or (0, 0, *art.display))[2] * scale) for _, art in here]
             step = (right - left) / max(len(here), 1)
-            gap = (right - left - sum(widths)) / (len(here) + 1)
-            x = left + gap  # the next hit's left
+            ends = place == BACK and len(here) > 1  # the first and last at the shelf's ends
+            gap = (right - left - sum(widths)) / (len(here) - 1 if ends else len(here) + 1)
+            x = left if ends else left + gap  # the next hit's left
             for i, (bottle_id, art) in enumerate(here):
                 hx, hy, hw, hh = art.hit or (0, 0, *art.display)
                 if place == "speed_rack":  # one to a bin
                     x = left + (i + 0.5) * step - widths[i] / 2
                 h = round(art.display[1] * scale)
                 rect = pygame.Rect(
-                    round(x - hx * scale),
+                    round(x) - round(hx * scale),  # its hit from round(x), widths[i] wide
                     round(base - art.anchor[1] * h),
                     round(art.display[0] * scale),
                     h,
@@ -1481,9 +1488,9 @@ class Bar:
             if asset.layer == "props" and not puddled:  # on the counter, under the props
                 self._draw_puddles(dst, cam, now)
                 puddled = True
-                for art, rect, _ in self.counter_bottles().values():  # fetched to it
+                for art, stood, _ in self.counter_bottles().values():  # fetched to it
                     if art.asset_id != away:  # (unless being poured)
-                        dst.blit(app.assets.image(art.asset_id, s), cam.point(rect.topleft, s))
+                        dst.blit(app.assets.image(art.asset_id, s), cam.point(stood.topleft, s))
             if asset.layer == "customer":  # the guest's own portrait, while present
                 if not self.here:
                     continue
@@ -1606,14 +1613,33 @@ class Bar:
             return rect.bottom
         dst.blit(self.app.assets.image(asset.asset_id, s), cam.point(rect.topleft, s))
         surface = self._draw_contents(dst, cam, "glass", now)
-        _, right, y, _ = self.rim("glass")
+        left, right, y, _ = self.rim("glass")
         by_id, drink = self.app.assets.manifest.by_id, self.visit.drink
-        on_rim = [g for g in (drink.garnishes if drink else ()) if self._art(g)]
+        on = [g for g in (drink.garnishes if drink else ()) if self._art(g)]
+        half = asset.surface[3] / 2 if asset.surface else 0  # its top oval's half height
+        for garnish in (g for g in on if g in RIMS):  # a coating, round the rim
+            self._draw_coating(dst, cam, by_id[self._art(garnish)], (left, right, y, half))
+        on_rim = [g for g in on if g not in RIMS]
         for i, garnish in enumerate(on_rim):  # on its rim, rightmost first, then leftward
             art = by_id[self._art(garnish)]  # (one without art yet is not drawn)
             at = _standing(art, (right - i * art.display[0] * 0.6, y))
             dst.blit(self.app.assets.image(art.asset_id, s), cam.point(at.topleft, s))
         return surface
+
+    def _draw_coating(self, dst, cam: Camera, art: Asset, rim) -> None:
+        """A coating of the glass's rim (Tajín, round 6): its strip as wide as the rim and
+        RIM_THICK times its own proportion thick, bent round the rim's top oval (`rim`: left
+        x, right x, the oval's middle y and half height): along its back, then its front."""
+        (left, right, y, half), s = rim, cam.scale
+        w = max(1, round((right - left) * s))
+        h = max(1, round(art.display[1] * w / art.display[0] * RIM_THICK))
+        strip = pygame.transform.smoothscale(self.app.assets.image(art.asset_id, s), (w, h))
+        x0, y0 = cam.point((left, y), s)
+        for side in (-1, 1):
+            for i in range(w):  # a column at a time, down or up to the oval's edge
+                u = (i + 0.5) / w * 2 - 1
+                dy = side * half * s * math.sqrt(1 - u * u)
+                dst.blit(strip, (x0 + i, y0 + dy - art.anchor[1] * h), (i, 0, 1, h))
 
     def _art(self, ingredient: str) -> str | None:
         return self.app.catalogue.ingredients[ingredient].asset_id
@@ -1845,10 +1871,14 @@ class Bar:
         spots += [(door, app.t("bar.fridge"), False) for door in self._doors().values()]
         self._outline(screen, cam, spots, (0, SCREEN.h))
 
+    def _sight(self) -> pygame.Rect:
+        """The screen between the panels, open or shrunk: what can be pressed behind them."""
+        left, right = self.transcript_rect().right, self.recipe_rect().left
+        return pygame.Rect(left, 0, right - left, SCREEN.h)
+
     def _doors(self) -> dict[str, pygame.Rect]:
         """Each fridge's door at the work station, where the panels leave it in sight."""
-        left, right = self.transcript_rect().right, self.recipe_rect().left
-        sight = pygame.Rect(left, 0, right - left, SCREEN.h)
+        sight = self._sight()
         return {f: d.clip(sight) for f, d in FRIDGE_DOORS.items() if d.colliderect(sight)}
 
     def _draw_bottles(self, screen, cam: Camera, place: str, offset) -> list[tuple]:
@@ -1872,14 +1902,15 @@ class Bar:
 
     def _outline(self, screen, cam: Camera, spots, offset, above=False) -> None:
         """Outline and name the spot under the pointer, and what is in hand or chosen: named
-        inside its foot (a compartment, a bin), or `above` it (a bottle on a shelf)."""
-        pointer = pygame.mouse.get_pos()
+        inside its foot (a compartment, a bin), or `above` it (a bottle on a shelf); not
+        through a panel."""
+        pointer, sight = pygame.mouse.get_pos(), self._sight()
         for spot, label, held in spots:
             rect = cam.rect(spot.move(offset))
-            if rect.collidepoint(pointer) or held:
+            if rect.collidepoint(pointer) and sight.collidepoint(pointer) or held:
                 pygame.draw.rect(screen, WHISKEY_SOUR, rect, 4, 8)
                 at = (rect.centerx, rect.top - 6) if above else (rect.centerx, rect.bottom - 8)
-                _tag(screen, self.app.small_font, label, at)
+                _tag(screen, self.app.small_font, label, at, sight)
 
     def _draw_back_bar(self, screen) -> None:
         """The back bar (T017B, D030), as far round as the view has turned: the user's
@@ -1973,8 +2004,11 @@ class Bar:
         return self._well_ice
 
     def _draw_gauge(self, dst, cam: Camera) -> None:
-        """The jigger's fill level; the tick marks what the recipe still needs of the bottle."""
+        """While pouring into the jigger (round 6: only then, as the stir meter while stirring),
+        its fill level; the tick marks what the recipe still needs of the bottle."""
         visit, s = self.visit, cam.scale
+        if visit.target != "jigger":
+            return
         jigger, rect = visit.vessels["jigger"], cam.rect(GAUGE, s)
         pygame.draw.rect(dst, BURNT_COFFEE, rect)
         level = rect.height * min(jigger.total_ul, jigger.capacity_ul) // jigger.capacity_ul
@@ -2595,10 +2629,11 @@ def _arrow(screen, rect: pygame.Rect, way: str) -> None:
     pygame.draw.polygon(screen, CHAMPAGNE, [c + ahead, c - ahead + side, c - ahead - side])
 
 
-def _tag(screen, font, text: str, midbottom: tuple[int, int]) -> None:
-    """A small label on a dark plate, kept between the panels, clear of the buttons."""
+def _tag(screen, font, text: str, midbottom: tuple[int, int], within=STAGE) -> None:
+    """A small label on a dark plate, kept between the panels (`within`), clear of the
+    buttons."""
     label = font.render(text, True, CHAMPAGNE)
-    box = label.get_rect(midbottom=midbottom).inflate(16, 8).clamp(STAGE)
+    box = label.get_rect(midbottom=midbottom).inflate(16, 8).clamp(within)
     pygame.draw.rect(screen, BURNT_COFFEE, box, border_radius=6)
     pygame.draw.rect(screen, HONEY_GARLIC, box, 1, border_radius=6)
     screen.blit(label, label.get_rect(center=box.center))

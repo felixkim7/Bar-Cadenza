@@ -10,8 +10,8 @@ import unicodedata
 from collections.abc import Collection, Mapping
 from typing import get_args
 
-from bar_cadenza.domain.catalogue import Catalogue, Flavor, Method, RecipeDefinition, Technique
-from bar_cadenza.systems.ice import SHAKEN_MAX, STIRRED_MAX
+from bar_cadenza.domain.catalogue import Catalogue, Flavor, Method, RecipeDefinition
+from bar_cadenza.systems.ice import FULL
 from bar_cadenza.systems.visit import LEVEL
 
 CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"  # each syllable's initial consonant, in order
@@ -52,6 +52,11 @@ def matches(term: str, folded: str, initial: str) -> bool:
     return all(c in CHO for c in term) and term in initial
 
 
+def _used(recipe: RecipeDefinition) -> list[str]:
+    """What goes into a recipe: its ingredients, then the pieces it muddles (T017C)."""
+    return [i.ingredient_id for i in recipe.ingredients] + list(recipe.muddled)
+
+
 class RecipeBook:
     def __init__(self, catalogue: Catalogue, language: str, level: int = LEVEL) -> None:
         self.catalogue, self.language, self.level = catalogue, language, level
@@ -61,7 +66,7 @@ class RecipeBook:
         self.stocked = stocked  # the tray holds the garnishes no jar does
         self._texts: dict[str, list[tuple[str, str]]] = {}
         for rid, recipe in self.recipes.items():  # its names, its ingredients' and garnish's
-            ids = [i.ingredient_id for i in recipe.ingredients] + [recipe.garnish_id]
+            ids = [*_used(recipe), recipe.garnish_id]
             names = [recipe.name] + [catalogue.ingredients[i].name for i in ids if i]
             texts = [text for name in names for text in (name.en, name.ko)]
             self._texts[rid] = [(fold(text), initials(text)) for text in texts]
@@ -70,8 +75,8 @@ class RecipeBook:
     def _facets(self, recipe: RecipeDefinition) -> dict[str, set[str]]:
         """What each filter finds a recipe by: its base spirits (spirit ingredients), its
         other ingredients and garnish, its flavors (the tags strong and light are its
-        strength's), and its strength."""
-        ids = {i.ingredient_id for i in recipe.ingredients} | {recipe.garnish_id} - {None}
+        strength's), and its strength. Muddled pieces are ingredients (T017C)."""
+        ids = {*_used(recipe), recipe.garnish_id} - {None}
         base = {i for i in ids if self.catalogue.ingredients[i].category == "spirit"}
         return {
             "method": {recipe.method.value},
@@ -83,8 +88,8 @@ class RecipeBook:
 
     def abv(self, rid: str) -> float:
         """Alcohol by volume as served: what goes in, with the water its ice melts in as it
-        is shaken or stirred (systems/ice.py at its full share; built and not stirred, or
-        without ice, none)."""
+        is shaken, stirred or blended (systems/ice.py at its full share; built and not
+        stirred, or without ice, none)."""
         recipe = self.recipes[rid]
         poured = sum(i.volume_ul for i in recipe.ingredients)
         alcohol = sum(
@@ -93,8 +98,7 @@ class RecipeBook:
         )
         water = 0.0
         if recipe.ice != "none":
-            mixed = {Technique.SHAKE: SHAKEN_MAX, Technique.STIR: STIRRED_MAX}
-            water = next((mixed[s] for s in recipe.steps if s in mixed), 0.0)
+            water = next((FULL[s][0] for s in recipe.steps if s in FULL), 0.0)
         return alcohol / (poured * (1 + water))
 
     def strength(self, rid: str) -> str:
@@ -130,7 +134,7 @@ class RecipeBook:
     def missing(self, rid: str) -> list[str]:
         """Its ingredients no bottle at the bar pours (and no garnish tray holds)."""
         recipe = self.recipes[rid]
-        ids = [i.ingredient_id for i in recipe.ingredients] + [recipe.garnish_id]
+        ids = [*_used(recipe), recipe.garnish_id]
         return [i for i in ids if i and i not in self.stocked]
 
     def makeable(self, rid: str) -> bool:

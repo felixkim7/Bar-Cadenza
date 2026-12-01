@@ -120,6 +120,7 @@ def test_every_bottle_stands_on_its_shelf_apart(new_app):
         bar.spirit, bar.others = None, []
         bar._bring(b)
         tools = bar.tool_rects()
+        del tools["blender"]  # it stands behind the bottles, pressed after them (T017C)
         hit = tools.pop(b)
         assert STAGE.contains(hit) and hit.bottom < FIELD_RECT.top, b
         assert hit.collidelist(list(tools.values())) == -1, b
@@ -261,7 +262,7 @@ def test_a_bottle_from_away_is_fetched_to_the_counter_and_poured_as_itself(new_a
 def test_a_garnish_jar_puts_its_garnish_in_hand_and_stays(new_app):
     """The cherries and olives in the right fridge, Tajín on the back bar (T017B): a click
     takes the garnish in hand, back at the counter, and the jar stays. Those kept in a jar
-    are not in the work station's tray: the cherries' compartment is empty (round 4)."""
+    are not in the work station's tray: the tray's halves hold the rest, the picks the last (T017C)."""
     app = new_app
     bar = open_bar(app)
     down(app)
@@ -270,8 +271,9 @@ def test_a_garnish_jar_puts_its_garnish_in_hand_and_stays(new_app):
     assert bar.visit.garnish == "olive" and bar.visit.bottle is None
     assert bar.counter_bottles() == {} and bar.view == SCENE and bar.down == bar.open == 0
     assert not {"olive", "cocktail_cherry", "tajin_rim"} & set(bar.garnish_spots)
-    assert len(bar.garnish_spots) == 5  # the sixth compartment, the cherries', is empty
-    tap(app, bar.router.holds["vessel:glass"].center)
+    assert len(bar.garnish_spots) == 11  # half compartments; the last half the picks' (T017C)
+    glass = bar.router.holds["vessel:glass"]
+    tap(app, (glass.centerx, glass.top + 4))  # on its rim: lower drops it in (T017C)
     assert bar.visit.drink.garnishes == ["olive"]
     bar.draw(app.screen)  # on the glass's rim
     ctrl(app, pygame.K_LEFT, TURN_NS)

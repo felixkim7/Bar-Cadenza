@@ -87,6 +87,7 @@ class BookView:
         self.menu: str | None = None  # the dropdown open
         self.selected: str | None = None
         self.list_scroll = self.detail_scroll = 0
+        self.menu_scroll = self._menu_most = 0  # the open menu's, when it is too tall (T017C)
         self._detail_h = 0  # the details' height in view, as last drawn
         self._key: tuple | None = None
         self._found: list[str] = []
@@ -127,6 +128,7 @@ class BookView:
         kind, _, rest = what.partition(":")
         if kind == "drop":
             self.menu = None if self.menu == rest else rest
+            self.menu_scroll = 0
         elif kind == "opt":
             group, _, value = rest.partition(":")
             self.picked[group] ^= {value}
@@ -152,10 +154,11 @@ class BookView:
             self._in_view()
 
     def scroll(self, pos, notches: int) -> None:
-        """The wheel over the list scrolls it, anywhere else in the book the details (not
-        over a menu)."""
+        """The wheel over the list scrolls it, over an open menu the menu (clamped as laid
+        out), anywhere else in the book the details."""
         menu = self._menu()
         if menu and menu[0].collidepoint(pos):
+            self.menu_scroll = max(0, self.menu_scroll - notches * SCROLL)
             return
         if LISTS.collidepoint(pos):
             self.list_scroll = max(0, self.list_scroll - notches * SCROLL)
@@ -207,8 +210,9 @@ class BookView:
 
     def _menu(self) -> tuple[pygame.Rect, list[tuple[str | None, str, pygame.Rect, str]]] | None:
         """The open dropdown's menu under it, in as many columns (up to 3) as it needs to fit
-        in the book: its rect and (hold name, label, rect, style) for Select all, each
-        section's header (no hold) and each option, column by column."""
+        in the book, scrolled by the wheel if even that is too tall (T017C): its rect and
+        (hold name, label, rect, style) for Select all, each section's header (no hold) and
+        each option, column by column, as scrolled."""
         group = self.menu
         if group is None:
             return None
@@ -234,8 +238,10 @@ class BookView:
         while height(cols) > room and cols < 3:
             cols += 1
         w = max(head.w, cols * col_w + 8, font.size(t("book.select_all"))[0] + 56)
-        rect = pygame.Rect(min(head.x, RIGHT - w), top, w, height(cols))
-        x, y = rect.x + 4, rect.y + 4
+        rect = pygame.Rect(min(head.x, RIGHT - w), top, w, min(height(cols), room))
+        self._menu_most = height(cols) - rect.h
+        self.menu_scroll = min(self.menu_scroll, self._menu_most)
+        x, y = rect.x + 4, rect.y + 4 - self.menu_scroll
         everything = pygame.Rect(x, y, w - 8, MENU_ROW)
         items = [(f"all:{group}", t("book.select_all"), everything, "all")]
         y += MENU_ROW
@@ -256,7 +262,12 @@ class BookView:
         holds = {}
         if menu := self._menu():
             rect, items = menu
-            holds |= {f"book:{key}": at for key, _, at, _ in items if key}
+            inside = rect.inflate(-2, -2)  # scrolled: what is in view
+            holds |= {
+                f"book:{key}": at.clip(inside)
+                for key, _, at, _ in items
+                if key and at.colliderect(inside)
+            }
             holds["book:menu"] = rect  # the rest of it: nothing under it is pressed
         holds |= {f"book:{k}": r for k, r in self._layout().items()}
         for i, rid in enumerate(self.found()):
@@ -300,12 +311,18 @@ class BookView:
         glass = called(catalogue.glasses[recipe.glass_id])
         garnish = called(catalogue.ingredients[recipe.garnish_id]) if recipe.garnish_id else ""
         names = [called(catalogue.ingredients[i.ingredient_id]) for i in recipe.ingredients]
-        mixed_in = {"shake": t("bar.prop_shaker"), "stir": t("bar.prop_mixing_glass")}
+        mixed_in = {
+            "shake": t("bar.prop_shaker"),
+            "stir": t("bar.prop_mixing_glass"),
+            "blend": t("bar.prop_blender"),
+        }
+        muddled = [(called(catalogue.ingredients[g]), n) for g, n in recipe.muddled.items()]
         values = {
             "vessel": mixed_in.get(recipe.method, glass),
             "glass": glass,
             "garnish": garnish,
             "ingredients": ", ".join(names),
+            "muddled": ", ".join(name for name, _ in muddled),
         }
         text(f[30], INK, called(recipe))
         text(f[19], MUTED, getattr(recipe.name, "ko" if lang == "en" else "en"))
@@ -329,6 +346,7 @@ class BookView:
             blocks.append((30, lambda screen, x, y, row=row: _chips(screen, f[15], x, y + 4, row)))
         heading(t("book.ingredients"))
         rows = [(name, f"{i.volume_ul / 1000:g} ml") for i, name in zip(recipe.ingredients, names)]
+        rows += [(name, t("book.muddled_row", n=n)) for name, n in muddled]  # T017C
         if garnish:
             rows.append((garnish, t("book.garnish_row")))
         for i, (name, amount) in enumerate(rows):
@@ -346,6 +364,8 @@ class BookView:
         heading(t("book.steps"))
         indent = f[19].size("9. ")[0]
         for i, step in enumerate(recipe.steps, 1):
+            if step == "strain" and recipe.method == "blend":  # poured out, no strainer
+                step = "pour_out"
             text(f[19], INK, t(f"book.step.{step}", **values), indent, f"{i}.")
         return blocks
 
@@ -448,6 +468,7 @@ class BookView:
         pygame.draw.rect(screen, IVORY, rect, border_radius=4)
         pygame.draw.rect(screen, BRASS, rect, 1, border_radius=4)
         every = set(self.book.options(group))
+        screen.set_clip(rect.inflate(-2, -2))
         for key, label, at, style in items:
             if style in ("all", "section"):
                 pygame.draw.rect(screen, PARCHMENT, at, border_radius=3)
@@ -465,6 +486,8 @@ class BookView:
             if style == "all":
                 bottom = at.bottom - 1
                 pygame.draw.line(screen, BRASS, (at.x, bottom), (at.right - 1, bottom))
+        screen.set_clip(None)
+        _thumb(screen, rect.inflate(-2, -4), self.menu_scroll, self._menu_most, BRASS)
 
     def _draw_list(self, screen, found, pinned, mouse) -> None:
         t, f = self.app.t, self.f

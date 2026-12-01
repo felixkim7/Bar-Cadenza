@@ -51,6 +51,17 @@ T021 additions (B020):
 - **`VisitScript.nudge`**: the guest's line once a wait's silence reaches `Balance.reply_grace_ms` (ms; provisional 30 000).
 - `Visit.update(now, typing, seeing)`: the scene says whether the chat field holds a draft and whether the newest line is on screen; `Visit.unread` counts the guest's lines not yet shown; `Visit.busy` is a pour, shake or stir held.
 
+T022 additions (B021):
+- **`VisitScript.drink_ms`** (ms, > 0): how long the served drink lasts, so the visit's length (Margot 240 000, Theo 90 000). **`VisitScript.lingering`**: the guest's line, repeated, once the lines after serving run out while the drink lasts.
+- **`Balance.closing_pause_ms`** (provisional 10 000): once the drink is finished, the guest leaves after this long with no message, no reply on its way and nothing typed. **`Balance.closing_exchanges`** (3): or with the reply to this many messages after finishing. **`Balance.max_unprompted`** (3): nudges and discard remarks in one visit.
+- `Visit.served_ns`; `Visit.drink_left(now)`: the share still in the glass, 1 until served, then down in eighths to 0 over `drink_ms`; `Visit.finished(now)`. Leaving clears the glass (`Visit.glass_id` None).
+
+T017C additions (D033):
+- **`Technique.drop`, `.muddle`, `.blend`; `Method.blend`; `Ice.blended`**: a garnish dropped into a vessel as a piece, the muddler pressing the pieces, the blender's switch held; a blended drink's ice is `blended` (served without ice; its slush counts as water).
+- **`RecipeDefinition.muddled`** (garnish → pieces, > 0): the pieces a recipe muddles; given only with a `muddle` step and a garnish ID each. **`Balance.min_dilution_blended`, `min_muddle_presses`, `max_muddle_presses`, `over_muddled`, `piece_off`** (provisional).
+- **`PreparationEvent.presses`** (≥ 0, a `muddle` needs it) and **`.pick`** (`ball` or `ring`: the garnish went in on that pick). `drop`, `garnish`, `muddle` and `blend` need a vessel; `drop` and `garnish` an ingredient. **`Drink.dropped`**: the pieces dropped in, in order; consumed like garnishes.
+- `Vessel.pieces` and `.pressed` (systems/pouring.py): the pieces in a vessel and the presses on them; the blender is a vessel (2 L). `dilute(vessel, how, active_ms)` takes the technique.
+
 ## AI request envelope
 `request_id`, `encounter_id`, `conversation_revision`, `kind`, `language`, `context`, `output_contract_version`. Context includes stable identity, private facts as private, known/revealed facts, relevant memory, recent turns, and a bounded game snapshot. Server/provider errors never masquerade as dialogue text.
 

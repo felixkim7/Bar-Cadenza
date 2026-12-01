@@ -43,13 +43,13 @@ def test_ice_takes_room_and_melts_as_documented():
     tin = Vessel("shaker", 750_000, {"gin": 100_000})
     assert add_ice(tin, "small") and add_ice(tin, "small")
     assert tin.ice_ul == 2 * ICE_UL["small"] and tin.room_ul == 750_000 - 100_000 - 120_000
-    assert dilute(tin, True, 10_000, 0.5) == 25_000  # 25% after 10 s at intensity 0.5
-    assert dilute(tin, True, 10_000, 1.0) == 0  # no further
+    assert dilute(tin, Technique.SHAKE, 10_000, 0.5) == 25_000  # 25% after 10 s at intensity 0.5
+    assert dilute(tin, Technique.SHAKE, 10_000, 1.0) == 0  # no further
     assert tin.room_ul == 750_000 - 100_000 - 120_000  # the water came out of the ice
     stirred = Vessel("mixing_glass", 500_000, {"gin": 100_000})
     add_ice(stirred, "crushed")  # melts twice as fast: 15 s of stirring is 30 s's worth
-    assert dilute(stirred, False, 15_000) == 20_000
-    assert dilute(Vessel("glass", 300_000, {"gin": 100_000}), False, 30_000) == 0  # no ice
+    assert dilute(stirred, Technique.STIR, 15_000) == 20_000
+    assert dilute(Vessel("glass", 300_000, {"gin": 100_000}), Technique.STIR, 30_000) == 0  # no ice
     coupe = Vessel("glass", 180_000)
     assert add_ice(coupe, "small") and add_ice(coupe, "small") and add_ice(coupe, "small")
     assert not add_ice(coupe, "small") and coupe.fill("gin", 10_000) == 10_000  # full

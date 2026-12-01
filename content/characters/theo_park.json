@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "characters": [
+    {
+      "character_id": "theo_park",
+      "name": {"en": "Theo Park", "ko": "테오 박"},
+      "age_years": 27,
+      "appearance": "Present-day young man straight from a kitchen shift: short black hair, a white cook's jacket with the sleeves rolled up, a burn scar on one forearm, a canvas tote over his shoulder. Flat-color Western cartoon.",
+      "personality": ["upbeat", "proud of his craft", "always watching the clock"],
+      "voice": "Quick and cheerful; talks about food the way other people talk about music.",
+      "stable_facts": [
+        "Line cook at a neighbourhood bistro.",
+        "His first dish has just gone on the menu."
+      ],
+      "private_facts": [
+        "Left business school to cook and has not told his parents yet."
+      ],
+      "initial_revealed_facts": [
+        "Has a bus to catch."
+      ],
+      "preferences": {
+        "likes": ["sour", "citrus"],
+        "dislikes": ["sweet"],
+        "favorite_spirits": ["white_rum"]
+      },
+      "opening": {
+        "en": "A daiquiri, please. The classic, tart, nothing frozen. I've only got time for one.",
+        "ko": "다이키리 한 잔 주세요. 클래식으로, 새콤하게요. 프로즌 말고요. 딱 한 잔 할 시간밖에 없어서요."
+      },
+      "portrait_id": "character_theo_neutral",
+      "expressions": {
+        "pleased": "character_theo_pleased",
+        "disappointed": "character_theo_disappointed"
+      },
+      "provenance": "Provisional authored guest (T022, B021) for the short visit. Name, age, story and lines are proposals for the user to review. His portraits are to come from the user (D023); the missing-art placeholder shows until then."
+    }
+  ],
+  "visits": [
+    {
+      "visit_id": "theo_park_first_visit",
+      "character_id": "theo_park",
+      "recipe_id": "daiquiri",
+      "revealed": {
+        "likes": ["sour"]
+      },
+      "before_serving": [
+        {
+          "en": "I'm celebrating. My dish went on the menu tonight. First one with my name next to it.",
+          "ko": "자축하는 중이에요. 오늘 밤 제 요리가 메뉴에 올라갔거든요. 제 이름이 붙은 첫 메뉴예요."
+        },
+        {
+          "en": "Short rib with a gochujang glaze. Chef said it was too much for the regulars. Then she finished the whole tasting plate.",
+          "ko": "고추장 글레이즈를 바른 소갈비예요. 셰프님이 단골들한테는 너무 세다고 하시더니, 시식 접시를 혼자 다 비우셨어요."
+        }
+      ],
+      "waiting": {
+        "en": "No rush. Well, a little rush. My bus is at half past.",
+        "ko": "천천히 하세요. 아, 아주 조금만 서둘러 주세요. 버스가 삼십 분에 있거든요."
+      },
+      "discarded": {
+        "en": "Starting over? Respect. I remake plates all the time.",
+        "ko": "다시 만드세요? 좋아요. 저도 접시 맨날 다시 내요."
+      },
+      "nudge": {
+        "en": "…Busy night back there too, huh?",
+        "ko": "…그쪽도 바쁜 밤인가 봐요?"
+      },
+      "reactions": {
+        "pleased": {
+          "en": "That's it. Sharp and clean. Cheers to me.",
+          "ko": "바로 이거예요. 깔끔하고 새콤하네요. 저한테 건배."
+        },
+        "poor_fit": {
+          "en": "Huh. It's good, but it's not a daiquiri.",
+          "ko": "어. 맛있긴 한데, 다이키리는 아니네요."
+        },
+        "poorly_made": {
+          "en": "Close. The balance is a little off, though.",
+          "ko": "거의 다 왔어요. 그런데 밸런스가 살짝 어긋났네요."
+        },
+        "unfinished": {
+          "en": "Hm. Tastes like it needed another minute.",
+          "ko": "음. 조금 덜 된 맛이네요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "Fourteen-hour days, burns up both arms, and tonight a stranger sent compliments back to the kitchen. Worth it.",
+          "ko": "하루 열네 시간에 양팔엔 화상 자국투성이죠. 그래도 오늘 처음 보는 손님이 주방에 칭찬을 전해 왔어요. 그럼 된 거죠."
+        }
+      ],
+      "lingering": {
+        "en": "Just a few more sips, then I'm off.",
+        "ko": "몇 모금만 더 마시고 갈게요."
+      },
+      "drink_ms": 90000,
+      "farewell": {
+        "en": "That's my bus. Thanks for the drink. Come try the short rib sometime.",
+        "ko": "이제 버스 타러 가야겠어요. 잘 마셨어요. 언제 갈비 먹으러 한번 오세요."
+      },
+      "provenance": "Provisional offline script (T022, B021): the short visit, a named order, his drink lasting 90 s of game time. For the user to review. Replies follow in order, whatever the player types; live dialogue comes with T024-T026."
+    }
+  ]
+}

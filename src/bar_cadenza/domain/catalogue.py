@@ -40,7 +40,7 @@ Flavor = Literal[
     "sweet", "sour", "bitter", "dry", "citrus", "fruity", "herbal", "floral", "spicy", "smoky",
     "creamy", "nutty", "strong", "light", "refreshing", "savory",
 ]  # fmt: skip
-Ice = Literal["none", "mixing_only", "cubes", "crushed"]
+Ice = Literal["none", "mixing_only", "cubes", "crushed", "blended"]  # blended: slush (T017C)
 # Allowlisted expressions (ASSET_SPEC); a portrait per expression is optional art.
 Expression = Literal["neutral", "speaking", "thoughtful", "pleased", "concerned", "disappointed"]
 
@@ -51,6 +51,7 @@ class Method(StrEnum):
     SHAKE = "shake"
     STIR = "stir"
     BUILD = "build"
+    BLEND = "blend"  # in the blender, its ice blended into slush (T017C)
 
 
 class Technique(StrEnum):
@@ -60,8 +61,11 @@ class Technique(StrEnum):
     SHAKE = "shake"
     STIR = "stir"
     STRAIN = "strain"
-    GARNISH = "garnish"
+    GARNISH = "garnish"  # on the glass's rim, or on a cocktail pick in it (T017C)
     SERVE = "serve"
+    DROP = "drop"  # a garnish dropped into a vessel, to muddle or to float (T017C)
+    MUDDLE = "muddle"  # the muddler pressed on the pieces in a vessel (T017C)
+    BLEND = "blend"  # the blender's switch held (T017C)
 
 
 class Record(BaseModel):
@@ -137,6 +141,8 @@ class RecipeDefinition(Record):
     glass_id: ID
     ice: Ice
     garnish_id: ID | None = None
+    # Garnish pieces dropped in and muddled, and how many of each (T017C): a Mojito's mint.
+    muddled: dict[ID, Annotated[int, Field(gt=0)]] = {}
     flavor_tags: tuple[Flavor, ...] = ()
     unlock_level: int = Field(default=1, ge=1)  # thresholds are illustrative until O009
     variant_of: ID | None = None  # the house recipe this varies; None = it is the house version
@@ -147,14 +153,19 @@ class RecipeDefinition(Record):
         ids = [item.ingredient_id for item in self.ingredients]
         if len(set(ids)) != len(ids):
             raise ValueError("lists an ingredient twice; combine the quantities")
-        # Shaken and stirred drinks need their mixing step. A built drink is made in the glass
-        # and may be stirred there (Old Fashioned), but never shaken.
+        # Shaken, stirred and blended drinks need their mixing step. A built drink is made in
+        # the glass and may be stirred there (Old Fashioned), but never shaken or blended.
         if self.method is not Method.BUILD and Technique(self.method) not in self.steps:
             raise ValueError(f"method '{self.method}' needs a '{self.method}' step")
-        if self.method is Method.BUILD and Technique.SHAKE in self.steps:
-            raise ValueError("a built drink is not shaken; use method 'shake'")
+        for other in (Technique.SHAKE, Technique.BLEND):
+            if other in self.steps and self.method != other:
+                raise ValueError(f"a '{other}' step needs method '{other}'")
         if (self.garnish_id is None) == (Technique.GARNISH in self.steps):
             raise ValueError("a garnish_id and a garnish step go together")
+        if bool(self.muddled) != (Technique.MUDDLE in self.steps):
+            raise ValueError("muddled pieces and a muddle step go together")
+        if (self.method is Method.BLEND) != (self.ice == "blended"):
+            raise ValueError("a blended drink's ice is 'blended', and only a blended drink's")
         return self
 
 
@@ -206,8 +217,10 @@ class VisitScript(Record):
     """An offline visit (T013): the guest's lines in order, so a visit plays with no network.
     The guest opens with the profile's `opening`; `revealed` is what that line tells the
     player, and `adjustments` the changes to a named recipe it asks for (T019). Each player
-    message gets the guest's next line; the guest says `farewell` and leaves when the lines
-    after serving run out."""
+    message gets the guest's next line. Served, the guest drinks it over `drink_ms` of game
+    time and leaves only once it is finished (T022, B021): at a pause in the talk, as the
+    reply once the lines after serving have run out, or a few exchanges later; lines that run
+    out while the drink lasts are answered with `lingering`."""
 
     visit_id: ID
     character_id: ID
@@ -220,6 +233,8 @@ class VisitScript(Record):
     nudge: Localized  # said once when a line has waited the reply grace unanswered (T021)
     reactions: Reactions
     after_serving: tuple[Localized, ...] = ()
+    lingering: Localized  # repeated once those run out while the drink lasts (T022)
+    drink_ms: int = Field(gt=0)  # how long the served drink lasts: the visit's length (T022)
     farewell: Localized
     provenance: Text
 
@@ -232,7 +247,7 @@ class VisitScript(Record):
 
 class Balance(Record):
     """Tolerances and point costs of the drink evaluation (T019, systems/evaluation.py),
-    and how long a guest waits for a reply (T021). Provisional until calibrated (O009).
+    how long a guest waits for a reply (T021) and when they leave (T022). Provisional until calibrated (O009).
     Volumes in µl; costs in points off 100; a cost "per" something is capped at its
     `_max`."""
 
@@ -257,12 +272,18 @@ class Balance(Record):
     no_ice: int = Field(ge=0)  # shaken or stirred without ice
     min_dilution_shaken: float = Field(ge=0, le=1)  # melted water / the rest, below this
     min_dilution_stirred: float = Field(ge=0, le=1)
+    min_dilution_blended: float = Field(ge=0, le=1)  # slush (T017C)
     under_diluted: int = Field(ge=0)
     ice_served_up: int = Field(ge=0)  # ice in the glass of a drink served without
     no_ice_in_glass: int = Field(ge=0)  # none in the glass of a drink on the rocks
     wrong_glass: int = Field(ge=0)
     missing_garnish: int = Field(ge=0)
     wrong_garnish: int = Field(ge=0)  # each garnish that is not the recipe's
+    # muddled pieces (T017C): pressed fewer times leaves it unfinished, more over-muddles it
+    min_muddle_presses: int = Field(ge=0)
+    max_muddle_presses: int = Field(ge=0)
+    over_muddled: int = Field(ge=0)
+    piece_off: int = Field(ge=0)  # each piece more or fewer than the recipe's, or not in it
     # fit: only what the guest revealed
     wrong_recipe: int = Field(ge=0)  # a named order served as another drink
     avoided: int = Field(ge=0)
@@ -272,6 +293,11 @@ class Balance(Record):
     # conversation (T021): the guest's wait for a reply, counted only while the player's
     # hands are free and nothing is typed, before the guest's one nudge
     reply_grace_ms: int = Field(ge=0)
+    # leaving (T022, B021), once the drink is finished: after this long with no message, no
+    # reply on its way and nothing typed, or with the reply to this many messages after it
+    closing_pause_ms: int = Field(ge=0)
+    closing_exchanges: int = Field(ge=1)
+    max_unprompted: int = Field(ge=0)  # nudges and discard remarks in one visit
     provenance: Text
 
 
@@ -377,6 +403,9 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
                 )
         if recipe.garnish_id and (problem := check(recipe.garnish_id, "garnish")):
             yield "recipes", rid, where + f"garnish_id: {problem}"
+        for iid in recipe.muddled:
+            if problem := check(iid, "garnish"):
+                yield "recipes", rid, where + f"muddled: {problem}"
         if (glass := c.glasses.get(recipe.glass_id)) is None:
             yield "recipes", rid, where + f"unknown glass {recipe.glass_id!r}"
         elif (total := sum(i.volume_ul for i in recipe.ingredients)) > glass.capacity_ul:

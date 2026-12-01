@@ -24,6 +24,19 @@ The guest reacts to the outcome. Until it is served the drink can be thrown out 
 again (T020): the counter is cleared and the next ingredient starts a new drink, judged on
 its own; a picked-up jigger can be dumped alone. A drink unfinished when the guest leaves is
 thrown out. Discarded drinks stay in the encounter with what they used (`Drink.consumed`).
+Served, the guest drinks it over the script's `drink_ms`, a sip at a time (T022, B021), and
+leaves only once it is finished: at a pause in the talk, as the reply once the lines after
+serving have run out, or a few exchanges later; the glass is cleared away. Nudges and
+discard remarks are capped per visit, and nothing happens once the guest has gone.
+
+Muddling, blending and cocktail picks (T017C, D033): a garnish in hand can be dropped into
+the shaker (while open), the mixing glass, the blender or the glass, and stays in hand for
+the next piece; with the muddler picked, holding a vessel with pieces in it and moving the
+pointer down and up presses them (systems/muddling.py). The blender's jar is a vessel like
+the shaker; holding its switch blends, its ice turning to slush over the hold, and it is
+poured into the glass like a strained drink, its unblended ice left behind. A cocktail pick
+in hand skewers garnishes (up to ON_A_PICK) and goes into the glass with them; each is
+recorded as a garnish on that pick. A rim's coating goes only on the glass's rim.
 """
 
 from dataclasses import dataclass
@@ -51,7 +64,9 @@ from bar_cadenza.domain.encounter import (
 from bar_cadenza.domain.session import Language
 from bar_cadenza.systems.evaluation import Evaluation, evaluate, mixed_ms, targets
 from bar_cadenza.systems.ice import ICE_UL, ICED, IceKind, add_ice, dilute
+from bar_cadenza.systems.muddling import Muddle
 from bar_cadenza.systems.pouring import (
+    BLENDER_UL,
     JIGGER_UL,
     MIXING_GLASS_UL,
     TIN_UL,
@@ -66,7 +81,13 @@ NS_PER_MS = 1_000_000
 REPLY_DELAY_NS = 1_500 * NS_PER_MS
 LEVEL = 1  # ponytail: fixed until levels exist (T032); recipes above it stay locked
 STIRRED_IN = ("mixing_glass", "glass")  # the spoon goes into these
-STRAINED_FROM = ("shaker", "mixing_glass")  # strained into the glass (D031)
+STRAINED_FROM = ("shaker", "mixing_glass", "blender")  # poured into the glass (D031, T017C)
+MUDDLED_IN = ("shaker", "mixing_glass", "glass")  # the muddler goes into these (T017C)
+DROPPED_IN = ("shaker", "mixing_glass", "blender", "glass")  # garnish pieces go into these
+RIMS = ("tajin_rim", "sugar_rim", "salt_rim")  # coatings: only on the glass's rim (T017C)
+PICKS = ("ball", "ring")  # the cocktail picks (T017C)
+ON_A_PICK = 3  # garnishes skewered on one pick, at most
+SIPS = 8  # the served glass empties a sip at a time (T022)
 
 
 def script_for_shift(catalogue: Catalogue, shift: int) -> VisitScript:
@@ -116,8 +137,12 @@ class Visit:
         self.lines: list[Line] = []
         self.seen = 0  # lines shown to the player so far (T021)
         self._now = now_ns  # the last update
+        self._active_ns = now_ns  # the talk's last line or keystroke, for a pause (T022)
+        self._after = 0  # the player's messages since the drink was finished (T022)
+        self._unprompted = 0  # nudges and discard remarks said (T022)
         self.expression = "neutral"
         self.outcome: Outcome | None = None  # set when served
+        self.served_ns: int | None = None  # when it was handed over (T022)
         self.evaluation: Evaluation | None = None  # how the served drink was judged
         self._next_line = 0  # the script's next line for the current stage
         self._reply_due: tuple[int, int] | None = None  # (time, conversation revision)
@@ -125,6 +150,13 @@ class Visit:
         self.stir: Stir | None = None  # a vessel is held to stir, the spoon in it
         self.stirring: str | None = None  # which one
         self.spoon = False  # the bar spoon is picked, to stir with
+        self.muddler = False  # the muddler is picked, to muddle with (T017C)
+        self.muddle: Muddle | None = None  # the pieces in a vessel being pressed
+        self.muddling: str | None = None  # which one
+        self.blend_ns: int | None = None  # the blender's switch held since (T017C)
+        self._blended_ms = self._blend_water = 0  # this hold's blending so far, and its slush
+        self.pick: str | None = None  # a cocktail pick in hand (T017C)
+        self.skewered: list[str] = []  # the garnishes on it
         self.bottle: str | None = None  # the picked bottle (an ingredient ID)
         self.ice: IceKind | None = None  # the tongs or scoop in hand, with this ice (T017)
         self.source: str | None = None  # the vessel picked to strain from (D031)
@@ -146,6 +178,18 @@ class Visit:
     @property
     def served(self) -> bool:
         return self.outcome is not None
+
+    def drink_left(self, now_ns: int) -> float:
+        """The share of the served drink still in the glass, falling a sip at a time over
+        the script's `drink_ms` (T022); 1 until served."""
+        if self.served_ns is None:
+            return 1.0
+        sips = (now_ns - self.served_ns) * SIPS // (self.script.drink_ms * NS_PER_MS)
+        return 1 - min(max(sips, 0), SIPS) / SIPS
+
+    def finished(self, now_ns: int) -> bool:
+        """The served drink is all drunk: the guest may leave (T022)."""
+        return self.drink_left(now_ns) == 0
 
     @property
     def busy(self) -> bool:
@@ -189,15 +233,19 @@ class Visit:
 
     @property
     def mixing(self) -> bool:
-        return self.shake is not None or self.stir is not None
+        """A shake, stir, muddling or blend in progress: hands busy."""
+        busy = (self.shake, self.stir, self.muddle, self.blend_ns)
+        return any(x is not None for x in busy)
 
     def mixed_ms(self, now_ns: int, technique: Technique | None = None) -> int:
-        """Shaking and stirring so far, the one in progress included."""
+        """Shaking, stirring and blending so far, the one in progress included."""
         running = 0
         if self.shake and technique in (None, Technique.SHAKE):
             running = self.shake.active_ms
         elif self.stir and technique in (None, Technique.STIR):
             running = self.stir.active_ms
+        elif self.blend_ns is not None and technique in (None, Technique.BLEND):
+            running = max(now_ns - self.blend_ns, 0) // NS_PER_MS
         return mixed_ms(self.drink, technique) + running
 
     @property
@@ -219,33 +267,59 @@ class Visit:
             turn.answered_ns = now_ns
             turn.started_ns = now_ns if turn.started_ns is None else turn.started_ns
         self._reply_due = (now_ns + REPLY_DELAY_NS, revision)
+        self._active_ns = now_ns
+        self._after += self.finished(now_ns)
 
     def update(self, now_ns: int, typing: bool = False, seeing: bool = True) -> None:
         """Advance to `now_ns`: the pour, the guest's wait for a reply while the player's
-        chat field holds a draft (`typing`) or not, the guest's reply when due, and the lines
-        read while the newest is on screen (`seeing`; T021)."""
+        chat field holds a draft (`typing`) or not, the guest's reply when due, the lines
+        read while the newest is on screen (`seeing`; T021), and the guest leaving at a
+        pause once the drink is finished (T022)."""
         if self.pour:
             self.pour.update(now_ns)
+        if self.blend_ns is not None:
+            self._blend(now_ns)
         self._wait(now_ns, typing)
+        if typing:
+            self._active_ns = now_ns
         due = self._reply_due
         if due is not None and now_ns >= due[0]:
             self._reply_due = None
             if self.encounter.receive_reply(due[1]):  # else stale: the guest has left
-                lines = self.script.after_serving if self.served else self.script.before_serving
-                if self._next_line < len(lines):
-                    self._guest_says(lines[self._next_line])
-                    self._next_line += 1
-                elif not self.served:
-                    self._guest_says(self.script.waiting)
-                else:
-                    self.leave()
+                self._reply(now_ns)
         if seeing:
             self._see(now_ns)
+        if self._paused(now_ns):
+            self.leave()
+
+    def _reply(self, now_ns: int) -> None:
+        """The guest's answer: the script's next line for the stage; once those run out, the
+        line for waiting or, served, for lingering over the drink. Once it is finished, the
+        farewell instead when the lines have run out or after `closing_exchanges` messages
+        (T022)."""
+        lines = self.script.after_serving if self.served else self.script.before_serving
+        enough = self._after >= self.catalogue.balance.closing_exchanges
+        if self.finished(now_ns) and (enough or self._next_line >= len(lines)):
+            self.leave()
+        elif self._next_line < len(lines):
+            self._guest_says(lines[self._next_line])
+            self._next_line += 1
+        else:
+            self._guest_says(self.script.lingering if self.served else self.script.waiting)
+
+    def _paused(self, now_ns: int) -> bool:
+        """The drink is finished and the talk has paused for `closing_pause_ms`: no message,
+        no reply on its way and nothing typed since it was finished or since the last line
+        (T022)."""
+        if self.gone or self._reply_due is not None or not self.finished(now_ns):
+            return False
+        since = max(self._active_ns, self.served_ns + self.script.drink_ms * NS_PER_MS)
+        return now_ns - since >= self.catalogue.balance.closing_pause_ms * NS_PER_MS
 
     def _wait(self, now_ns: int, typing: bool) -> None:
         """The guest waiting for a reply (T021, B020): time with the player's hands busy or
         a draft in the chat field is not silence; once the silence reaches the reply grace,
-        the guest says the script's `nudge`, once."""
+        the guest says the script's `nudge`, once (within the visit's unprompted lines)."""
         dt, self._now = max(now_ns - self._now, 0), now_ns
         turn = self.open_turn
         if turn is None or self.gone:
@@ -259,7 +333,7 @@ class Visit:
         grace = self.catalogue.balance.reply_grace_ms * NS_PER_MS
         if not turn.nudged and turn.silent_ns >= grace:
             turn.nudged = True
-            self._guest_says(self.script.nudge)
+            self._remark(self.script.nudge)
 
     def _see(self, now_ns: int) -> None:
         """The newest line is on screen: every line is read, the guest's reply too."""
@@ -270,14 +344,17 @@ class Visit:
             self.encounter.read_reply()
 
     def leave(self) -> VisitRecord:
-        """The guest says goodbye and goes; the visit is over. Closing the bar ends it this way too."""
+        """The guest says goodbye and goes; the visit is over and the glass is cleared away
+        (T022). Closing the bar ends it this way too."""
         if not self.gone:
             self._guest_says(self.script.farewell, wait=False)
             self.shake = self.stir = self.pour = self.target = None  # nobody waits
+            self.muddle = self.blend_ns = None
             self.put_down()
             if self.drink and not self.served:  # left unfinished: thrown out (T020)
                 self.drink.glass_id = self.glass_id
                 self.encounter.move_drink(DrinkState.DISCARDED)
+            self.glass_id, self.vessels["glass"] = None, Vessel("glass", 0)
             self.encounter.move(Phase.DEPARTING)
             self.encounter.move(Phase.CLOSED)
         return self.record
@@ -301,7 +378,7 @@ class Visit:
         if glass is None:
             raise ValueError(f"unknown glass {glass_id!r}")
         held = self.vessels["glass"]
-        if held.total_ul or held.ice or (self.drink and self.drink.garnishes):
+        if held.total_ul or held.ice or held.pieces or (self.drink and self.drink.garnishes):
             raise InvalidTransition("the glass holds the drink")
         if self.pouring or self.mixing or self.target == "glass":
             raise InvalidTransition("the glass is in use")
@@ -360,9 +437,19 @@ class Visit:
             self.put_down()
             self.spoon = spoon
 
+    def pick_muddler(self) -> None:
+        """Pick the muddler to press the pieces in a vessel with (picking it again puts it
+        back; T017C)."""
+        self._check_open()
+        if not self.pouring:
+            muddler = not self.muddler
+            self.put_down()
+            self.muddler = muddler
+
     def put_down(self) -> None:
-        self.bottle = self.ice = self.source = self.garnish = None
-        self.tipping = self.spoon = False
+        self.bottle = self.ice = self.source = self.garnish = self.pick = None
+        self.tipping = self.spoon = self.muddler = False
+        self.skewered = []
 
     def pick_ice(self, kind: IceKind) -> None:
         """Take the tongs with a big cube, or the scoop with small cubes or crushed ice, for
@@ -394,14 +481,72 @@ class Visit:
         return True
 
     def pick_garnish(self, garnish_id: str) -> None:
-        """Take a garnish from its container at the work station, for the glass (D031)."""
+        """Take a garnish from its container at the work station, for the glass (D031); the
+        same one again puts it back (T017C)."""
         self._check_open()
+        self._garnish(garnish_id)
+        if not self.pouring:
+            same = garnish_id == self.garnish
+            self.put_down()
+            self.garnish = None if same else garnish_id
+
+    def _garnish(self, garnish_id: str) -> None:
         found = self.catalogue.ingredients.get(garnish_id)
         if found is None or found.category != "garnish":
             raise ValueError(f"unknown garnish {garnish_id!r}")
+
+    def drop(self, vessel: str, now_ns: int) -> None:
+        """Drop the garnish in hand into `vessel` (the shaker while open, the mixing glass,
+        the blender or the glass), to muddle or to float; recorded as it goes in, and the
+        next piece stays in hand (T017C). A rim's coating goes only on the rim."""
+        self._check_open()
+        if self.garnish is None or vessel not in DROPPED_IN or self.garnish in RIMS:
+            raise InvalidTransition("no piece in hand, or not where it goes")
+        if not self.can_pour_into(vessel, now_ns):
+            raise InvalidTransition("the shaker is closed, or there is no glass")
+        into = self.vessels[vessel]
+        self._assemble(now_ns)
+        ms = now_ns // NS_PER_MS
+        self._record(Technique.DROP, ms, ms, self.garnish, vessel=into.vessel_id)
+        into.pieces.append(self.garnish)
+
+    def pick_pick(self, kind: str) -> None:
+        """Take a cocktail pick to skewer garnishes on (T017C); the same again puts it back."""
+        self._check_open()
+        if kind not in PICKS:
+            raise ValueError(f"unknown pick {kind!r}")
         if not self.pouring:
+            same = kind == self.pick
             self.put_down()
-            self.garnish = garnish_id
+            self.pick = None if same else kind
+
+    def skewer(self, garnish_id: str) -> bool:
+        """Skewer a garnish on the pick in hand; False if the pick is full or it is a rim's
+        coating."""
+        self._check_open()
+        self._garnish(garnish_id)
+        if self.pick is None:
+            raise InvalidTransition("no pick in hand")
+        if garnish_id in RIMS or len(self.skewered) >= ON_A_PICK:
+            return False
+        self.skewered.append(garnish_id)
+        return True
+
+    def add_pick(self, now_ns: int) -> bool:
+        """Put the pick in hand in the glass with what is on it, each garnish recorded on
+        that pick; False with nothing on it (still in hand)."""
+        self._check_open()
+        if self.pick is None or self.glass_id is None:
+            raise InvalidTransition("no pick in hand, or no glass for it")
+        if not self.skewered:
+            return False
+        if self.drink is None:  # a garnish first: the drink is started
+            self._assemble(now_ns)
+        ms = now_ns // NS_PER_MS
+        for garnish in self.skewered:
+            self._record(Technique.GARNISH, ms, ms, garnish, vessel=self.glass_id, pick=self.pick)
+        self.pick, self.skewered = None, []
+        return True
 
     def add_garnish(self, vessel: str, now_ns: int) -> bool:
         """Put the garnish in hand on the glass, recorded as it goes on; False if that
@@ -576,7 +721,8 @@ class Visit:
         metrics = shake.metrics()
         if metrics.active_ms:
             start, end = shake.start_ns // NS_PER_MS, now_ns // NS_PER_MS
-            water = dilute(self.vessels["shaker"], True, metrics.active_ms, shake.intensity)
+            shaker = self.vessels["shaker"]
+            water = dilute(shaker, Technique.SHAKE, metrics.active_ms, shake.intensity)
             self._record(
                 Technique.SHAKE,
                 start,
@@ -617,7 +763,7 @@ class Visit:
         if metrics.active_ms:
             start, end = stir.start_ns // NS_PER_MS, now_ns // NS_PER_MS
             stirred = self.vessels[self.stirring]
-            water = dilute(stirred, False, metrics.active_ms)
+            water = dilute(stirred, Technique.STIR, metrics.active_ms)
             self._record(
                 Technique.STIR,
                 start,
@@ -629,6 +775,78 @@ class Visit:
             )
         self._mixed()
         return self.drink.events[-1] if metrics.active_ms else None
+
+    def start_muddle(self, vessel: str, now_ns: int, at: tuple[float, float]) -> bool:
+        """Put the picked muddler into `vessel` (the shaker while open, the mixing glass or
+        the glass) to press its pieces by moving the pointer down and up from pointer point
+        `at` (T017C); False without the muddler, elsewhere, or with no pieces in it."""
+        self._check_open()
+        if not (self.muddler and vessel in MUDDLED_IN and self.vessels[vessel].pieces):
+            return False
+        if not self.can_pour_into(vessel, now_ns):
+            return False
+        if not self.mixing:
+            self.encounter.move_drink(DrinkState.MIXING)
+            self.muddle, self.muddling = Muddle(at, now_ns), vessel
+        return True
+
+    def muddle_move(self, at: tuple[float, float]) -> None:
+        """The pointer moved while muddling."""
+        if self.muddle:
+            self.muddle.move(at)
+
+    def end_muddle(self, now_ns: int) -> PreparationEvent | None:
+        """Let go: the muddler goes back. Returns the recorded muddling, or None if it never
+        pressed."""
+        if self.muddle is None:
+            return None
+        muddle, self.muddle, self.muddler = self.muddle, None, False
+        if muddle.presses:
+            pressed = self.vessels[self.muddling]
+            pressed.pressed += muddle.presses
+            start, end = muddle.start_ns // NS_PER_MS, now_ns // NS_PER_MS
+            vessel = pressed.vessel_id
+            self._record(Technique.MUDDLE, start, end, vessel=vessel, presses=muddle.presses)
+        self._mixed()
+        return self.drink.events[-1] if muddle.presses else None
+
+    def start_blend(self, now_ns: int) -> bool:
+        """Hold the blender's switch (T017C): its ice turns to slush over the hold
+        (systems/ice.py) and its pieces are pureed; False if its jar holds nothing."""
+        self._check_open()
+        jar = self.vessels["blender"]
+        if not (jar.total_ul or jar.ice_ul or jar.pieces):
+            return False
+        if not self.mixing:
+            self.encounter.move_drink(DrinkState.MIXING)
+            self.blend_ns, self._blended_ms, self._blend_water = now_ns, 0, 0
+        return True
+
+    def _blend(self, now_ns: int) -> None:
+        """Blend the jar's ice up to `now_ns`, from the hold's total time (any frame rate)."""
+        ms = max(now_ns - self.blend_ns, 0) // NS_PER_MS
+        jar = self.vessels["blender"]
+        self._blend_water += dilute(jar, Technique.BLEND, ms - self._blended_ms)
+        self._blended_ms = ms
+
+    def end_blend(self, now_ns: int) -> PreparationEvent | None:
+        """Let go of the switch. Returns the recorded blend, or None if it never ran."""
+        if self.blend_ns is None:
+            return None
+        self._blend(now_ns)
+        start, self.blend_ns = self.blend_ns // NS_PER_MS, None
+        if self._blended_ms:
+            self.vessels["blender"].pieces.clear()  # pureed
+            water, end = self._blend_water, now_ns // NS_PER_MS
+            self._record(Technique.BLEND, start, end, vessel="blender", dilution=water)
+        self._mixed()
+        return self.drink.events[-1] if self._blended_ms else None
+
+    def _stop_mixing(self, now_ns: int) -> None:
+        self.end_shake(now_ns)
+        self.end_stir(now_ns)
+        self.end_muddle(now_ns)
+        self.end_blend(now_ns)
 
     def _mixed(self) -> None:
         """Mixing stopped: ready if it was ever mixed, else back to adding ingredients."""
@@ -643,8 +861,7 @@ class Visit:
         if not self.vessels["glass"].total_ul:
             raise InvalidTransition("nothing in the glass")
         self.finish_pour(now_ns)
-        self.end_shake(now_ns)
-        self.end_stir(now_ns)
+        self._stop_mixing(now_ns)
         self.put_down()
         if self.drink.state is not DrinkState.READY:
             self.encounter.move_drink(DrinkState.READY)
@@ -652,7 +869,7 @@ class Visit:
         self.drink.glass_id = self.glass_id
         drink = self.encounter.move_drink(DrinkState.SERVED)
         self.evaluation = evaluate(self.catalogue, self.recipe, drink, self.order)
-        self.outcome = self.evaluation.outcome
+        self.outcome, self.served_ns = self.evaluation.outcome, now_ns
         self.expression = "pleased" if self.outcome is Outcome.PLEASED else "disappointed"
         self._guest_says(getattr(self.script.reactions, self.outcome.value), now_ns)
         self._next_line = 0
@@ -669,13 +886,12 @@ class Visit:
         if self.drink is None:
             return False
         self.finish_pour(now_ns)
-        self.end_shake(now_ns)
-        self.end_stir(now_ns)
+        self._stop_mixing(now_ns)
         self.put_down()
         self.drink.glass_id = self.glass_id
         self.encounter.move_drink(DrinkState.DISCARDED)
         self._clear_counter()
-        self._guest_says(self.script.discarded, now_ns)
+        self._remark(self.script.discarded, now_ns)
         return True
 
     def dump_jigger(self) -> int:
@@ -696,6 +912,7 @@ class Visit:
             "jigger": Vessel("jigger", JIGGER_UL),
             "shaker": Vessel("shaker", TIN_UL),
             "mixing_glass": Vessel("mixing_glass", MIXING_GLASS_UL),
+            "blender": Vessel("blender", BLENDER_UL),  # its jar (T017C)
             "glass": Vessel("glass", 0),  # no glass yet: nothing goes in
         }
         self.shaker_top = ShakerTop()  # open: the strainer and cap beside the tin
@@ -707,8 +924,7 @@ class Visit:
     def _assemble(self, now_ns: int) -> None:
         """Back to adding ingredients: start the drink, or stop mixing it."""
         if self.drink is None or self.drink.state is not DrinkState.ASSEMBLING:
-            self.end_shake(now_ns)
-            self.end_stir(now_ns)
+            self._stop_mixing(now_ns)
             if self.drink is None or self.drink.state is not DrinkState.ASSEMBLING:
                 self.encounter.move_drink(DrinkState.ASSEMBLING)
 
@@ -728,6 +944,8 @@ class Visit:
         ice=None,
         source=None,
         dilution=None,
+        presses=None,
+        pick=None,
     ) -> None:
         drink = self.drink
         drink.record(
@@ -747,12 +965,23 @@ class Visit:
                 ice=ice,
                 source_id=source,
                 dilution_ul=dilution,
+                presses=presses,
+                pick=pick,
             )
         )
 
     def _guest_says(self, line: Localized, now_ns: int | None = None, wait=True) -> None:
         """The guest's line; unless they are leaving (`wait` False), they wait for a reply
         from it, if not waiting already (T021)."""
+        now_ns = self._now if now_ns is None else now_ns
         self.lines.append(Line("guest", getattr(line, self.language)))
+        self._active_ns = now_ns
         if wait and self.open_turn is None:
-            self.encounter.turns.append(GuestTurn(self._now if now_ns is None else now_ns))
+            self.encounter.turns.append(GuestTurn(now_ns))
+
+    def _remark(self, line: Localized, now_ns: int | None = None) -> None:
+        """A line nobody asked for, a nudge or a remark on a discarded drink: at most
+        `max_unprompted` in a visit (T022)."""
+        if self._unprompted < self.catalogue.balance.max_unprompted:
+            self._unprompted += 1
+            self._guest_says(line, now_ns)

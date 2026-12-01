@@ -45,7 +45,10 @@ Supply each image at no less than 2× its logical display size; larger is fine. 
 | Ice scoop, tongs (T017) | 110×45, 110×30 | 220×90, 220×60 | Side view, working end on the left (pivot there: they tip it down into a vessel). |
 | Julep strainer (T017) | 100×35 | 200×70 | Side view; sits in the mixing glass's rim (pivot) when it strains. |
 | Garnishes (T017) | 40×40 | 80×80 | Side view as it sits on a glass's rim (lemon twist, orange twist, lime wedge, lemon wedge, orange wedge, cocktail cherry, green olive; a rim coating such as the Tajín rim is a straight horizontal strip, scaled to the glass's rim and bent round it in code); anchor where it touches the rim (a wedge's slit). Margins are fine: the manifest sizes the canvas so the object is the right size. |
-| Garnish containers (T017) | — | — | Painted into the work station (well.png): six open compartments along its top. |
+| Garnish containers (T017) | — | — | Painted into the work station (well.png): six open compartments along its top, two garnishes to each since T017C (the last half: the picks). |
+| Muddler (T017C) | 127×142 as supplied (164 along it) | 2× | Lying diagonally, its head up right; pivot at its foot. It leans in the spoon's holder and is drawn upright in the vessel while muddling. |
+| Blender (T017C) | 273×273 | 2× | Front view, whole; its jar is the top 163 px (lifted off to pour; pivot at its spout) with its inside outlined in the manifest. No brand or labels baked in (the supplied art has them: to review). |
+| Cocktail picks (T017C) | 7×89, 7×86 | 2× | Upright, the point down (pivot there); garnishes are drawn on them in code. |
 | Ice (T017) | big cube 35×35, small cube 18×18, crushed 128×128 | 70×70, 36×36, 256×256 | Clear or translucent; three small-cube variants; crushed is a seamless tile. Laid out in code inside see-through vessels. |
 
 ### Anchors

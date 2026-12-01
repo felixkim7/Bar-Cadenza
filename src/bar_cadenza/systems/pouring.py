@@ -17,6 +17,7 @@ STRAIN_RATE_UL_PER_S = 40_000  # ponytail: through a strainer, a tin pours about
 JIGGER_UL = 60_000  # ponytail: a single 60 ml measure; a double jigger needs its own art
 TIN_UL = 750_000  # the shaker tin
 MIXING_GLASS_UL = 500_000  # stirred drinks are mixed in it (T016)
+BLENDER_UL = 2_000_000  # the blender's jar, 64 oz (T017C)
 
 
 @dataclass
@@ -28,6 +29,8 @@ class Vessel:
     ice_order: list[str] = field(default_factory=list)  # each scoop or cube's kind, as put in
     melted_ul: int = 0  # of that ice, melted into the contents as water
     chill_ms: float = 0.0  # how long it has been mixed with ice, weighted (systems/ice.py)
+    pieces: list[str] = field(default_factory=list)  # garnish pieces dropped in (T017C)
+    pressed: int = 0  # muddler presses on them; blending purees them (pieces emptied)
 
     @property
     def total_ul(self) -> int:

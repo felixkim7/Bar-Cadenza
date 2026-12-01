@@ -112,7 +112,10 @@ def test_in_the_bar_the_glass_and_garnish_come_from_the_work_station(new_app):
     assert bar.visit.glass_id == "highball" and bar.notice == "bar.glass_chosen"
     assert bar.view == SCENE and bar.visit.garnish is None
     at_station("garnish:lemon_twist")
-    tap("vessel:glass")
+    glass = bar.router.holds["vessel:glass"]
+    rim = (glass.centerx, glass.top + 4)  # lower down drops it in (T017C)
+    app.frame([E(pygame.MOUSEBUTTONDOWN, pos=rim, button=1)], 0)
+    app.frame([E(pygame.MOUSEBUTTONUP, pos=rim, button=1)], 0)
     assert bar.notice == "bar.garnished" and bar.visit.drink.garnishes == ["lemon_twist"]
     bar.draw(app.screen)  # the twist on the highball's rim
     at_station("fridge:right_fridge")  # the coupe is only in the fridge: click its door

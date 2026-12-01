@@ -16,7 +16,10 @@ from bar_cadenza.ui.recipe_book import BOOK, NAME_W, TAG_W, TITLES
 
 S = 1_000_000_000
 E = pygame.event.Event
-UNLOCKED = {"bees_knees", "daiquiri", "gin_rickey", "old_fashioned"}  # at level 1
+UNLOCKED = {  # at level 1
+    *("bees_knees", "daiquiri", "gin_rickey", "old_fashioned"),
+    *("mojito", "pina_colada", "margarita", "gin_and_tonic"),  # T017C
+}
 
 
 @pytest.fixture
@@ -36,19 +39,24 @@ def test_found_by_either_language_or_an_ingredient_as_typed(book):
         "dry_martini",
         "sidecar",
         "perfect_manhattan",
+        "lemon_drop",
+        "bloody_mary",
     }
     assert book.search("gin xyz") == []
     found = book.search()
-    assert set(found) == set(book.recipes) and set(found[:4]) == UNLOCKED  # unlocked first
+    assert set(found) == set(book.recipes)
+    assert set(found[: len(UNLOCKED)]) == UNLOCKED  # unlocked first
 
 
 def test_filters_any_within_a_group_all_across_groups(book):
     def found(**filters):
         return set(book.search(filters=filters))
 
-    assert found(method={"build"}) == {"old_fashioned", "gin_rickey", "negroni"}
+    built = {"old_fashioned", "gin_rickey", "negroni", "gin_and_tonic", "bloody_mary"}
+    assert found(method={"build"}) == built | {"mojito", "caipirinha"}  # muddled too (T017C)
+    assert found(method={"blend"}) == {"pina_colada", "frozen_daiquiri"}
     assert found(method={"build", "stir"}) >= {"manhattan", "negroni"}
-    assert found(flavor={"bitter", "floral"}) == {"negroni", "bees_knees"}
+    assert found(flavor={"bitter", "floral"}) == {"negroni", "bees_knees", "gin_and_tonic"}
     assert found(method={"stir"}, base={"gin"}) == {"dry_martini"}
     assert book.search("gin", {"flavor": {"sour"}}, makeable=True) == ["gin_rickey"]
     assert set(book.search(makeable=True)) == UNLOCKED
@@ -57,14 +65,19 @@ def test_filters_any_within_a_group_all_across_groups(book):
     negroni = (30 * 0.43 + 30 * 0.25 + 30 * 0.16) / (90 * 1.2)  # built, stirred on ice
     assert book.abv("negroni") == pytest.approx(negroni)
     assert book.abv("daiquiri") == pytest.approx(60 * 0.4 / (100 * 1.25))  # shaken
-    assert found(strength={"light"}) == {"gin_rickey"}  # under 15%
-    assert found(strength={"medium"}) == {"bees_knees", "daiquiri"}  # 15% to 22%
-    assert len(found(strength={"strong"})) == 6  # the spirit-forward rest
+    light = {"gin_rickey", "gin_and_tonic", "mojito", "bloody_mary"}
+    assert found(strength={"light"}) == light | {"pina_colada", "frozen_daiquiri"}  # under 15%
+    assert found(strength={"medium"}) == {"bees_knees", "daiquiri", "lemon_drop"}  # 15% to 22%
+    assert len(found(strength={"strong"})) == 8  # the spirit-forward rest
+    # Blended: its slush as much as the liquid (systems/ice.py).
+    assert book.abv("pina_colada") == pytest.approx(60 * 0.4 / (195 * 2))
     assert "strong" not in book.options("flavor") and book.options("strength")[1] == "medium"
     # Ingredients: anything but the base spirit, the garnish too, in sections.
-    assert found(ingredient={"campari", "soda_water"}) == {"negroni", "gin_rickey"}
+    assert found(ingredient={"campari", "soda_water"}) == {"negroni", "gin_rickey", "mojito"}
     assert found(ingredient={"cocktail_cherry"}) == {"manhattan"}
-    assert book.options("base") == ["gin", "white_rum", "cognac", "rye_whisky"]
+    assert found(ingredient={"lime_wedge"}) == {"gin_rickey", "caipirinha", "frozen_daiquiri"}
+    base = ["gin", "white_rum", "cognac", "rye_whisky", "vodka", "tequila", "cachaca"]
+    assert book.options("base") == base
     assert not set(book.options("ingredient")) & set(book.options("base"))
     kinds = {i: book.kind(i) for i in ("campari", "lemon_juice", "lime_wedge")}
     assert kinds == {"campari": "alcohol", "lemon_juice": "other", "lime_wedge": "garnish"}
@@ -99,6 +112,15 @@ def click(app, name):
     press(app, app.scene.router.holds[name].center)
 
 
+def choose(app, rid):
+    """↓ through the list until `rid` is chosen, scrolled into view."""
+    for _ in app.scene.book.found():
+        if app.scene.book.selected == rid:
+            return
+        key(app, pygame.K_DOWN)
+    assert app.scene.book.selected == rid
+
+
 def test_typing_in_the_book_keeps_the_chat_draft_and_time_going(new_app):
     app = new_app
     bar = open_bar(app)
@@ -113,7 +135,7 @@ def test_typing_in_the_book_keeps_the_chat_draft_and_time_going(new_app):
     app.frame([], S)
     assert app.sim.sim_ns - start == 2 * S and not bar.paused  # time goes on
     assert len(bar.visit.lines) > heard  # and the guest talks on
-    assert bar.book.found() == ["daiquiri"] and bar.field.text == "one moreㅎ"
+    assert bar.book.found() == ["daiquiri", "frozen_daiquiri"] and bar.field.text == "one moreㅎ"
     click(app, "book:chat")  # typing there again, then back to the search
     app.frame([E(pygame.TEXTINPUT, text="!")], 0)
     click(app, "book:search")
@@ -147,6 +169,7 @@ def test_only_an_unlocked_recipe_is_pinned_and_only_before_the_drink(new_app):
     key(app, pygame.K_f, pygame.KMOD_CTRL)
     first = bar.visit.recipe_id
     assert bar.book.selected == first and bar.why_not(first) == "On the card now."
+    choose(app, "negroni")
     click(app, "book:row:negroni")
     click(app, "book:pin")
     assert bar.visit.recipe_id == first and bar.book_open
@@ -170,19 +193,21 @@ def test_dropdowns_filter_as_checked_and_close_when_left(new_app):
     click(app, "book:drop:flavor")
     click(app, "book:opt:flavor:citrus")
     assert book.menu == "flavor" and book._value("flavor") == "Citrus"  # still open
-    assert set(book.found()) == {"bees_knees", "daiquiri", "gin_rickey", "sidecar"}
+    citrus = {"bees_knees", "daiquiri", "gin_rickey", "sidecar"}
+    citrus |= {"frozen_daiquiri", "margarita", "lemon_drop"}  # T017C
+    assert set(book.found()) == citrus
     click(app, "book:opt:flavor:floral")
     assert book._value("flavor") == "2 selected"  # citrus or floral: Bee's Knees already
-    assert set(book.found()) == {"bees_knees", "daiquiri", "gin_rickey", "sidecar"}
+    assert set(book.found()) == citrus
     click(app, "book:drop:flavor")  # its header again closes it
     assert book.menu is None
     click(app, "book:drop:strength")
     click(app, "book:all:strength")  # every strength: all the citrus or floral ones
-    assert book.picked["strength"] == {"strong", "medium", "light"} and len(book.found()) == 4
+    assert book.picked["strength"] == {"strong", "medium", "light"} and len(book.found()) == 7
     click(app, "book:all:strength")
     assert not book.picked["strength"]
     click(app, "book:opt:strength:strong")  # and across groups
-    assert book.found() == ["sidecar"] and book._value("strength") == "Strong"
+    assert book.found() == ["margarita", "sidecar"] and book._value("strength") == "Strong"
     press(app, (BOOK.x + 20, BOOK.bottom - 12))  # the book's frame: closes the menu only
     assert book.menu is None and bar.book_open
     click(app, "book:drop:method")
@@ -193,7 +218,7 @@ def test_dropdowns_filter_as_checked_and_close_when_left(new_app):
     click(app, "book:search")  # a press elsewhere in the book closes it and does its thing
     assert book.menu is None and bar.router.field is book.field
     click(app, "book:makeable")
-    assert book.found() == [] and book.selected is None
+    assert book.found() == ["margarita"] and book.selected == "margarita"
     click(app, "book:clear")
     assert len(book.found()) == len(app.catalogue.recipes) and not any(book.picked.values())
 
@@ -202,6 +227,7 @@ def test_long_details_scroll(new_app):
     app = new_app
     bar = open_bar(app)
     key(app, pygame.K_f, pygame.KMOD_CTRL)
+    choose(app, "dry_martini")
     click(app, "book:row:dry_martini")
     for _ in range(20):  # Page Down as far as it goes, and no further
         key(app, pygame.K_PAGEDOWN)
@@ -239,9 +265,22 @@ def test_the_book_fits_in_both_languages(new_app, lang):
         menu = bar.router.holds
         assert BOOK.contains(menu["book:menu"])
         options = [r for k, r in menu.items() if k.startswith(("book:opt:", "book:all:"))]
-        assert len(options) == len(view.book.options(group)) + 1
         assert all(menu["book:menu"].contains(r) for r in options)
         for a, b in itertools.combinations(options, 2):
             assert not a.colliderect(b), group
+        bar.draw(app.screen)
+        if not view._menu_most:
+            assert len(options) == len(view.book.options(group)) + 1
+            continue
+        # Too tall even in three columns (the ingredients): the wheel scrolls it (T017C).
+        last = f"book:opt:{group}:{view.book.options(group)[-1]}"
+        assert last not in menu and len(options) < len(view.book.options(group)) + 1
+        at = menu["book:menu"].center
+        app.frame([E(pygame.MOUSEMOTION, pos=at, rel=(0, 0), buttons=(0, 0, 0))], 0)
+        for _ in range(20):
+            wheel = E(pygame.MOUSEWHEEL, x=0, y=-1, flipped=False, precise_x=0.0, precise_y=-1.0)
+            app.frame([wheel], 0)
+        assert view.menu_scroll == view._menu_most and last in bar.router.holds
+        assert BOOK.contains(bar.router.holds["book:menu"])
         bar.draw(app.screen)
     key(app, pygame.K_ESCAPE)

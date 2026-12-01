@@ -18,7 +18,7 @@ Simulation time continues through reading, typing, recipe browsing, actions, and
 Baseline: no global reply timeout that fails a visit while a player is actively shaking. When the action ends, the customer can await a response naturally. Unread dialogue persists. AI latency does not count as player silence. Details are tuned during T021, without stopping the game clock.
 
 ## Bartending
-Select an available bottle/ingredient, measure, transfer, choose preparation, add ice, strain if needed, choose glass/garnish, and serve. Record all meaningful inputs. A recipe requiring an unsupported technique is visible as locked/unavailable, never silently converted to a different technique.
+Select an available bottle/ingredient, measure, transfer, choose preparation, add ice, strain if needed, choose glass/garnish, and serve. Preparation is shaking, stirring, building in the glass, muddling (garnish pieces dropped into a vessel and pressed with the muddler, each stroke counted) or blending (the blender's switch held, its ice turning to slush over game time, then poured into the glass); a cocktail pick takes skewered garnishes into the glass (D033). Record all meaningful inputs. A recipe requiring an unsupported technique is visible as locked/unavailable, never silently converted to a different technique.
 
 Provide clear feedback for selected bottle, target vessel, quantity, active action, errors, and serving readiness. Allow discard/remake with consistent costs once the economy exists. Recipe book search/filter supports names in both languages, spirit, method, flavor, and makeable-now.
 

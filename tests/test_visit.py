@@ -121,12 +121,15 @@ def test_a_full_visit_plays_in_each_language(catalogue, lang):
 
     after = [talk(v, 20 * S) for _ in script.after_serving]  # talk goes on after serving
     assert after == [say(line) for line in script.after_serving] and not v.gone
-    assert talk(v, 30 * S) == say(script.farewell) and v.gone  # then she says goodbye
+    assert talk(v, 30 * S) == say(script.lingering) and not v.gone  # her drink lasts (T022)
+    finished = v.served_ns + script.drink_ms * MS
+    assert talk(v, finished) == say(script.farewell) and v.gone  # then she says goodbye
     assert v.encounter.talk is Talk.CLOSED
     assert v.record == VisitRecord(MARGOT, 1, "margot_hale", "bees_knees", Outcome.PLEASED)
 
     authored = {say(line) for line in (*script.before_serving, *script.after_serving)}
     authored |= {say(script.farewell), say(script.reactions.pleased), say(v.guest.opening)}
+    authored.add(say(script.lingering))
     assert {line.text for line in v.lines if line.speaker == "guest"} <= authored
 
 
@@ -324,8 +327,12 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
     for _ in script.after_serving:  # talk after serving
         send(app, "…")
         assert bar.here
-    send(app, "Good night")
-    assert not bar.here and bar.visit.lines[-1].text == getattr(script.farewell, lang)
+    send(app, "Good night")  # she is still drinking (T022)
+    assert bar.here and bar.visit.lines[-1].text == getattr(script.lingering, lang)
+    while bar.here:  # she finishes it, then goes at a pause in the talk
+        app.frame([], S)
+    assert bar.visit.finished(app.sim.sim_ns) and bar.visit.glass_id is None
+    assert bar.visit.lines[-1].text == getattr(script.farewell, lang)
     assert bar.notice == "bar.guest_left" and bar.save_notice == "save.done"
     assert load_save(app.save_path).visited == {MARGOT}
     click(app, "serve")
@@ -350,7 +357,8 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
     assert isinstance(app.scene, Results) and load_save(app.save_path).shift == 2
     click(app, "next")
     click(app, "open")
-    assert isinstance(app.scene, Bar) and app.scene.encounter.encounter_id == "shift2-margot_hale"
+    assert isinstance(app.scene, Bar)  # the next guest's turn (T022: Theo's short visit)
+    assert app.scene.encounter.encounter_id == "shift2-theo_park"
 
 
 def test_leaving_mid_visit_saves_nothing_and_the_visit_starts_over(new_app):

@@ -138,7 +138,7 @@ VISIT_ID = "margot_hale_first_visit"
             lambda v: v.update(character_id="nobody"),
             f"visit '{VISIT_ID}': unknown character 'nobody'",
         ),
-        (lambda v: v.update(recipe_id="mojito"), f"visit '{VISIT_ID}': unknown recipe 'mojito'"),
+        (lambda v: v.update(recipe_id="zombie"), f"visit '{VISIT_ID}': unknown recipe 'zombie'"),
         (
             lambda v: v["revealed"].update(favorite_spirits=["lime_juice"]),
             "revealed.favorite_spirits: 'lime_juice' is a juice, not a spirit",

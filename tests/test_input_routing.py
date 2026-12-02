@@ -198,7 +198,7 @@ def test_escape_pauses_and_resumes_and_pause_menu_can_leave(bar):
     assert bar.scene.paused
     bar.frame([key(pygame.K_ESCAPE)], 0)
     assert not bar.scene.paused and bar.scene.field.text == "draft"
-    bar.frame([key(pygame.K_ESCAPE), key(pygame.K_DOWN), key(pygame.K_RETURN)], 0)
+    bar.frame([key(pygame.K_ESCAPE), *[key(pygame.K_DOWN)] * 2, key(pygame.K_RETURN)], 0)
     assert isinstance(bar.scene, MainMenu) and bar.session is None
 
 

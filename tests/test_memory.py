@@ -132,6 +132,7 @@ def test_delete_save_asks_once_more_then_deletes_the_save_and_its_memory(new_app
     click(app, "delete_save")
     assert app.scene.notice == "menu.delete_confirm" and latest_save(app.saves)
     click(app, "settings")  # anything else cancels
+    click(app, "back")
     click(app, "delete_save")
     click(app, "delete_save")
     assert app.scene.notice == "menu.deleted" and latest_save(app.saves) is None

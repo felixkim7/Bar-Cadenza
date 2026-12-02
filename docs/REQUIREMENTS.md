@@ -31,7 +31,7 @@ All implementation requirements initially **not_verified**. R032/R033 include ex
 | R025 | Confirmed visual direction | Characters, props, backgrounds and UI match ART_DIRECTION at gameplay size. | T009, T035, T041 | not_verified |
 | R026 | Layered readable assets | Manifest/anchors/layers/hit regions support movement, expressions and interaction. | T008, T009, T035, T041 | not_verified |
 | R027 | Bilingual interface | All user-facing controls/errors and authored/live/offline dialogue follow save locale. | T003, T018, T023, T025, T038, T043, T046 | not_verified |
-| R028 | Audio | Mixing feedback and room/music sound have independent volume control and device fallback. | T042 | not_verified |
+| R028 | Audio | Mixing feedback and room/music sound have independent volume control and device fallback. | T042 | verified |
 | R029 | Settings/readability | Window scaling, text readability, keyboard focus and feedback work at tested Windows DPI. | T007, T009, T043 | not_verified |
 | R030 | Credential/usage boundary | No keys in repository/build; bounded request usage with explicit budget before live calls. | T024, T025, T026, T045 | not_verified |
 | R031 | Windows release | Build runs outside source cwd with resources and an offline demonstration. | T005, T046 | not_verified |

@@ -30,6 +30,7 @@ from bar_cadenza.ai.client import (
 )
 from bar_cadenza.ai.dialogue import AIError, DialogueRequest
 from bar_cadenza.ai.jobs import JobResult
+from bar_cadenza.app.audio import KINDS, STEPS
 from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import (
@@ -42,7 +43,7 @@ from bar_cadenza.domain.encounter import (
 from bar_cadenza.systems.evaluation import Finding, asked
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
 from bar_cadenza.systems.recipe_book import RecipeBook
-from bar_cadenza.systems.shaking import style
+from bar_cadenza.systems.shaking import MIN_TRAVEL, style
 from bar_cadenza.systems.stirring import DEAD_ZONE, FULL_SPEED
 from bar_cadenza.systems.visit import (
     DROPPED_IN,
@@ -284,6 +285,10 @@ ALCOHOL = ("spirit", "liqueur", "wine")  # ingredient categories
 SPIRIT_AT = (480, COUNTER_Y - 4)
 OTHERS_SPAN = (924, 1056, COUNTER_Y)  # (left x, right x, base y)
 OTHERS_GAP = 4
+# Sound (T042, B028): shaking and stirring are heard while the pointer keeps moving; a press on
+# one of these holds (or a button) clicks.
+MOVING_NS = 200_000_000
+PLATES = ("panel", "chat", "ai", "book", "look", "side")
 
 
 def _toward(value: float, on: bool, dt: int, duration: int) -> float:
@@ -416,6 +421,13 @@ def _turns(t, rotations: float) -> str:
     return t("bar.turn" if n == 1 else "bar.turns", n=n)
 
 
+def _pressed(app: App, buttons: ButtonList, event) -> str | None:
+    """The button activated by this event, if any, with its click (T042)."""
+    if action := buttons.handle(event):
+        app.audio.play("button_clicks")
+    return action
+
+
 def _draw_frame(app: App, screen, title: str, subtitle: str = "", placeholder=False) -> None:
     screen.fill(BALSAMICO)
     text = app.title_font.render(title, True, CHAMPAGNE)
@@ -453,7 +465,7 @@ class MainMenu:
         self.buttons = ButtonList([(a, app.bilingual(f"menu.{a}")) for a in actions], CENTER_X, 190)
 
     def handle(self, event) -> None:
-        action = self.buttons.handle(event)
+        action = _pressed(self.app, self.buttons, event)
         if action and action != "delete_save" and self.notice == "menu.delete_confirm":
             self.notice = None  # another choice: the deletion is not confirmed
         if action == "delete_save":
@@ -468,7 +480,7 @@ class MainMenu:
                 self.app.go(PreShift(self.app))
             self.notice = notice
         elif action == "settings":
-            self.notice = "menu.settings_unavailable"
+            self.app.go(Settings(self.app, self))
         elif action == "playtest_code" and self._checked is None:
             code = (pygame.scrap.get_text() or "").strip()
             if not code or len(code) > MAX_CODE:
@@ -509,7 +521,7 @@ class LanguageSelect:
         self.buttons = ButtonList([*items, ("back", app.bilingual("common.back"))], CENTER_X, 270)
 
     def handle(self, event) -> None:
-        action = self.buttons.handle(event)
+        action = _pressed(self.app, self.buttons, event)
         if action in ("ko", "en"):
             self.app.go(PreShift(self.app, notice=self.app.new_game(action)))
         elif action == "back":
@@ -519,6 +531,77 @@ class LanguageSelect:
         s = self.app.strings
         _draw_frame(self.app, screen, s["ko"]["language.choose"], s["en"]["language.choose"])
         self.buttons.draw(screen, self.app.font)
+
+
+class Settings:
+    """The music, room sound and effects volumes (T042), each on its own row: click or drag
+    along it, or ←/→ with it focused; heard and kept at once. Opened from the main menu or the
+    bar's pause menu, which stays paused; Back or Esc returns there. Both languages, as the main
+    menu's."""
+
+    paused = True
+
+    def __init__(self, app: App, back: MainMenu | Bar) -> None:
+        self.app, self.back = app, back
+        self.held: str | None = None  # the row being dragged along
+        self.buttons = ButtonList([], CENTER_X, 230, height=72)
+        self._label()
+
+    def _label(self) -> None:
+        app = self.app
+        self.buttons.items = [
+            (k, f"{app.bilingual(f'volume.{k}')}   {getattr(app.audio.volumes, k)}/{STEPS}")
+            for k in KINDS
+        ] + [("back", app.bilingual("common.back"))]
+
+    def bars(self) -> dict[str, pygame.Rect]:
+        """Each volume's bar, along the foot of its row."""
+        return {
+            k: pygame.Rect(r.x + 24, r.bottom - 16, r.w - 48, 6)
+            for k, r in zip(KINDS, self.buttons.rects())
+        }
+
+    def handle(self, event) -> None:
+        action = self.buttons.handle(event)
+        esc = event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
+        if action == "back" or esc:
+            self.app.audio.play("button_clicks")
+            self.app.go(self.back)
+            return
+        focus = self.buttons.focus
+        if event.type == pygame.KEYDOWN and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+            if focus < len(KINDS):
+                kind, way = KINDS[focus], 1 if event.key == pygame.K_RIGHT else -1
+                self._set(kind, getattr(self.app.audio.volumes, kind) + way)
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            rows = zip(KINDS, self.buttons.rects())
+            self.held = next((k for k, r in rows if r.collidepoint(event.pos)), None)
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self.held = None
+        elif event.type == pygame.MOUSEMOTION and not event.buttons[0]:
+            self.held = None  # let go outside the window
+        if self.held and event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEMOTION):
+            bar = self.bars()[self.held]
+            self._set(self.held, round((event.pos[0] - bar.x) / bar.w * STEPS))
+
+    def _set(self, kind: str, value: int) -> None:
+        self.app.audio.set_volume(kind, value)
+        self._label()
+        if kind == "sfx":  # the others are playing: hear this one too
+            self.app.audio.play("button_clicks")
+
+    def draw(self, screen) -> None:
+        app = self.app
+        _draw_frame(app, screen, app.bilingual("menu.settings"))
+        self.buttons.draw(screen, app.font)
+        for kind, bar in self.bars().items():
+            pygame.draw.rect(screen, HONEY_GARLIC, bar, border_radius=3)
+            full = pygame.Rect(bar.topleft, (bar.w * getattr(app.audio.volumes, kind) // STEPS, 6))
+            pygame.draw.rect(screen, WHISKEY_SOUR, full, border_radius=3)
+        if not app.audio.on:
+            for i, lang in enumerate(("ko", "en")):
+                text = app.small_font.render(app.strings[lang]["volume.no_device"], True, CHAMPAGNE)
+                screen.blit(text, text.get_rect(midtop=(CENTER_X, 600 + i * 32)))
 
 
 class PreShift:
@@ -568,7 +651,7 @@ class PreShift:
         if key in (pygame.K_f, pygame.K_j) and event.mod & pygame.KMOD_CTRL:
             self.open_book("recipes" if key == pygame.K_f else "guests")
         elif not self.book_open:
-            action = self.buttons.handle(event)
+            action = _pressed(self.app, self.buttons, event)
             if action == "open":
                 self.app.go(Bar(self.app))
             elif action == "journal":
@@ -602,6 +685,7 @@ class PreShift:
                 self.close_book()
             return
         what = hit.removeprefix("book:")
+        self.app.audio.play("button_clicks")
         self.book.press(what)
         if what == "close":
             self.close_book()
@@ -730,7 +814,11 @@ class Bar:
         ]
         top = RECIPE_RECT.bottom + 16
         self.buttons = ButtonList(items, RECIPE_RECT.centerx, top, RECIPE_RECT.width, 36, 6)
-        pause_items = [("resume", t("bar.resume")), ("menu", t("results.main_menu"))]
+        pause_items = [
+            ("resume", t("bar.resume")),
+            ("settings", t("menu.settings")),
+            ("menu", t("results.main_menu")),
+        ]
         self.pause_buttons = ButtonList(pause_items, CENTER_X, 300)
         self.router = InputRouter(self.field, FIELD_RECT, self.buttons, {})
         self.book = BookView(app, RecipeBook(app.catalogue, session.language), self._live)
@@ -800,6 +888,9 @@ class Bar:
         self.card_scroll = 0  # px the recipe card is scrolled down
         self.chat_scroll = 0  # rows the conversation is scrolled back from its newest (T021)
         self._chat_rows = 0  # its rows when last drawn, to keep the view put as lines arrive
+        self.sounding: set[str] = set()  # the sounds going on (T042)
+        self._moved_at, self._moved_ns = self.pointer, self.opened_ns  # the pointer's last move
+        self._heard = self._hearable(self.opened_ns)
         self._sync_field()
         self._sync_holds()
 
@@ -961,6 +1052,9 @@ class Bar:
             return
         kind, value = routed
         visit, now = self.visit, self.app.sim.sim_ns
+        plate = kind == "hold" and value.split(":")[0] in PLATES
+        if kind in ("button", "modal") or plate and value not in ("book:chat", "book:search"):
+            self.app.audio.play("button_clicks")
         if kind in ("hold", "miss") and not value.startswith("book:"):
             self.book.menu = None  # a click anywhere else closes a filter's menu (T018)
         if kind == "send":  # the field sends only while the guest can answer
@@ -1027,6 +1121,8 @@ class Bar:
             self._button(value)
         elif kind == "modal" and value == "resume":
             self.router.close_modal()
+        elif kind == "modal" and value == "settings":  # and back here, still paused
+            self.app.go(Settings(self.app, self))
         elif kind == "modal":  # leaving mid-visit saves nothing; the visit starts over
             self.app.session = None
             self.app.go(MainMenu(self.app))
@@ -1481,6 +1577,7 @@ class Bar:
         if self.swing and self.here and self.visit.shake:
             self.swing.advance(self.shaker_pose(now)[0], now - self._last_ns)
         self._last_ns = now
+        self._sound(now)
         self._sync_field()
         self._sync_holds()
         self._sync_buttons()
@@ -1534,6 +1631,75 @@ class Bar:
             self.turn += near if self.facing > self.turn else -near
             if abs(self.turn - self.facing) < 1e-9:
                 self.turn = self.facing = self.facing % SLOTS
+
+    # --- what is heard (T042, B028) ---
+    def _hearable(self, now: int) -> dict:
+        """What the one-shot sounds follow: each plays as its part of this changes."""
+        visit, falls = self.visit, self.ice_falls(now)
+        kind = self.tip.ice if falls else None
+        # big_ice.wav's knock comes 0.3 s in, about as long as its fall: played as it leaves.
+        fallen = any(f >= (0 if kind == "big" else 1) for f in falls)
+        top = visit.shaker_top if visit else None
+        return {
+            "fridge": self.view == FRIDGE,
+            "counter": {self.spirit, *self.others} - {None},
+            "poured": self.shown,
+            "strained": self.lifted,
+            "strainer": top is not None and top.strainer.progress(now) == 1,
+            "cap": top is not None and top.cap.progress(now) == 1,
+            "glass": visit.glass_id if visit else None,
+            "served": visit is not None and visit.served,
+            "ice": visit.ice if visit else None,
+            "fallen": kind if fallen else None,
+        }
+
+    def _sound(self, now: int) -> None:
+        """Play what changed since the last frame, and say what goes on (`sounding`)."""
+        play, was, new = self.app.audio.play, self._heard, self._hearable(now)
+        self._heard = new
+        changed = {k for k in new if new[k] != was[k]}
+        if "fridge" in changed:
+            play("fridge_open" if new["fridge"] else "fridge_close")
+        if new["counter"] - was["counter"] or "poured" in changed and was["poured"]:
+            play("set_down_bottle")  # fetched to the counter, or back there after a pour
+        back = "strained" in changed and was["strained"] in ("mixing_glass", "blender")
+        if back or "glass" in changed and new["glass"]:
+            play("set_down_glass")
+        for part in ("strainer", "cap"):  # as it lands on the shaker, or comes off
+            if part in changed:
+                play(f"shaker_{part}")
+        if "served" in changed:
+            play("glass_serve")
+        if "ice" in changed and new["ice"] and ICE_TOOL[new["ice"]] == SCOOP:
+            play("scooping_ice")
+        if "fallen" in changed and new["fallen"]:
+            play(f"{new['fallen']}_ice")
+        if math.dist(self.pointer, self._moved_at) >= MIN_TRAVEL:
+            self._moved_at, self._moved_ns = self.pointer, now
+        self.sounding = set() if self.paused or not self.here else self._going(now)
+
+    def _going(self, now: int) -> set[str]:
+        """The sounds of the actions going on."""
+        visit, on = self.visit, set()
+        if visit.pouring and self.tilt > STREAM_FROM:
+            pour = visit.pour
+            if not visit.source:
+                jigger = pour.vessel.vessel_id == "jigger"
+                on.add("pour_to_jigger" if jigger else "bottle_pour")
+            elif pour.poured_ul < pour.held_ul:  # until it runs out
+                on.add("cocktail_pour")
+        if self.tip and not self.tip.ice and tip_motion(now - self.tip.start_ns)[2]:
+            on.add("jigger_pour")
+        if any(self.overflow_running(v, now) for v in VESSELS):
+            on.add("overflow")
+        mixing = visit.shake or visit.stir
+        if mixing and self._moved_ns > mixing.start_ns and now - self._moved_ns < MOVING_NS:
+            iced = bool(visit.vessels["shaker" if visit.shake else visit.stirring].ice_ul)
+            if visit.shake:
+                on.add("shaker_ice" if iced else "shaker_no_ice")
+            elif iced:
+                on.add("ice_stir")
+        return on
 
     def _sync_field(self) -> None:
         """Enter keeps the draft unless the guest can answer now (one turn in flight, D021)."""
@@ -3457,7 +3623,7 @@ class Results:
         self.notice = app.save_game(replace(app.session, shift=app.session.shift + 1))
 
     def handle(self, event) -> None:
-        action = self.buttons.handle(event)
+        action = _pressed(self.app, self.buttons, event)
         if action == "next":
             self.app.session.shift += 1
             self.app.go(PreShift(self.app))

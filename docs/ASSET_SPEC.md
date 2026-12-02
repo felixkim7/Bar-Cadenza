@@ -95,5 +95,8 @@ Bottle selection/highlight, measuring level, pour stream, shaker idle/active, sp
 ## Selective animation
 Allow subtle lamp/rain effects, blink, breathing or small gestures only if they preserve focus and performance. Cache loaded/scaled assets; no disk read or image generation per frame. Reduce ambient motion via settings when implemented.
 
+## Sound (T042, B028)
+WAV or OGG in assets/audio/music (music and room sound) and assets/audio/sfx, any sample rate, named for the action in snake_case; loops should have no silence at either end. Each has a record in the manifest's `sounds`: sound_id, file, kind, optional gain, source, license and approval. Sounds come from the user (D023).
+
 ## Approval checklist
 Readable at normal scale; palette roles respected; same contour family; coherent perspective; matching light direction; clean transparency; correct anchor; working interaction state; no UI or localized text baked into sprites (bottle labels and brands are fine, D026); documented source/license (ChatGPT unless the user says otherwise, D025). Do not claim production approval because an image looks attractive in isolation.

@@ -30,7 +30,7 @@ All tasks start not_started. Follow dependency order; document any safe deferral
 | [T022](T022.md) | P4 | Long visits and conversation after serving | T021 | done |
 | [T023](T023.md) | P4 | Complete localization and journal UI | T022, T011 | done |
 | [T024](T024.md) | P5 | AI interface, context assembly and prompt contracts | T023, T004 | done |
-| [T025](T025.md) | P5 | Initial live provider integration | T024 | in_progress |
+| [T025](T025.md) | P5 | Initial live provider integration | T024 | done |
 | [T026](T026.md) | P5 | AI failures, usage limits and offline recovery | T025 | not_started |
 | [T027](T027.md) | P5 | Evidenced memory and conversation summaries | T026, T011 | not_started |
 | [T028](T028.md) | P5 | Returning customer encounter | T027 | not_started |

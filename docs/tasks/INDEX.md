@@ -45,7 +45,7 @@ All tasks start not_started. Follow dependency order; document any safe deferral
 | [T037](T037.md) | P7 | Story variety and relationship pacing | T036 | not_started (deferred, D041) |
 | [T038](T038.md) | P7 | Optional suggested replies | T037 | not_started (deferred, D041) |
 | [T039](T039.md) | P8 | Catalogue import and validation pipeline | T033, T012 | done |
-| [T040](T040.md) | P8 | Broad catalogue and content integration | T039, T037 | not_started |
+| [T040](T040.md) | P8 | Broad catalogue and content integration | T039, T037 | done |
 | [T041](T041.md) | P8 | Production art and expression integration | T009, T035, T040 | not_started |
 | [T042](T042.md) | P8 | Sound and music integration | T033 | done |
 | [T043](T043.md) | P9 | Settings, readability and interaction polish | T041, T042, T038 | not_started |

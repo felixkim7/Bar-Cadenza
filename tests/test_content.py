@@ -1,6 +1,7 @@
 """T012: the representative catalogue and offline guest load and resolve; new data files need
 no code or screen changes. Counts here are fixtures, not final limits (D014, D015)."""
 
+import csv
 import json
 import re
 import shutil
@@ -14,6 +15,7 @@ from bar_cadenza.app.main import MANIFEST, StartupError, check_art, load_catalog
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Method
 from bar_cadenza.domain.encounter import InvalidOrder, Order
+from bar_cadenza.systems.recipe_book import RecipeBook
 
 ROOT = resource_root()
 GUEST = "margot_hale"
@@ -41,6 +43,17 @@ def test_the_fixture_set_covers_every_method_its_glasses_and_a_house_variant(cat
     assert {r.ice for r in recipes} >= {"mixing_only", "cubes"}
     variants = [r for r in recipes if r.variant_of]
     assert variants and all(catalogue.recipes[v.variant_of].variant_of is None for v in variants)
+
+
+def test_every_recipe_can_be_made_at_the_bar(catalogue):
+    """T040: the user's whole list is in, and each recipe has its ingredients' bottles (or
+    tray), its glass, and steps the game has (build_catalogue turns down any other)."""
+    with (ROOT / "tools/import/recipes.csv").open(encoding="utf-8-sig", newline="") as f:
+        listed = {row["recipe_id"] for row in csv.DictReader(f)}
+    assert listed <= catalogue.recipes.keys()
+    book = RecipeBook(catalogue, "en", level=99)
+    assert [r for r in catalogue.recipes if not book.makeable(r)] == []
+    assert len(catalogue.recipes) == 249 and len(catalogue.characters) == 2  # agreed (D042)
 
 
 def test_the_offline_guest_uses_existing_art_and_states_her_tastes(catalogue):
@@ -90,8 +103,8 @@ def copy_content(tmp_path):
 def test_a_new_content_file_is_picked_up_without_code_changes(tmp_path):
     copy_content(tmp_path)
     gimlet = {
-        "recipe_id": "gimlet",
-        "name": {"en": "Gimlet", "ko": "김렛"},
+        "recipe_id": "test_gimlet",
+        "name": {"en": "Test Gimlet", "ko": "테스트 김렛"},
         "ingredients": [
             {"ingredient_id": "gin", "volume_ul": 60000},
             {"ingredient_id": "lime_juice", "volume_ul": 22500},
@@ -105,7 +118,7 @@ def test_a_new_content_file_is_picked_up_without_code_changes(tmp_path):
     }
     extra = tmp_path / "content/catalog/more_recipes.json"
     extra.write_text(json.dumps({"schema_version": 1, "recipes": [gimlet]}), encoding="utf-8")
-    assert "gimlet" in load_catalogue(tmp_path).recipes
+    assert "test_gimlet" in load_catalogue(tmp_path).recipes
 
 
 def test_bad_content_stops_startup_with_a_dialog_naming_the_file(tmp_path, monkeypatch):

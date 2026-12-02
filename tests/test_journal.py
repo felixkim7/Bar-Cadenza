@@ -25,7 +25,7 @@ from bar_cadenza.scenes.shell import Bar, PreShift
 from bar_cadenza.systems.journal import journal
 from bar_cadenza.systems.visit import REPLY_DELAY_NS, Visit, script_for_shift
 from bar_cadenza.ui.journal import ROWS, VIEW
-from bar_cadenza.ui.recipe_book import BOOK, CONTROLS, GAP
+from bar_cadenza.ui.recipe_book import BOOK, CONTROLS, GAP, fitting
 
 E = pygame.event.Event
 ROOT = resource_root()
@@ -184,9 +184,10 @@ def test_the_journal_opens_fits_and_scrolls(new_app, lang):
     for profile in app.catalogue.characters.values():  # each name whole in its row
         assert f[22].size(getattr(profile.name, lang))[0] <= ROWS.w - 6 - 68
     drinks = [getattr(r.name, lang) for r in app.catalogue.recipes.values()]
-    longest = max(drinks, key=lambda name: f[19].size(name)[0])
+    longest = max(drinks, key=lambda name: f[15].size(name)[0])
     room = VIEW.w - 10 - 8 - 28  # a visit's row: its title over its outcome, each whole
-    assert f[19].size(t("journal.visit_row", n=12, drink=longest))[0] <= room
+    title = t("journal.visit_row", n=12, drink=longest)
+    assert fitting(f, (19, 17, 15), title, room).size(title)[0] <= room
     assert all(f[15].size(t(f"journal.outcome.{o}"))[0] <= room for o in Outcome)
 
     press(app, holds["book:journal:guest:margot_hale"].center)

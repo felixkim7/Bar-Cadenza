@@ -33,6 +33,7 @@ from bar_cadenza.ui.recipe_book import (
     _rows,
     _rule,
     _thumb,
+    fitting,
 )
 
 TOP = CONTROLS.bottom + GAP  # under the hint and the close button
@@ -154,7 +155,8 @@ class JournalPage:
                 )
                 at, room = x + (28 if back else 8), width - 8 - 28
                 top = y + 4 if under else mid - f[19].get_linesize() // 2
-                screen.blit(f[19].render(_fit(f[19], title, room), True, INK), (at, top))
+                font = fitting(f, (19, 17, 15), title, room)
+                screen.blit(font.render(_fit(font, title, room), True, INK), (at, top))
                 if under:
                     below = f[15].render(_fit(f[15], under, room), True, MUTED)
                     screen.blit(below, (at, top + f[19].get_linesize()))

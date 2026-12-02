@@ -3,7 +3,7 @@
 Made by tools/import_catalogue.py; do not edit.
 
 232 rows: 232 accepted, 0 duplicate, 0 unavailable, 0 rejected.
-Accepted and reviewed: 232. Checked only, nothing written.
+Accepted and reviewed: 232. Wrote 232 recipes.
 
 ## Accepted
 

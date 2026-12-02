@@ -13,6 +13,9 @@ calls a network or a provider; no pygame.
    reply is checked before it leaves.
 """
 
+import hashlib
+import re
+import unicodedata
 from collections.abc import Callable, Collection, Sequence
 from typing import Literal, get_args
 
@@ -95,9 +98,17 @@ def keyword_retrieve(
     return [fact for _, fact in ranked[:k]]
 
 
+def _plain(text: str) -> str:
+    """`text` without case or accents, Hangul in whole syllables."""
+    letters = unicodedata.normalize("NFKD", text.casefold())
+    return unicodedata.normalize("NFC", "".join(c for c in letters if not unicodedata.combining(c)))
+
+
 def mentions(text: str, name: str) -> bool:
-    """Whether `text` names `name`, ignoring case, accents, spaces and punctuation."""
-    return fold(name) in fold(text)
+    """Whether `text` names `name`, ignoring case, accents, spaces and punctuation, as words
+    of its own: never inside one ("hobby" is no B&B), though a Korean particle may follow."""
+    letters = r"[\W_]*".join(re.escape(c) for c in _plain(name) if c.isalnum())
+    return re.search(rf"(?<!\w){letters}(?:e?s)?(?![a-z0-9])", _plain(text)) is not None
 
 
 def candidate_recipes(
@@ -108,11 +119,14 @@ def candidate_recipes(
     named: str | None = None,
     similar: str | None = None,
     k: int = MAX_CANDIDATES,
+    seed: str = "",
 ) -> list[RecipeDefinition]:
     """Up to `k` of the `available` recipes (locked ones never leave code), best first: the
     one the guest named, those the bartender's last message names exactly (either language),
     the one most like that message (`similar`, from vector search: exact names come first),
-    then by the guest's tastes. A recipe with something the guest avoids is left out."""
+    then by the guest's tastes, equals in an order of the `seed`'s (one per visit, so the same
+    few of a big catalogue are not offered every time). A recipe with something the guest
+    avoids is left out."""
     avoid = set(tastes.avoid)
 
     def used(r: RecipeDefinition) -> set[str]:
@@ -126,7 +140,8 @@ def candidate_recipes(
             - 3 * len(flavors & set(tastes.dislikes))
         )
         said_it = any(mentions(said, n) for n in (r.name.en, r.name.ko))
-        return (r.recipe_id != named, not said_it, r.recipe_id != similar, -taste, r.recipe_id)
+        tie = hashlib.sha256(f"{seed}:{r.recipe_id}".encode()).digest()
+        return (r.recipe_id != named, not said_it, r.recipe_id != similar, -taste, tie)
 
     pool = [catalogue.recipes[rid] for rid in available]
     return sorted((r for r in pool if not used(r) & avoid), key=rank)[:k]
@@ -173,7 +188,10 @@ def assemble(
     facts = {f.fact_id: f for f in retrieve(said, lang, pool, MAX_FACTS) if f.fact_id in allowed}
     order = request.order_recipe_id
     similar = match(said, lang, recipes) if match and said.strip() else None
-    recipes = candidate_recipes(catalogue, recipes, guest.preferences, said, order, similar)
+    visit_seed = f"{request.save_id}:{request.encounter_id}"
+    recipes = candidate_recipes(
+        catalogue, recipes, guest.preferences, said, order, similar, seed=visit_seed
+    )
     return DialogueContext(
         language=lang,
         guest=Profile(

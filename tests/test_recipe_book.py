@@ -8,11 +8,12 @@ import itertools
 
 import pygame
 import pytest
+from conftest import house
 
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import Bar
 from bar_cadenza.systems.recipe_book import GROUPS, RecipeBook, fold, initials
-from bar_cadenza.ui.recipe_book import BOOK, NAME_W, TAG_W, TITLES
+from bar_cadenza.ui.recipe_book import BOOK, NAME_W, TAG_W, TITLES, fitting
 
 S = 1_000_000_000
 E = pygame.event.Event
@@ -23,8 +24,15 @@ UNLOCKED = {  # at level 1
 
 
 @pytest.fixture
-def book(new_app):
-    return RecipeBook(new_app.catalogue, "en")
+def house_app(new_app):
+    """The game with the house recipes only, so what a search finds can be listed here."""
+    new_app.catalogue = house(new_app.catalogue)
+    return new_app
+
+
+@pytest.fixture
+def book(house_app):
+    return RecipeBook(house_app.catalogue, "en")
 
 
 def test_found_by_either_language_or_an_ingredient_as_typed(book):
@@ -121,8 +129,8 @@ def choose(app, rid):
     assert app.scene.book.selected == rid
 
 
-def test_typing_in_the_book_keeps_the_chat_draft_and_time_going(new_app):
-    app = new_app
+def test_typing_in_the_book_keeps_the_chat_draft_and_time_going(house_app):
+    app = house_app
     bar = open_bar(app)
     app.frame([E(pygame.TEXTINPUT, text="Hi")], 0)
     key(app, pygame.K_RETURN)  # said: the guest answers after a moment
@@ -184,8 +192,8 @@ def test_only_an_unlocked_recipe_is_pinned_and_only_before_the_drink(new_app):
     assert bar.why_not("daiquiri") == app.t("bar.recipe_locked")
 
 
-def test_dropdowns_filter_as_checked_and_close_when_left(new_app):
-    app = new_app
+def test_dropdowns_filter_as_checked_and_close_when_left(house_app):
+    app = house_app
     bar = open_bar(app)
     key(app, pygame.K_f, pygame.KMOD_CTRL)
     book = bar.book
@@ -256,7 +264,8 @@ def test_the_book_fits_in_both_languages(new_app, lang):
         assert not ra.colliderect(rb), (a, b)
     view, t = bar.book, app.t
     for rid in app.catalogue.recipes:  # each name whole beside its tag in the list
-        assert view.f[22].size(view.book.name(rid))[0] <= NAME_W, rid
+        name = view.book.name(rid)
+        assert fitting(view.f, (22, 19, 17, 15), name, NAME_W).size(name)[0] <= NAME_W, rid
         assert view.f[15].size(t("book.level", level=9))[0] + 19 <= TAG_W
     for group in GROUPS:  # each dropdown's name whole; its menu in the book, options apart
         head = holds[f"book:drop:{group}"]

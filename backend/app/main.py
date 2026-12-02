@@ -1,15 +1,16 @@
 """The Render backend's HTTP API (T025; D036; docs/RENDER_SETUP.md, handoff sections 7-9).
 
 - GET /healthz: alive; no provider call, no secrets.
-- GET /readyz: whether dialogue can be served as configured; live dialogue needs the key and
-  a knowledge artifact made for this deployment (otherwise 503, never ungrounded replies).
+- GET /readyz: whether dialogue can be served as configured; live dialogue needs the key, a
+  knowledge artifact made for this deployment and a price for each model (otherwise 503,
+  never ungrounded or unpriced replies).
 - POST /v1/dialogue: one guest reply (bar_cadenza.ai.server.handle), for the developer token
   (DEV_TOKEN) only.
 
 With LIVE_AI_ENABLED off (the default) the guests' authored lines answer through the mock: no
-paid call at all. On, the OpenAI model answers with vector retrieval, at most
-DAILY_REQUEST_CAP requests a UTC day (default 0: none) and MAX_CONCURRENT at once. Logs hold
-status codes and token counts, never dialogue.
+paid call at all. On, the OpenAI model answers with vector retrieval, spending at most
+DAILY_BUDGET_USD a UTC day (default 0: nothing) with MAX_CONCURRENT requests at once. Logs
+hold status codes, token counts and the day's spending, never dialogue.
 
 ponytail: the allowance lives in process memory and restarts with the process (a free service
 sleeps after 15 idle minutes), so it bounds a day only while awake; T026 moves quotas and the
@@ -33,7 +34,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app import load_catalogue
 from app.knowledge import ARTIFACT, ArtifactError, Knowledge, read
-from app.provider import embedder, generator
+from app.provider import PRICES, embedder, generator, metered, worst_case
 from bar_cadenza.ai.dialogue import DialogueContext, ErrorCode, ErrorResponse
 from bar_cadenza.ai.mock import MockGuest
 from bar_cadenza.ai.server import MAX_BODY, PROMPT_VERSION, STATUS, handle
@@ -43,28 +44,41 @@ log = logging.getLogger("bar_cadenza.backend")
 
 
 class Allowance:
-    """Paid dialogue requests: at most `daily` a UTC day and `at_once` together. A request
-    counts when it starts, whatever happens after (conservative)."""
+    """Paid spending, in USD a UTC day, and requests at once. A request reserves the most it
+    can cost before any paid call (`take`); afterwards the reservation becomes what OpenAI
+    billed, or stays whole when that is not known (`settle`, conservative). So the day's
+    spending never passes `daily_usd`."""
 
-    def __init__(self, daily: int, at_once: int, today: Callable[[], date] | None = None):
-        self.daily, self.today = daily, today or (lambda: datetime.now(UTC).date())
-        self.day, self.used = None, 0
+    def __init__(
+        self,
+        daily_usd: float,
+        reserve_usd: float,
+        at_once: int,
+        today: Callable[[], date] | None = None,
+    ):
+        self.daily, self.reserve = daily_usd, reserve_usd
+        self.today = today or (lambda: datetime.now(UTC).date())
+        self.day, self.spent = None, 0.0
         self._lock = threading.Lock()
         self._slots = threading.BoundedSemaphore(max(at_once, 1))
 
     def take(self) -> ErrorCode | None:
-        """None if a request may go ahead (call `release` after); else why not."""
+        """None if a request may go ahead (call `settle` after); else why not."""
         with self._lock:
             if self.day != (today := self.today()):
-                self.day, self.used = today, 0
-            if self.used >= self.daily:
+                self.day, self.spent = today, 0.0
+            if self.spent + self.reserve > self.daily:
                 return ErrorCode.BUDGET_EXHAUSTED
             if not self._slots.acquire(blocking=False):
                 return ErrorCode.RATE_LIMITED
-            self.used += 1
+            self.spent += self.reserve
         return None
 
-    def release(self) -> None:
+    def settle(self, billed: float | None) -> None:
+        """The request is over: `billed` USD, or None if unknown (the reservation stays)."""
+        with self._lock:
+            if billed is not None:
+                self.spent = max(0.0, self.spent - self.reserve + billed)
         self._slots.release()
 
 
@@ -86,35 +100,48 @@ def create_app(
     live = env.get("LIVE_AI_ENABLED", "").strip().lower() == "true"
     token = env.get("DEV_TOKEN", "").strip()
     key = env.get("OPENAI_API_KEY", "").strip()
-    allowance = Allowance(
-        int(env.get("DAILY_REQUEST_CAP", "0")), int(env.get("MAX_CONCURRENT", "2"))
-    )
-    index = "ok"
+    llm = env.get("LLM_MODEL", "gpt-6.1-terra")
+    embedding = env.get("EMBEDDING_MODEL", "text-embedding-3-small")
+    max_output_tokens = int(env.get("MAX_OUTPUT_TOKENS", "1000"))
+    budget = float(env.get("DAILY_BUDGET_USD", "0"))
+    index = pricing = "ok"
     try:
-        checked = read(artifact, catalogue, env.get("EMBEDDING_MODEL", "text-embedding-3-small"))
+        checked = read(artifact, catalogue, embedding)
     except ArtifactError as exc:
         checked, index = None, str(exc)
-    knowledge = generate = None
-    if live and checked and (key or client):
+    if unpriced := [m for m in (llm, embedding) if m not in PRICES]:
+        pricing = f"no price for {', '.join(unpriced)} (app/provider.py PRICES)"
+    knowledge = generate = allowance = None
+    if live and checked and not unpriced and (key or client):
         if client is None:
             from openai import OpenAI
 
             client = OpenAI(api_key=key, timeout=30, max_retries=0)
-        model = env.get("EMBEDDING_MODEL", "text-embedding-3-small")
-        knowledge = Knowledge(checked, embedder(client, model))
-        generate = generator(
-            client,
-            env.get("LLM_MODEL", "gpt-6.1-terra"),
-            env.get("LLM_REASONING_EFFORT", "low"),
-            int(env.get("MAX_OUTPUT_TOKENS", "1000")),
-        )
+        knowledge = Knowledge(checked, embedder(client, embedding))
+        effort = env.get("LLM_REASONING_EFFORT", "low")
+        generate = generator(client, llm, effort, max_output_tokens)
+        reserve = worst_case(llm, embedding, max_output_tokens)
+        allowance = Allowance(budget, reserve, int(env.get("MAX_CONCURRENT", "2")))
     mock = MockGuest(catalogue)
 
     def mock_generate(context: DialogueContext) -> str:
         return mock.reply(context).model_dump_json()
 
+    def live_reply(body: bytes) -> tuple[tuple[int, bytes], float]:
+        return metered(
+            lambda: handle(
+                body,
+                catalogue,
+                CONTENT_VERSION,
+                generate,
+                "live",
+                knowledge.retrieve,
+                knowledge.match,
+            )
+        )
+
     ready = not live or generate is not None
-    log.info("dialogue %s; knowledge %s", "live" if live else "mock", index)
+    log.info("dialogue %s; knowledge %s; pricing %s", "live" if live else "mock", index, pricing)
     app = FastAPI(title="Bar Cadenza AI", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.get("/healthz")
@@ -127,6 +154,7 @@ def create_app(
             "ready": ready,
             "mode": "live" if live else "mock",
             "knowledge": index,
+            "pricing": pricing,
             "content_version": CONTENT_VERSION,
             "prompt_version": PROMPT_VERSION,
         }
@@ -146,25 +174,25 @@ def create_app(
             status, answer = await run_in_threadpool(
                 handle, body, catalogue, CONTENT_VERSION, mock_generate, "mock"
             )
-        elif generate is None:
+            log.info("dialogue answered %d", status)
+            return _answer(status, answer)
+        if generate is None:
             return _error(ErrorCode.PROVIDER_UNAVAILABLE)  # not ready: see /readyz
-        elif why := allowance.take():
+        if why := allowance.take():
             return _error(why)
-        else:
-            try:
-                status, answer = await run_in_threadpool(
-                    handle,
-                    body,
-                    catalogue,
-                    CONTENT_VERSION,
-                    generate,
-                    "live",
-                    knowledge.retrieve,
-                    knowledge.match,
-                )
-            finally:
-                allowance.release()
-        log.info("dialogue answered %d", status)
+        billed = None  # unknown unless the request ends normally
+        try:
+            (status, answer), billed = await run_in_threadpool(live_reply, body)
+        finally:
+            # A provider failure (503) may have been billed without a usage report.
+            allowance.settle(None if billed is None or status == 503 else billed)
+        log.info(
+            "dialogue answered %d; billed $%.4f; today $%.4f of $%.2f",
+            status,
+            billed,
+            allowance.spent,
+            allowance.daily,
+        )
         return _answer(status, answer)
 
     return app

@@ -10,12 +10,14 @@ import os
 import sys
 import time
 import uuid
+from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
 
 import pygame
 from dotenv import load_dotenv
 
-from bar_cadenza.ai.client import LIVE_TIMEOUT_S, provider_for
+from bar_cadenza.ai.client import LIVE_TIMEOUT_S, live_url, provider_for
 from bar_cadenza.ai.jobs import JobRunner
 from bar_cadenza.app.assets import AssetError, AssetStore, Manifest, load_manifest
 from bar_cadenza.app.clock import NS_PER_S, SimClock
@@ -142,6 +144,9 @@ class App:
         self.saves, self.save_path = saves, None
         self.runner: JobRunner | None = None  # dialogue from the AI service; None: the scripts
         self.ai_notice: str | None = None  # why live dialogue is off although asked for
+        self.ai_state: str | None = None  # the AI service: connecting, ready or unreachable
+        self.ai_url: str | None = None  # live dialogue asked for: the backend (T026)
+        self.code_wanted = False  # live dialogue asked for without the developer's token
         self.running = True
         self.scene = MainMenu(self)
 
@@ -205,6 +210,26 @@ class App:
         ko, en = self.strings["ko"][key], self.strings["en"][key]
         return ko if ko == en else f"{ko} · {en}"
 
+    def connect(self, env: Mapping[str, str] = os.environ) -> None:
+        """Start dialogue as the settings ask (again once a playtest code is pasted, T026):
+        the runner, and the AI service's state. A runner from before is stopped."""
+        if self.runner is not None:
+            self.runner.shutdown()
+        self.ai_url = live_url(env)
+        token = env.get("BAR_CADENZA_AI_TOKEN", "").strip()
+        self.code_wanted = self.ai_url is not None and not token
+        # ponytail: the checking thread sets ai_state; the frame loop only reads it.
+        report = partial(setattr, self, "ai_state")
+        provider, self.ai_notice = provider_for(env, self.catalogue, report)
+        self.runner = JobRunner(provider, timeout_s=LIVE_TIMEOUT_S) if provider else None
+
+    def go_offline(self, notice: str = "ai.offline") -> None:
+        """Live dialogue off for the rest of the session (T026): the guests speak from their
+        scripts, and the runner's workers stop."""
+        if self.runner is not None:
+            self.runner.shutdown()
+        self.runner, self.ai_notice, self.ai_state = None, notice, None
+
     def go(self, scene) -> None:
         self.scene = scene
 
@@ -257,9 +282,7 @@ def run(max_seconds: float | None = None) -> int:
         pygame.key.set_repeat(500, 33)  # held keys repeat like Windows (D021)
         app = App(screen, strings, root, manifest, catalogue, user_data_dir() / "saves")
         load_dotenv(root / ".env")  # the developer's settings; never bundled (.gitignore)
-        provider, app.ai_notice = provider_for(os.environ, catalogue)
-        if provider is not None:
-            app.runner = JobRunner(provider, timeout_s=LIVE_TIMEOUT_S)
+        app.connect()
         for asset in manifest.assets:  # load and scale once, before the clock starts
             app.assets.image(asset.asset_id)
             app.assets.image(asset.asset_id, 2)  # the zoomed pour view (T014)

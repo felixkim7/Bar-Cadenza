@@ -1,23 +1,25 @@
 # Render setup: the AI backend
 
-How to put the Bar Cadenza AI backend (T025, D036) on a free Render web service and point the game at it. The service runs `backend/` (FastAPI), holds the OpenAI key, and answers `POST /v1/dialogue`. Players' memories stay in their local saves; nothing about a conversation is stored on Render.
+How to put the Bar Cadenza AI backend (T025, T026; D036, D038) on a free Render web service, keep it awake, give testers playtest codes, and point the game at it. The service runs `backend/` (FastAPI), holds the OpenAI key, and answers `POST /v1/dialogue`. Players' memories stay in their local saves; nothing about a conversation is stored on Render.
 
 Checked against Render's documentation on 2026-12-02. Dashboard labels may differ slightly from the ones here.
 
 ## What it costs
 
-- **Render:** the free plan (0.1 CPU, 512 MB RAM, 750 instance hours a month per workspace). The service sleeps after 15 minutes without requests, and the next request takes about a minute to wake it. The game waits up to 90 seconds, shows that the guest is thinking, then falls back to the script.
+- **Render:** the free plan (0.1 CPU, 512 MB RAM, 750 instance hours a month per workspace). The service sleeps after 15 minutes without requests, and the next request takes about a minute to wake it. An outside pinger keeps it awake (section 3b), which uses about 720-744 of the 750 hours a month: fine while it is the workspace's only free service. After a deploy or a restart the game shows "Connecting to the AI service…" and waits up to 90 seconds for a reply.
 - **OpenAI:** billed per token, separately from Render.
   - With the defaults (`gpt-6.1-terra` at $1 input and $5 output per million tokens, at most 1 000 output tokens), a guest reply measured about $0.002 (2026-12-02, in both languages).
   - Each reply also pays for one small query embedding, a tiny fraction of that.
   - Building the knowledge index once is about 10 000 embedding tokens.
   - `DAILY_BUDGET_USD` caps the spending a UTC day (the developer's choice: $5). Each request first reserves the most it could cost, about $0.045, and is then charged what OpenAI billed. So $5 is roughly 2 500 replies a day at the measured cost, and never fewer than about 110.
+  - `TESTER_DAILY_USD` caps each playtest code's share of that a UTC day (the developer's choice: $1, about 500 replies). Your own `DEV_TOKEN` has only the day's budget.
+  - A Retry of a reply the backend already made, within 10 minutes, costs nothing (section 7).
 - **Nothing is paid** while `LIVE_AI_ENABLED` is `false`. In that mode the backend answers with the guests' authored lines through the mock.
 
 ## 1. OpenAI: a project, a key and a budget limit
 
 1. In the OpenAI platform, create a project for Bar Cadenza and an API key in it.
-2. Set a monthly budget limit on that project. Until T026 adds durable limits, the backend's daily budget is counted in memory and starts again whenever the service restarts or wakes, so this budget limit is the real backstop.
+2. Set a monthly budget limit on that project. The backend counts the daily budget in memory (D038), so it starts again whenever the service restarts (a deploy, or Render's own restart); this budget limit is the real backstop.
 3. Make sure the project can use `gpt-6.1-terra` and `text-embedding-3-small`.
 
 Never paste the key into chat, an issue, a commit or a screenshot. It goes in two places only: your local `.env` and Render's Environment settings.
@@ -60,6 +62,15 @@ Steps:
 4. Apply. The first build installs the backend's dependencies, which takes a few minutes. It is healthy once `/readyz` answers 200.
 5. Open `https://<your-service>.onrender.com/readyz`. Expect `"ready": true, "mode": "mock"` and `"knowledge": "ok"`. If `knowledge` names a problem, see section 6.
 
+## 3b. Keep it awake (D038)
+
+The free service sleeps after 15 idle minutes, and a restart forgets the day's spending. A free pinging site (for example cron-job.org or UptimeRobot) keeps it awake:
+
+1. Create a monitor that sends `GET https://<your-service>.onrender.com/healthz` every 10 minutes.
+2. `/healthz` makes no paid call and touches nothing; the pinger needs no token.
+
+This overrides the handoff's "no keep-alive" rule at the developer's choice (D038). A deploy still restarts the service and starts the day's count again.
+
 ## 4. Point the game at it
 
 1. In the service's **Environment** page, reveal `DEV_TOKEN` and copy it.
@@ -71,9 +82,9 @@ Steps:
    BAR_CADENZA_AI_TOKEN=<the DEV_TOKEN value>
    ```
 
-3. Start the game (`uv run python -m bar_cadenza`) and talk to the guest. While the backend is in mock mode the guest answers with the authored lines, now through the backend. A cold start shows "… is thinking" for up to a minute.
+3. Start the game (`uv run python -m bar_cadenza`) and talk to the guest. While the backend is in mock mode the guest answers with the authored lines, now through the backend. While the service starts, the bar shows "Connecting to the AI service…".
 
-The token is yours alone. Anyone holding it can make the backend call OpenAI within the daily budget, so it is not handed to testers before T026 (playtest codes). To replace it, generate a new value for `DEV_TOKEN` in the Environment page and update `.env`.
+The token is yours alone. Anyone holding it can make the backend call OpenAI within the whole daily budget, so testers get playtest codes instead (section 7). To replace it, generate a new value for `DEV_TOKEN` in the Environment page and update `.env`.
 
 ## 5. Turn on live dialogue
 
@@ -83,33 +94,53 @@ The token is yours alone. Anyone holding it can make the backend call OpenAI wit
 
 To stop paid calls at once, set `LIVE_AI_ENABLED` to `false` or `DAILY_BUDGET_USD` to `0`.
 
-**Where to change a setting.** Change `LIVE_AI_ENABLED`, `DAILY_BUDGET_USD` and `OPENAI_API_KEY` in the Dashboard. They are `sync: false`, so a Blueprint sync never touches them; for the same reason, a `sync: false` variable added to `render.yaml` after the service exists must be added by hand in the Dashboard. Change every other variable (the models, `MAX_OUTPUT_TOKENS`, `MAX_CONCURRENT`) in `render.yaml` and push: the next sync overwrites a Dashboard edit to them.
+**Where to change a setting.** Change `LIVE_AI_ENABLED`, `DAILY_BUDGET_USD`, `PLAYTEST_CODES` and `OPENAI_API_KEY` in the Dashboard. They are `sync: false`, so a Blueprint sync never touches them; for the same reason, a `sync: false` variable added to `render.yaml` after the service exists must be added by hand in the Dashboard. Change every other variable (the models, `MAX_OUTPUT_TOKENS`, `MAX_CONCURRENT`, `TESTER_DAILY_USD`) in `render.yaml` and push: the next sync overwrites a Dashboard edit to them.
 
 A model without a price in `backend/app/provider.py` (`PRICES`) keeps live dialogue off, and `/readyz` names it under `pricing`. Add its price from OpenAI's pricing page before switching models.
 
 ## 6. When something is wrong
+
+When a reply fails for a passing reason, the bar shows why in the conversation, in the save's language, and the guest waits while time goes on. The player chooses **Retry** (the same request again), **Let the script answer**, or **Play offline** for the rest of the session. Nothing is sent again on its own. For a lasting reason (marked *off* below) live dialogue turns off for the session, the bar says why, and the guests speak from their scripts. The log holds only the code or error type.
 
 | What you see | Why | What to do |
 |---|---|---|
 | `/readyz` 503, `knowledge`: `cannot read index.json` | the index was not built or not committed | section 2 |
 | `knowledge`: `stale: the content changed` | a fact or recipe changed after the index was built | rebuild (section 2), commit, push |
 | `knowledge`: `made for another model` | `EMBEDDING_MODEL` differs from the index's | rebuild with the same model |
-| In the game: "The AI service didn't answer…" and the log says `UNAUTHORIZED` | `BAR_CADENZA_AI_TOKEN` is not the service's `DEV_TOKEN` | copy it again (section 4) |
+| *off*: "The AI service didn't accept this game…", log `UNAUTHORIZED` | `BAR_CADENZA_AI_TOKEN` is not the service's `DEV_TOKEN`, or a playtest code expired or was removed | copy the token again (section 4), or give the tester a new code (section 7) |
 | `/readyz` 503, `pricing`: `no price for …` | a model in the settings has no entry in `PRICES` | add its price (section 5) or use a priced model |
-| `BUDGET_EXHAUSTED` | the day's budget is used, or `DAILY_BUDGET_USD` is 0 or missing | raise `DAILY_BUDGET_USD` in the Dashboard, or wait for the next UTC day |
-| `RATE_LIMITED` | more than `MAX_CONCURRENT` replies at once | wait a moment |
-| `PROVIDER_UNAVAILABLE` | OpenAI failed, refused, or cut off the reply; or live mode is on but not ready | check the service's Logs and `/readyz` |
-| `timeout` | the service took over 90 s (a slow cold start) | send again; the next reply is fast |
-| "Live dialogue isn't set up…" at the bar | mode `live` without an https URL and a token | section 4 |
+| *off*: "Today's AI allowance is used up…", log `BUDGET_EXHAUSTED` | the day's budget or this tester's allowance is used, or `DAILY_BUDGET_USD` is 0 or missing | raise the setting, or wait for the next UTC day (09:00 in Korea) |
+| *off*: "…different versions…", log `CONTENT_VERSION_MISMATCH` | the game and the deployed backend are from different content versions | deploy the same commit, or update the game |
+| `RATE_LIMITED` | more than `MAX_CONCURRENT` replies at once | Retry in a moment |
+| `PROVIDER_UNAVAILABLE` | OpenAI failed, refused, or cut off the reply; or live mode is on but not ready | Retry; if it keeps failing, check the service's Logs and `/readyz` |
+| `timeout` | no reply within 90 s (a slow start after a deploy) | Retry: a reply made meanwhile comes back at no cost |
+| "Live dialogue isn't set up…" at the bar | mode `live` without an https URL | section 4 |
+| "Live dialogue needs a playtest code…" | mode `live` with a URL but no token and no code pasted | Paste code in the main menu (section 7) |
 
-In every one of these cases the guest answers with the script's next line and the conversation goes on.
+## 7. Playtest codes
 
-## Limits until T026
+Each tester gets their own code. The backend keeps only its SHA-256 in `PLAYTEST_CODES`, with a label naming the tester and the last UTC day it works; each code spends at most `TESTER_DAILY_USD` a day, within the day's budget.
 
-- The daily budget and the concurrency limit live in the process's memory and start again when it restarts or wakes. Durable quotas, budget reservations and playtest codes come with T026 (O013). Until then the endpoint is for the developer only.
-- A reply lost in a restart is not recovered. The game falls back to the script.
+1. Make a code (no paid call, nothing stored):
+
+   ```
+   cd backend
+   uv run python -m app.access alice --days 14
+   ```
+
+   It prints the code for the tester and an entry such as `alice:2026-12-16:9f2c…`.
+2. In the Environment page, add the entry to `PLAYTEST_CODES` (entries separated by commas) and save. Saving restarts the service, which starts the day's count again.
+3. Send the tester the code. In the game, with `BAR_CADENZA_AI_MODE=live` and `BAR_CADENZA_AI_URL` set but no token, they copy it and press **Paste code** in the main menu. The game checks it with `GET /v1/auth`, keeps it in Windows Credential Manager ("Bar Cadenza"), and talks live.
+4. To revoke a code, delete its entry. To extend one, make a new code.
+
+The code is printed once and kept nowhere else: if it is lost, make a new one. A code works on any number of computers until it expires or is removed; there is nothing to count its uses (D038). A request the game sends again (Retry) with the same ID and body gets the reply the backend already made, for 10 minutes and only from that tester's own requests.
+
+## Limits
+
+- The daily budget, each tester's allowance, the concurrency limit and the replies kept for a Retry live in the process's memory and start again when it restarts (D038). The pinger keeps it from sleeping, but a deploy or a restart by Render still starts the day's count again; the OpenAI project's budget limit is the backstop.
+- A reply lost in a restart is not recovered: a Retry after that asks again (a new paid call, only on the player's choice).
 - The free service may restart at any time. The index is rebuilt in memory from `index.json` at each start with no paid call.
 
 ## Privacy
 
-During live play the game sends the backend the guest's last 12 lines, what has been told, the drink and the recipes the bartender can make, over HTTPS. The backend sends the model the bounded context described in docs/RAG_DESIGN.md with `store=false`; OpenAI's own retention policy still applies. Render's logs hold status codes and token counts only. Memories stay in the local save.
+During live play the game sends the backend the guest's last 12 lines, what has been told, the drink and the recipes the bartender can make, over HTTPS. The backend sends the model the bounded context described in docs/RAG_DESIGN.md with `store=false`; OpenAI's own retention policy still applies. Render's logs hold status codes, testers' labels, token counts and spending only. The playtest code itself is never logged, and on the player's computer it is kept only in Windows Credential Manager, never in a save. Memories stay in the local save.

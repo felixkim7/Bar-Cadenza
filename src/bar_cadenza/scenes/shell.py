@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import math
 import random
+import threading
 from collections import Counter
 from dataclasses import replace
 from functools import lru_cache
@@ -18,8 +19,16 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import pygame
 
-from bar_cadenza.ai.client import accept, build_request
-from bar_cadenza.ai.dialogue import AIError
+from bar_cadenza.ai.client import (
+    FINAL,
+    LASTING,
+    accept,
+    build_request,
+    check_code,
+    reason,
+    save_code,
+)
+from bar_cadenza.ai.dialogue import AIError, DialogueRequest
 from bar_cadenza.ai.jobs import JobResult
 from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.domain.catalogue import Technique
@@ -166,6 +175,8 @@ LOOK_DOWN = pygame.Rect(CENTER_X - 14, 586, 28, 16)  # the counter: tilt down (o
 LOOK_UP = pygame.Rect(CENTER_X - 14, 4, 28, 16)  # the work station: back up (or the ↑ key)
 UP_SHIFT = 22  # the status plates sit this much lower at the work station, under LOOK_UP
 PANELS = ("transcript", "recipe", "field")
+AI_CHOICES = ("retry", "script", "offline")  # after a failed reply (T026), top to bottom
+MAX_CODE = 64  # characters of a pasted playtest code
 ARROW = 22  # px: a panel's shrink/expand arrow, in its top-right corner
 TAB_W = ARROW + 16  # the conversation and recipe card shrink sideways to a tab this wide
 # Ice (T017, D031). The ice well's compartments at the work station, in its scene, measured
@@ -426,12 +437,18 @@ def _draw_notice(app: App, screen, key: str | None) -> None:
 
 
 class MainMenu:
-    """Shown before any language is chosen, so labels are bilingual."""
+    """Shown before any language is chosen, so labels are bilingual. With live dialogue asked
+    for and no developer token, Paste code checks the playtest code on the clipboard with the
+    AI service in the background (T026); once taken, it is kept on this computer (Windows
+    Credential Manager) and live dialogue starts."""
 
     def __init__(self, app: App) -> None:
         self.app = app
         self.notice: str | None = None
-        actions = ("new_game", "continue", "settings", "quit")
+        self._checked: list[tuple[str, str]] | None = None  # filled by the code check's thread
+        actions = ["new_game", "continue", "settings", "quit"]
+        if app.code_wanted:
+            actions.insert(2, "playtest_code")
         self.buttons = ButtonList([(a, app.bilingual(f"menu.{a}")) for a in actions], CENTER_X, 250)
 
     def handle(self, event) -> None:
@@ -444,8 +461,27 @@ class MainMenu:
             self.notice = notice
         elif action == "settings":
             self.notice = "menu.settings_unavailable"
+        elif action == "playtest_code" and self._checked is None:
+            code = (pygame.scrap.get_text() or "").strip()
+            if not code or len(code) > MAX_CODE:
+                self.notice = "menu.code_empty"
+                return
+            self.notice, self._checked, url = "menu.code_checking", [], self.app.ai_url
+            found = self._checked  # ponytail: the thread appends once; update() reads it
+            threading.Thread(
+                target=lambda: found.append((code, check_code(url, code))), daemon=True
+            ).start()
         elif action == "quit":
             self.app.running = False
+
+    def update(self) -> None:
+        if self._checked:  # the code check's answer
+            (code, answer), self._checked = self._checked[0], None
+            if answer == "ok" and not save_code(code):
+                answer = "unsaved"
+            if answer == "ok":
+                self.app.connect()  # reads the saved code
+            self.notice = f"menu.code_{answer}"
 
     def draw(self, screen) -> None:
         _draw_frame(self.app, screen, self.app.strings["en"]["app.title"])
@@ -455,7 +491,7 @@ class MainMenu:
                 text = self.app.small_font.render(
                     self.app.strings[lang][self.notice], True, CHAMPAGNE
                 )
-                screen.blit(text, text.get_rect(midtop=(CENTER_X, 560 + i * 32)))
+                screen.blit(text, text.get_rect(midtop=(CENTER_X, 600 + i * 32)))
 
 
 class LanguageSelect:
@@ -636,6 +672,7 @@ class Bar:
             else Visit(app.catalogue, script, session.shift, session.language, app.sim.sim_ns)
         )
         self.save_id = app.save_id() if app.runner and self.visit else None  # for AI requests
+        self.failed: tuple[DialogueRequest, int, str] | None = None  # a reply that failed (T026)
         if app.runner and self.visit:  # a reply to an earlier, abandoned visit never lands here
             app.runner.cancel_encounter(self.visit.encounter.encounter_id)
         self.field = TextField()
@@ -934,6 +971,8 @@ class Bar:
             self.shrunk ^= {value.removeprefix("panel:")}
         elif kind == "hold" and value == "chat:latest":  # back to the newest line (T021)
             self.chat_scroll = 0
+        elif kind == "hold" and value.startswith("ai:"):  # after a failed reply (T026)
+            self._choose(value.removeprefix("ai:"))
         elif kind == "hold" and value.startswith("book:"):
             self._book_press(value.removeprefix("book:"))
         elif kind == "hold" and value == "look":
@@ -1342,13 +1381,13 @@ class Bar:
             self.tip = self.swing = self._shaker_back = self._blend_press = None  # all still
             self._overflow.clear()
 
-    def _ask(self, revision: int, now: int) -> None:
-        """Send the player's message to the AI service in the background (T025); if the
-        runner cannot take it, the script answers."""
-        request = build_request(self.visit, now, self.save_id)
+    def _ask(self, revision: int, now: int, request: DialogueRequest | None = None) -> None:
+        """Send the player's message to the AI service in the background (T025); a Retry
+        sends the same `request` again (T026)."""
+        request = request or build_request(self.visit, now, self.save_id)
         eid = self.visit.encounter.encounter_id
         if self.app.runner.submit(eid, revision, "dialogue", request) is None:
-            self._answered(JobResult(None, None, "busy"), revision, now)
+            self._failed(request, revision, now, "busy")
 
     def _revision(self, encounter_id: str) -> int | None:
         """The live revision of the guest at the bar, for the runner's stale check."""
@@ -1356,19 +1395,51 @@ class Bar:
         return self.visit.encounter.revision if here else None
 
     def _answered(self, result: JobResult, revision: int, now: int) -> None:
-        """Apply the AI's reply if it answers this message and keeps to the contract; else a
-        notice, and the script's next line. Only the error's code or type is logged, never
-        the conversation."""
-        reply, why = None, (result.error or "").split(":")[0]
+        """Apply the AI's reply if it answers this message and keeps to the contract, else
+        `_failed`."""
+        why = result.error or ""
         if result.ok:
             try:
                 reply = accept(result.value, result.request.payload, self.app.catalogue)
             except AIError as error:
                 why = error.code
-        if reply is None:
-            log.warning("no AI reply (%s); the script answers", why)
-            self.notice = "bar.ai_failed"
-        self.visit.answer(revision, now, reply)
+            else:
+                self.app.ai_state = "ready"
+                self.visit.answer(revision, now, reply)
+                return
+        self._failed(result.request.payload, revision, now, why)
+
+    def _failed(self, request: DialogueRequest, revision: int, now: int, error: str) -> None:
+        """No usable reply (T026): a lasting failure turns live dialogue off for the session
+        and the script answers, as it does when the same request would fail again; otherwise
+        the guest waits while the player chooses (`_choose`), time going on. Only the error's
+        code or type is logged, never the conversation."""
+        log.warning("no AI reply (%s)", error.split(":")[0])
+        why = reason(error)
+        if why in LASTING:
+            self.app.go_offline(f"ai.off.{why}")
+            self.notice = self.app.ai_notice
+        elif why in FINAL:
+            self.notice = f"bar.ai_failed.{why}"
+        else:
+            self.failed = (request, revision, why)
+            return
+        self.visit.answer(revision, now, None)
+
+    def _choose(self, action: str) -> None:
+        """Retry sends the failed request again (the backend gives back a reply it already
+        made); or the script answers; or play offline, for the rest of the session."""
+        if self.failed is None or not self.here:
+            return
+        (request, revision, _), self.failed = self.failed, None
+        now = self.app.sim.sim_ns
+        if action == "retry" and self.app.runner:
+            self._ask(revision, now, request)
+            return
+        if action == "offline":
+            self.app.go_offline()
+            self.notice = "ai.offline"
+        self.visit.answer(revision, now, None)
 
     def update(self) -> None:
         now = self.app.sim.sim_ns
@@ -1483,6 +1554,8 @@ class Bar:
         holds = {f"panel:{p}": self.arrow_rect(p) for p in PANELS}
         if self.chat_scroll and "transcript" not in self.shrunk:
             holds["chat:latest"] = self.latest_rect()
+        if "transcript" not in self.shrunk:
+            holds |= {f"ai:{a}": r for a, r in self.choice_rects().items()}
         self.router.field_rect = self.field_rect()
         if self.book_open:
             self.router.holds = holds | self.book.holds() | {"book:chat": self.field_rect()}
@@ -1563,9 +1636,26 @@ class Bar:
         return FIELD_RECT
 
     def latest_rect(self) -> pygame.Rect:
-        """The plate at the conversation's foot while it is scrolled back (T021)."""
+        """The plate at the conversation's foot while it is scrolled back (T021), over the
+        choices after a failed reply."""
         rect, h = TRANSCRIPT_RECT, self.app.small_font.get_linesize() + 8
-        return pygame.Rect(rect.x + PAD, rect.bottom - PAD - h, rect.w - 2 * PAD, h)
+        return pygame.Rect(rect.x + PAD, self._foot() - h, rect.w - 2 * PAD, h)
+
+    def choice_rects(self) -> dict[str, pygame.Rect]:
+        """The plates at the conversation's foot while a reply has failed (T026)."""
+        if self.failed is None:
+            return {}
+        rect, h = TRANSCRIPT_RECT, self.app.small_font.get_linesize() + 8
+        top = rect.bottom - PAD - len(AI_CHOICES) * (h + 4) + 4
+        return {
+            a: pygame.Rect(rect.x + PAD, top + i * (h + 4), rect.w - 2 * PAD, h)
+            for i, a in enumerate(AI_CHOICES)
+        }
+
+    def _foot(self) -> int:
+        """Where the conversation's lines (or the plate to the newest) end."""
+        tops = [r.top - 4 for r in self.choice_rects().values()]
+        return min(tops, default=TRANSCRIPT_RECT.bottom - PAD)
 
     def arrow_rect(self, panel: str) -> pygame.Rect:
         rect = {"transcript": self.transcript_rect, "recipe": self.recipe_rect}.get(
@@ -3007,8 +3097,11 @@ class Bar:
             lines.append(
                 app.t("bar.state", phase=enc.phase, drink=drink, talk=enc.talk, input=context)
             )
-        if self.here and self.app.runner and visit.encounter.talk is Talk.REQUEST_PENDING:
+        pending = visit and visit.encounter.talk is Talk.REQUEST_PENDING and not self.failed
+        if self.here and self.app.runner and pending:
             lines.append(app.t("bar.thinking", name=name))  # the AI service's reply on its way
+        if self.here and self.app.runner and self.app.ai_state in ("connecting", "unreachable"):
+            lines.append(app.t(f"ai.{self.app.ai_state}"))  # a cold start (T026)
         # An expression without a portrait is said in words.
         if self.here and visit.expression not in ("neutral", *visit.guest.expressions):
             lines.append(app.t(f"bar.mood.{visit.expression}", name=name))
@@ -3045,7 +3138,9 @@ class Bar:
             else (app.t("bar.guest", name=name, text=line.text), CHAMPAGNE)
             for line in lines
         ]
-        if self.visit and self.visit.encounter.talk is Talk.REQUEST_PENDING:
+        if self.failed:  # the player chooses below (T026)
+            entries.append((app.t(f"bar.ai_failed.{self.failed[2]}", name=name), WHISKEY_SOUR))
+        elif self.visit and self.visit.encounter.talk is Talk.REQUEST_PENDING:
             entries.append((app.t("bar.ai_pending", name=name), CHAMPAGNE))
         unread = self.visit.unread if self.visit else 0
         if "transcript" in self.shrunk:
@@ -3059,7 +3154,7 @@ class Bar:
         screen.blit(title, (rect.x + PAD, rect.y + PAD))
         width, line_h = rect.width - 2 * PAD, small.get_linesize()
         rows = [(row, color) for text, color in entries for row in _wrapped(small, text, width)]
-        top, bottom = rect.y + PAD + title.get_height() + 8, rect.bottom - PAD
+        top, bottom = rect.y + PAD + title.get_height() + 8, self._foot()
         if self.chat_scroll:  # scrolled back: what is in view stays put
             self.chat_scroll += len(rows) - self._chat_rows
         self._chat_rows = len(rows)
@@ -3078,6 +3173,12 @@ class Bar:
             pygame.draw.rect(screen, WHISKEY_SOUR if lit else HONEY_GARLIC, plate, 1, 6)
             text = app.t("bar.new_lines" if unread else "bar.latest")
             label = small.render(text, True, CHAMPAGNE if unread else WHISKEY_SOUR)
+            screen.blit(label, label.get_rect(center=plate.center))
+        for action, plate in self.choice_rects().items():  # after a failed reply (T026)
+            lit = plate.collidepoint(pygame.mouse.get_pos())
+            pygame.draw.rect(screen, BURNT_COFFEE, plate, border_radius=6)
+            pygame.draw.rect(screen, WHISKEY_SOUR if lit else HONEY_GARLIC, plate, 1, 6)
+            label = small.render(app.t(f"bar.ai.{action}"), True, CHAMPAGNE)
             screen.blit(label, label.get_rect(center=plate.center))
 
     def _recipe_layout(self) -> list[tuple[pygame.font.Font, tuple, str, str | None, tuple]]:

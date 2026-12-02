@@ -1,31 +1,39 @@
-"""The Render backend's HTTP API (T025; D036; docs/RENDER_SETUP.md, handoff sections 7-9).
+"""The Render backend's HTTP API (T025, T026; D036, D038; docs/RENDER_SETUP.md, handoff
+sections 7-9).
 
-- GET /healthz: alive; no provider call, no secrets.
+- GET /healthz: alive; no provider call, no secrets. An outside pinger calls it every 10
+  minutes so the free service does not sleep (D038).
 - GET /readyz: whether dialogue can be served as configured; live dialogue needs the key, a
   knowledge artifact made for this deployment and a price for each model (otherwise 503,
   never ungrounded or unpriced replies).
+- GET /v1/auth: 200 if the bearer is accepted (the game checks a pasted playtest code).
 - POST /v1/dialogue: one guest reply (bar_cadenza.ai.server.handle), for the developer token
-  (DEV_TOKEN) only.
+  (DEV_TOKEN) or a playtest code (app/access.py).
 
 With LIVE_AI_ENABLED off (the default) the guests' authored lines answer through the mock: no
 paid call at all. On, the OpenAI model answers with vector retrieval, spending at most
-DAILY_BUDGET_USD a UTC day (default 0: nothing) with MAX_CONCURRENT requests at once. Logs
-hold status codes, token counts and the day's spending, never dialogue.
+DAILY_BUDGET_USD a UTC day (default 0: nothing), at most TESTER_DAILY_USD of it for each
+playtest code, with MAX_CONCURRENT requests at once. A request sent again with the same ID
+and body (the game's Retry) gets the first one's reply at no cost while it is kept (`Ledger`).
+Logs hold status codes, testers' labels, token counts and spending, never dialogue.
 
-ponytail: the allowance lives in process memory and restarts with the process (a free service
-sleeps after 15 idle minutes), so it bounds a day only while awake; T026 moves quotas and the
-budget to a durable store (O013) before the endpoint goes to anyone but the developer. The
-OpenAI project's budget limit is the hard backstop meanwhile.
+ponytail: the allowance and the kept replies live in process memory (D038: no operational
+store; the pinger keeps the process awake), so a restart (a deploy, or Render's own) starts
+the day's count again. The OpenAI project's budget limit is the hard backstop; durable counts
+need an external store (docs/RENDER_RAG_HANDOFF.md section 8).
 
 Run locally: cd backend && uv run --env-file ../.env uvicorn app.main:create_app --factory
 """
 
-import hmac
+import asyncio
+import hashlib
 import json
 import logging
+import math
 import os
 import threading
-from collections.abc import Callable, Mapping
+import time
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -33,6 +41,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
 from app import load_catalogue
+from app.access import DEV, Access
 from app.knowledge import ARTIFACT, ArtifactError, Knowledge, read
 from app.provider import PRICES, embedder, generator, metered, worst_case
 from bar_cadenza.ai.dialogue import DialogueContext, ErrorCode, ErrorResponse
@@ -41,13 +50,16 @@ from bar_cadenza.ai.server import MAX_BODY, PROMPT_VERSION, STATUS, handle
 from bar_cadenza.persistence.saves import CONTENT_VERSION
 
 log = logging.getLogger("bar_cadenza.backend")
+RESULT_TTL_S = 600  # a reply kept for a Retry (the user's choice, 2026-12-02)
+Answer = tuple[int, bytes]  # HTTP status, body
 
 
 class Allowance:
-    """Paid spending, in USD a UTC day, and requests at once. A request reserves the most it
-    can cost before any paid call (`take`); afterwards the reservation becomes what OpenAI
-    billed, or stays whole when that is not known (`settle`, conservative). So the day's
-    spending never passes `daily_usd`."""
+    """Paid spending, in USD a UTC day, overall and for each tester, and requests at once. A
+    request reserves the most it can cost before any paid call (`take`); afterwards the
+    reservation becomes what OpenAI billed, or stays whole when that is not known (`settle`,
+    conservative). So the day's spending never passes `daily_usd`, nor a tester's
+    `tester_usd`."""
 
     def __init__(
         self,
@@ -55,39 +67,91 @@ class Allowance:
         reserve_usd: float,
         at_once: int,
         today: Callable[[], date] | None = None,
+        tester_usd: float = math.inf,
     ):
-        self.daily, self.reserve = daily_usd, reserve_usd
+        self.daily, self.reserve, self.tester = daily_usd, reserve_usd, tester_usd
         self.today = today or (lambda: datetime.now(UTC).date())
         self.day, self.spent = None, 0.0
+        self.by: dict[str, float] = {}  # today's spending of each tester
         self._lock = threading.Lock()
         self._slots = threading.BoundedSemaphore(max(at_once, 1))
 
-    def take(self) -> ErrorCode | None:
-        """None if a request may go ahead (call `settle` after); else why not."""
+    def take(self, tester: str | None = None) -> ErrorCode | None:
+        """None if a request may go ahead (call `settle` after); else why not. `tester`
+        None: only the day's budget applies (the developer)."""
         with self._lock:
             if self.day != (today := self.today()):
-                self.day, self.spent = today, 0.0
-            if self.spent + self.reserve > self.daily:
+                self.day, self.spent, self.by = today, 0.0, {}
+            mine = self.by.get(tester, 0.0) + self.reserve
+            if self.spent + self.reserve > self.daily or (tester and mine > self.tester):
                 return ErrorCode.BUDGET_EXHAUSTED
             if not self._slots.acquire(blocking=False):
                 return ErrorCode.RATE_LIMITED
             self.spent += self.reserve
+            if tester:
+                self.by[tester] = mine
         return None
 
-    def settle(self, billed: float | None) -> None:
+    def settle(self, billed: float | None, tester: str | None = None) -> None:
         """The request is over: `billed` USD, or None if unknown (the reservation stays)."""
         with self._lock:
             if billed is not None:
                 self.spent = max(0.0, self.spent - self.reserve + billed)
+                if tester:
+                    self.by[tester] = max(0.0, self.by.get(tester, 0.0) - self.reserve + billed)
         self._slots.release()
+
+
+class Ledger:
+    """Each tester's recent requests by ID (T026, handoff section 8). One sent again with the
+    same body waits for the first, or gets its reply while that is kept (`ttl_s`), and costs
+    nothing; the same ID with another body is refused. A request that failed is forgotten, so
+    a Retry asks again. In memory: after a restart a request sent again is answered anew (a
+    new paid call, only on the player's explicit Retry)."""
+
+    def __init__(self, ttl_s: float = RESULT_TTL_S, clock: Callable[[], float] = time.monotonic):
+        self.ttl_s, self.clock = ttl_s, clock
+        self._kept: dict[tuple[str, str], tuple[str, asyncio.Future, float]] = {}
+
+    async def once(self, tester: str, body: bytes, answer: Callable[[], Awaitable[Answer]]):
+        now = self.clock()
+        for key in [k for k, (_, _, until) in self._kept.items() if until <= now]:
+            del self._kept[key]
+        try:
+            request_id = json.loads(body)["request_id"]
+        except ValueError, TypeError, KeyError:
+            request_id = None
+        if not isinstance(request_id, str):
+            return await answer()  # not a request: `handle` refuses it
+        key, digest = (tester, request_id), hashlib.sha256(body).hexdigest()
+        if kept := self._kept.get(key):
+            if kept[0] != digest:
+                return _failure(ErrorCode.INVALID_CONTEXT)
+            return await asyncio.shield(kept[1])
+        future = asyncio.get_running_loop().create_future()
+        self._kept[key] = (digest, future, math.inf)  # in flight: kept until it ends
+        result = _failure(ErrorCode.PROVIDER_UNAVAILABLE)
+        try:
+            result = await answer()
+        finally:
+            future.set_result(result)
+            if result[0] == 200:
+                self._kept[key] = (digest, future, self.clock() + self.ttl_s)
+            else:
+                del self._kept[key]
+        return result
 
 
 def _answer(status: int, body: bytes | str) -> Response:
     return Response(body, status_code=status, media_type="application/json")
 
 
+def _failure(code: ErrorCode) -> Answer:
+    return STATUS[code], ErrorResponse(error=code).model_dump_json().encode()
+
+
 def _error(code: ErrorCode) -> Response:
-    return _answer(STATUS[code], ErrorResponse(error=code).model_dump_json())
+    return _answer(*_failure(code))
 
 
 def create_app(
@@ -98,7 +162,7 @@ def create_app(
     logging.basicConfig(level=logging.INFO)
     catalogue = load_catalogue()
     live = env.get("LIVE_AI_ENABLED", "").strip().lower() == "true"
-    token = env.get("DEV_TOKEN", "").strip()
+    access = Access(env.get("DEV_TOKEN", ""), env.get("PLAYTEST_CODES", ""))
     key = env.get("OPENAI_API_KEY", "").strip()
     llm = env.get("LLM_MODEL", "gpt-6.1-terra")
     embedding = env.get("EMBEDDING_MODEL", "text-embedding-3-small")
@@ -121,13 +185,15 @@ def create_app(
         effort = env.get("LLM_REASONING_EFFORT", "low")
         generate = generator(client, llm, effort, max_output_tokens)
         reserve = worst_case(llm, embedding, max_output_tokens)
-        allowance = Allowance(budget, reserve, int(env.get("MAX_CONCURRENT", "2")))
+        at_once, each = int(env.get("MAX_CONCURRENT", "2")), env.get("TESTER_DAILY_USD", "1")
+        allowance = Allowance(budget, reserve, at_once, tester_usd=float(each))
     mock = MockGuest(catalogue)
+    ledger = Ledger()
 
     def mock_generate(context: DialogueContext) -> str:
         return mock.reply(context).model_dump_json()
 
-    def live_reply(body: bytes) -> tuple[tuple[int, bytes], float]:
+    def live_reply(body: bytes) -> tuple[Answer, float]:
         return metered(
             lambda: handle(
                 body,
@@ -139,6 +205,35 @@ def create_app(
                 knowledge.match,
             )
         )
+
+    async def reply(tester: str, body: bytes) -> Answer:
+        if not live:
+            status, answer = await run_in_threadpool(
+                handle, body, catalogue, CONTENT_VERSION, mock_generate, "mock"
+            )
+            log.info("dialogue answered %d for %s", status, tester)
+            return status, answer
+        if generate is None:
+            return _failure(ErrorCode.PROVIDER_UNAVAILABLE)  # not ready: see /readyz
+        limited = None if tester == DEV else tester  # the developer: the day's budget only
+        if why := allowance.take(limited):
+            log.info("dialogue refused (%s) for %s", why, tester)
+            return _failure(why)
+        billed = None  # unknown unless the request ends normally
+        try:
+            (status, answer), billed = await run_in_threadpool(live_reply, body)
+        finally:
+            # A provider failure (503) may have been billed without a usage report.
+            allowance.settle(None if billed is None or status == 503 else billed, limited)
+        log.info(
+            "dialogue answered %d for %s; billed $%.4f; today $%.4f of $%.2f",
+            status,
+            tester,
+            billed,
+            allowance.spent,
+            allowance.daily,
+        )
+        return status, answer
 
     ready = not live or generate is not None
     log.info("dialogue %s; knowledge %s; pricing %s", "live" if live else "mock", index, pricing)
@@ -160,39 +255,22 @@ def create_app(
         }
         return _answer(200 if ready else 503, json.dumps(state))
 
+    @app.get("/v1/auth")
+    def auth(request: Request) -> Response:
+        if access.tester(request.headers.get("authorization", "")) is None:
+            return _error(ErrorCode.UNAUTHORIZED)
+        return _answer(200, '{"ok": true}')
+
     @app.post("/v1/dialogue")
     async def dialogue(request: Request) -> Response:
-        sent = request.headers.get("authorization", "").encode()
-        if not token or not hmac.compare_digest(sent, f"Bearer {token}".encode()):
+        tester = access.tester(request.headers.get("authorization", ""))
+        if tester is None:
             return _error(ErrorCode.UNAUTHORIZED)
         body = b""
         async for chunk in request.stream():
             body += chunk
             if len(body) > MAX_BODY:
                 return _error(ErrorCode.INVALID_CONTEXT)
-        if not live:
-            status, answer = await run_in_threadpool(
-                handle, body, catalogue, CONTENT_VERSION, mock_generate, "mock"
-            )
-            log.info("dialogue answered %d", status)
-            return _answer(status, answer)
-        if generate is None:
-            return _error(ErrorCode.PROVIDER_UNAVAILABLE)  # not ready: see /readyz
-        if why := allowance.take():
-            return _error(why)
-        billed = None  # unknown unless the request ends normally
-        try:
-            (status, answer), billed = await run_in_threadpool(live_reply, body)
-        finally:
-            # A provider failure (503) may have been billed without a usage report.
-            allowance.settle(None if billed is None or status == 503 else billed)
-        log.info(
-            "dialogue answered %d; billed $%.4f; today $%.4f of $%.2f",
-            status,
-            billed,
-            allowance.spent,
-            allowance.daily,
-        )
-        return _answer(status, answer)
+        return _answer(*await ledger.once(tester, body, lambda: reply(tester, body)))
 
     return app

@@ -12,6 +12,7 @@ dependencies = [
   "pydantic>=2.8,<3",
   "platformdirs>=4,<5",
   "python-dotenv>=1,<2",
+  "keyring>=25,<26",
 ]
 
 [dependency-groups]

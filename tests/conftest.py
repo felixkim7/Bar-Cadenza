@@ -17,6 +17,20 @@ MS, S = 1_000_000, 1_000_000_000
 E = pygame.event.Event
 
 
+@pytest.fixture(autouse=True)
+def saved_codes(monkeypatch):
+    """The playtest codes 'saved on this computer': a list, never the real Windows Credential
+    Manager (T026)."""
+    from bar_cadenza.ai import client
+    from bar_cadenza.scenes import shell
+
+    saved: list[str] = []
+    monkeypatch.setattr(client, "saved_code", lambda: saved[-1] if saved else None)
+    monkeypatch.setattr(client, "save_code", lambda code: saved.append(code) or True)
+    monkeypatch.setattr(shell, "save_code", client.save_code)
+    return saved
+
+
 @pytest.fixture
 def new_app(monkeypatch, tmp_path):
     """Saves go to a temporary folder, never the player's own."""

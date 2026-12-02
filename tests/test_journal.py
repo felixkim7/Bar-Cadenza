@@ -14,6 +14,7 @@ import pygame
 import pytest
 from test_visit import send
 
+from bar_cadenza.app.audio import KINDS
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Expression, Flavor, Ice, Method, Preferences
@@ -271,6 +272,7 @@ def test_every_locale_key_the_code_names_is_in_both_languages():
         "journal.outcome.": [o.value for o in Outcome],
         "save.": get_args(Reason),
         "book.tab.": ["recipes", "guests"],
+        "volume.": KINDS,
     }
     named |= {prefix + value for prefix, values in families.items() for value in values}
     assert len(named) > 150

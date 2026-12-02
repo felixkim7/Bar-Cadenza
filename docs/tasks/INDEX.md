@@ -47,7 +47,7 @@ All tasks start not_started. Follow dependency order; document any safe deferral
 | [T039](T039.md) | P8 | Catalogue import and validation pipeline | T033, T012 | done |
 | [T040](T040.md) | P8 | Broad catalogue and content integration | T039, T037 | not_started |
 | [T041](T041.md) | P8 | Production art and expression integration | T009, T035, T040 | not_started |
-| [T042](T042.md) | P8 | Sound and music integration | T033 | not_started |
+| [T042](T042.md) | P8 | Sound and music integration | T033 | done |
 | [T043](T043.md) | P9 | Settings, readability and interaction polish | T041, T042, T038 | not_started |
 | [T044](T044.md) | P9 | Playtest and balance full game | T043, T040 | not_started |
 | [T045](T045.md) | P9 | Save migration and failure regression | T044 | not_started |

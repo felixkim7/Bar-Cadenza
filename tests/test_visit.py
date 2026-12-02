@@ -361,7 +361,7 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
 
     # Quit to the menu and reload: the finished visit is not replayed.
     app.frame([E(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0)], 0)
-    click_modal = app.scene.pause_buttons.rects()[1].center  # "Main menu"
+    click_modal = app.scene.pause_buttons.rects()[2].center  # "Main menu"
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=click_modal, button=1)], 0)
     app.frame([E(pygame.MOUSEBUTTONUP, pos=click_modal, button=1)], 0)
     assert isinstance(app.scene, MainMenu)
@@ -390,7 +390,7 @@ def test_leaving_mid_visit_saves_nothing_and_the_visit_starts_over(new_app):
     send(app, "Hello")
     pour_in_game(app, "gin", 1)
     app.frame([E(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0)], 0)
-    app.frame([E(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0)], 0)
+    app.frame([E(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0)] * 2, 0)
     app.frame([E(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)], 0)  # pause menu: Main menu
     click(app, "continue")
     assert load_save(app.save_path).visited == set()

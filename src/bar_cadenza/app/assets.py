@@ -2,8 +2,9 @@
 
 assets/manifest.json gives every runtime image a stable ID, a display size in logical
 pixels (1280×720 layout, B007), an anchor, a draw layer, an optional hit region and its
-provenance. A scene places asset IDs at logical points. Each image is loaded and scaled once
-per scale: 1 for the normal view, 2 for the zoomed pour view (T014), from the ≥2× export.
+provenance; its sounds (T042, app/audio.py) are listed likewise. A scene places asset IDs at
+logical points. Each image is loaded and scaled once per scale: 1 for the normal view, 2 for
+the zoomed pour view (T014), from the ≥2× export.
 A missing or unreadable optional image becomes a labelled placeholder plus one diagnostic; a
 missing required image raises AssetError naming the ID and path. Files must live under
 assets/, so the supplied reference images in references/ can never be loaded as sprites.
@@ -26,6 +27,7 @@ log = logging.getLogger(__name__)
 LAYERS = ("room", "midground", "customer", "counter", "props", "effects", "ui")
 Layer = Literal["room", "midground", "customer", "counter", "props", "effects", "ui"]
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+SOUND_SUFFIXES = {".wav", ".ogg"}
 
 
 class AssetError(Exception):
@@ -34,6 +36,15 @@ class AssetError(Exception):
 
 class _Record(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+def _inside(value: str, suffixes: set[str]) -> str:
+    path = PurePosixPath(value)
+    if "\\" in value or path.is_absolute() or ".." in path.parts or ":" in value:
+        raise ValueError("must be a relative path inside assets/ using forward slashes")
+    if path.suffix.lower() not in suffixes:
+        raise ValueError(f"must be one of {sorted(suffixes)}")
+    return value
 
 
 class Asset(_Record):
@@ -55,13 +66,8 @@ class Asset(_Record):
 
     @field_validator("file")
     @classmethod
-    def _inside_assets(cls, value: str) -> str:
-        path = PurePosixPath(value)
-        if "\\" in value or path.is_absolute() or ".." in path.parts or ":" in value:
-            raise ValueError("must be a relative path inside assets/ using forward slashes")
-        if path.suffix.lower() not in IMAGE_SUFFIXES:
-            raise ValueError(f"must be one of {sorted(IMAGE_SUFFIXES)}")
-        return value
+    def _image(cls, value: str) -> str:
+        return _inside(value, IMAGE_SUFFIXES)
 
     @model_validator(mode="after")
     def _geometry(self) -> "Asset":
@@ -81,6 +87,21 @@ class Asset(_Record):
         return self
 
 
+class Sound(_Record):
+    sound_id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    file: str  # relative to assets/, forward slashes
+    kind: Literal["music", "ambience", "sfx"]  # whose volume it follows
+    gain: float = Field(1.0, gt=0)  # × its recorded level, to balance the files
+    source: str = Field(min_length=1)
+    license: str = Field(min_length=1)
+    approval: Literal["pending", "approved", "rejected"] = "pending"
+
+    @field_validator("file")
+    @classmethod
+    def _sound(cls, value: str) -> str:
+        return _inside(value, SOUND_SUFFIXES)
+
+
 class Placement(_Record):
     asset: str
     at: tuple[int, int]  # logical px where the asset's anchor lands
@@ -91,6 +112,7 @@ class Manifest(_Record):
     version: Literal[1]
     assets: list[Asset]
     scenes: dict[str, list[Placement]]
+    sounds: list[Sound] = []
 
     @model_validator(mode="after")
     def _references(self) -> "Manifest":

@@ -33,6 +33,7 @@ from bar_cadenza.ai.dialogue import AIError
 from bar_cadenza.ai.jobs import JobResult, JobRunner
 from bar_cadenza.ai.memory import SummaryRequest
 from bar_cadenza.app.assets import AssetError, AssetStore, Manifest, load_manifest
+from bar_cadenza.app.audio import Audio
 from bar_cadenza.app.clock import NS_PER_S, SimClock
 from bar_cadenza.app.paths import CONTENT_DIRS, content_files, resource_root, user_data_dir
 from bar_cadenza.domain.catalogue import Catalogue, ContentError, build_catalogue
@@ -161,6 +162,7 @@ class App:
         self.title_font = load_font(root, 44)
         self.small_font = load_font(root, 22)
         self.assets = AssetStore(root / "assets", manifest, self.small_font)
+        self.audio = Audio(root / "assets", manifest.sounds, saves.parent / "settings.json")
         self.sim = SimClock()
         self.session: Session | None = None
         self.visits: list[VisitRecord] = []  # the save's finished visits, for the journal (T023)
@@ -382,6 +384,7 @@ class App:
                 self._summarized(result)
         if update := getattr(self.scene, "update", None):
             update()
+        self.audio.loop(getattr(self.scene, "sounding", set()))
         self.scene.draw(self.screen)
 
 

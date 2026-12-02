@@ -62,11 +62,9 @@ def test_new_game_requires_an_explicit_language_and_back_returns(app):
     assert isinstance(app.scene, MainMenu) and app.session is None
 
 
-def test_continue_without_save_and_settings_show_notices(app):
+def test_continue_without_save_shows_a_notice(app):
     click(app, "continue")
     assert isinstance(app.scene, MainMenu) and app.scene.notice == "menu.no_save"
-    click(app, "settings")
-    assert app.scene.notice == "menu.settings_unavailable"
 
 
 def test_keyboard_navigation_and_quit(app):

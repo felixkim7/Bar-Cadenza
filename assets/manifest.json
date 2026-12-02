@@ -2315,6 +2315,170 @@
       "license": "temporary test art, not for release"
     }
   ],
+  "sounds": [
+    {
+      "sound_id": "ambience",
+      "file": "audio/music/ambience.wav",
+      "kind": "ambience",
+      "gain": 40,
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "bgm",
+      "file": "audio/music/bgm.wav",
+      "kind": "music",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "big_ice",
+      "file": "audio/sfx/big_ice.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "bottle_pour",
+      "file": "audio/sfx/bottle_pour.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "button_clicks",
+      "file": "audio/sfx/button_clicks.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "cocktail_pour",
+      "file": "audio/sfx/cocktail_pour.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "crushed_ice",
+      "file": "audio/sfx/crushed_ice.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "fridge_close",
+      "file": "audio/sfx/fridge_close.wav",
+      "kind": "sfx",
+      "gain": 6,
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "fridge_open",
+      "file": "audio/sfx/fridge_open.wav",
+      "kind": "sfx",
+      "gain": 5,
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "glass_serve",
+      "file": "audio/sfx/glass_serve.wav",
+      "kind": "sfx",
+      "gain": 6,
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "ice_stir",
+      "file": "audio/sfx/ice_stir.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "jigger_pour",
+      "file": "audio/sfx/jigger_pour.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "overflow",
+      "file": "audio/sfx/overflow.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "pour_to_jigger",
+      "file": "audio/sfx/pour_to_jigger.wav",
+      "kind": "sfx",
+      "gain": 5,
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "scooping_ice",
+      "file": "audio/sfx/scooping_ice.wav",
+      "kind": "sfx",
+      "gain": 5,
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "set_down_bottle",
+      "file": "audio/sfx/set_down_bottle.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "set_down_glass",
+      "file": "audio/sfx/set_down_glass.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "shaker_cap",
+      "file": "audio/sfx/shaker_cap.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "shaker_ice",
+      "file": "audio/sfx/shaker_ice.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "shaker_no_ice",
+      "file": "audio/sfx/shaker_no_ice.wav",
+      "kind": "sfx",
+      "gain": 6,
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "shaker_strainer",
+      "file": "audio/sfx/shaker_strainer.wav",
+      "kind": "sfx",
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    },
+    {
+      "sound_id": "small_ice",
+      "file": "audio/sfx/small_ice.wav",
+      "kind": "sfx",
+      "gain": 12,
+      "source": "supplied by the user (D023)",
+      "license": "to be stated by the user"
+    }
+  ],
   "scenes": {
     "t008_layer_test": [
       {"asset": "prop_jigger_idle", "at": [820, 560]},

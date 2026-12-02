@@ -3,6 +3,7 @@ retrieval and the OpenAI adapter, with a deterministic fake embedder and a fake 
 no network, no key, no paid call. The paid checks at the end run only when asked
 (BAR_CADENZA_LIVE_TESTS=1 with OPENAI_API_KEY set)."""
 
+import asyncio
 import dataclasses
 import hashlib
 import json
@@ -17,8 +18,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import load_catalogue, provider
+from app.access import DEV, Access, digest, new_code
+from app.access import main as make_code
 from app.knowledge import ARTIFACT, DIMENSIONS, ArtifactError, Knowledge, build, check, read
-from app.main import Allowance, create_app
+from app.main import Allowance, Ledger, create_app
 from app.provider import cost, embedder, generator, metered, reply_schema, worst_case
 from bar_cadenza.ai.client import accept, build_request
 from bar_cadenza.ai.dialogue import DialogueReply, ErrorCode, GuestFact
@@ -268,6 +271,109 @@ def test_the_allowance_limits_a_day_and_requests_at_once():
     assert allowance.take() is ErrorCode.BUDGET_EXHAUSTED  # 0.9 + 0.4 > 1
     day[0] = date(2026, 12, 3)
     assert allowance.take() is None  # a new day
+
+
+# --- T026: playtest codes, testers' allowances, a request sent again ---
+def test_a_playtest_code_works_until_it_expires_or_is_removed():
+    code, day = new_code(), [date(2026, 12, 16)]
+    assert len(code) == 19 and code.count("-") == 3
+    entry = f"alice:2026-12-16:{digest(code)}"
+    access = Access(TOKEN, f"not an entry, dev:x:y, {entry}", today=lambda: day[0])
+    assert access.tester(f"Bearer {code}") == "alice"
+    assert access.tester(f"Bearer {code.lower().replace('-', ' ')}") == "alice"  # as typed
+    assert access.tester(f"Bearer {TOKEN}") == DEV
+    assert access.tester("Bearer WRONG-CODE") is None and access.tester(code) is None
+    day[0] = date(2026, 12, 17)  # past its last day
+    assert access.tester(f"Bearer {code}") is None
+    assert Access(TOKEN, "").tester(f"Bearer {code}") is None  # its entry removed: revoked
+
+
+def test_the_code_command_prints_a_code_and_the_entry_for_it(capsys):
+    make_code(["alice", "--days", "14"])
+    lines = capsys.readouterr().out.splitlines()
+    code, entry = lines[0].rsplit(" ", 1)[1], lines[-1]
+    assert entry.startswith("alice:") and code not in entry  # only its hash is kept
+    assert Access("", entry).tester(f"Bearer {code}") == "alice"
+
+
+def test_the_game_can_check_a_code_and_talk_with_it(catalogue, tmp_path):
+    code = new_code()
+    env = {"DEV_TOKEN": TOKEN, "PLAYTEST_CODES": f"alice:2999-01-01:{digest(code)}"}
+    api = TestClient(create_app(env, artifact=tmp_path / "none.json"))
+    bearer = {"Authorization": f"Bearer {code}"}
+    assert api.get("/v1/auth", headers=bearer).status_code == 200
+    assert api.get("/v1/auth", headers=AUTH).status_code == 200
+    assert api.get("/v1/auth", headers={"Authorization": "Bearer nope"}).status_code == 401
+    assert post(api, visit_request(catalogue, "Hi"), bearer).status_code == 200
+
+
+def test_each_tester_spends_at_most_their_allowance(catalogue, artifact):
+    code = new_code()
+    bearer = {"Authorization": f"Bearer {code}"}
+    env = live_env(PLAYTEST_CODES=f"alice:2999-01-01:{digest(code)}", TESTER_DAILY_USD="0.05")
+    fake = FakeOpenAI()  # each reply is billed about $0.015
+    api = TestClient(create_app(env, client=fake, artifact=artifact))
+    assert post(api, visit_request(catalogue, "Hi"), bearer).status_code == 200
+    answer = post(api, visit_request(catalogue, "Hi again"), bearer)  # $0.015 + reserve > $0.05
+    assert answer.status_code == 402 and answer.json()["error"] == "BUDGET_EXHAUSTED"
+    assert post(api, visit_request(catalogue, "Hi")).status_code == 200  # the developer's own
+    assert len(fake.calls) == 2
+
+    allowance = Allowance(1.0, 0.4, 2, tester_usd=0.5)
+    assert allowance.take("alice") is None
+    assert allowance.take("alice") is ErrorCode.BUDGET_EXHAUSTED  # 0.8 > 0.5
+    assert allowance.take("bob") is None  # another tester's own allowance
+    allowance.settle(0.1, "alice")
+    assert allowance.by == {"alice": pytest.approx(0.1), "bob": pytest.approx(0.4)}
+
+
+def test_a_request_sent_again_gets_the_same_reply_at_no_cost(catalogue, artifact):
+    fake = FakeOpenAI()
+    api = TestClient(create_app(live_env(), client=fake, artifact=artifact))
+    request = visit_request(catalogue, "Hi")
+    first, again = post(api, request), post(api, request)  # the game's Retry: the same request
+    assert first.status_code == again.status_code == 200 and first.content == again.content
+    assert len(fake.calls) == 1
+    changed = request.model_copy(update={"recent_turns": request.recent_turns[:1]})
+    answer = post(api, changed)  # the same ID with another body
+    assert answer.status_code == 400 and answer.json()["error"] == "INVALID_CONTEXT"
+    assert len(fake.calls) == 1
+
+    failing = FakeOpenAI(status="incomplete")  # a failed request is not kept: Retry asks again
+    api = TestClient(create_app(live_env(), client=failing, artifact=artifact))
+    assert post(api, request).status_code == post(api, request).status_code == 503
+    assert len(failing.calls) == 2
+
+
+def test_the_ledger_waits_for_a_request_in_flight_and_keeps_replies_a_while():
+    async def scenario():
+        now, calls, gate = [0.0], [], asyncio.Event()
+        ledger = Ledger(ttl_s=600, clock=lambda: now[0])
+
+        async def answer():
+            calls.append(1)
+            await gate.wait()
+            return 200, b"reply"
+
+        body = json.dumps({"request_id": "a" * 32}).encode()
+        first = asyncio.ensure_future(ledger.once("alice", body, answer))
+        second = asyncio.ensure_future(ledger.once("alice", body, answer))
+        await asyncio.sleep(0)
+        gate.set()
+        assert await first == await second == (200, b"reply") and len(calls) == 1
+        assert await ledger.once("bob", body, answer) == (200, b"reply")  # each tester's own
+        now[0] = 599
+        await ledger.once("alice", body, answer)
+        assert len(calls) == 2  # still kept
+        now[0] = 600
+        await ledger.once("alice", body, answer)
+        assert len(calls) == 3  # forgotten after 10 minutes: answered anew
+        other = json.dumps({"request_id": "a" * 32, "more": 1}).encode()
+        assert (await ledger.once("alice", other, answer))[0] == 400
+        assert await ledger.once("alice", b"not json", answer) == (200, b"reply")  # unchecked
+        assert len(calls) == 4
+
+    asyncio.run(scenario())
 
 
 @pytest.mark.parametrize(

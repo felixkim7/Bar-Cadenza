@@ -39,6 +39,10 @@ services:
         sync: false
       - key: DAILY_BUDGET_USD # paid spending a UTC day; 0 refuses every paid call
         sync: false
+      - key: PLAYTEST_CODES # testers' codes, label:last-day:sha256 (python -m app.access)
+        sync: false
+      - key: TESTER_DAILY_USD # each code's share of the day's budget
+        value: "1"
       - key: LLM_MODEL
         value: gpt-6.1-terra
       - key: LLM_REASONING_EFFORT

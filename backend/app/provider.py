@@ -16,6 +16,13 @@ from collections.abc import Callable
 
 from app.knowledge import DIMENSIONS, Embed
 from bar_cadenza.ai.dialogue import MAX_REVELATIONS, MAX_TURN, DialogueContext
+from bar_cadenza.ai.memory import (
+    MAX_EVIDENCE,
+    MAX_NEW,
+    SummaryContext,
+    SummaryRequest,
+    render_summary,
+)
 from bar_cadenza.ai.server import Generate, render
 
 log = logging.getLogger("bar_cadenza.backend")
@@ -90,43 +97,91 @@ def reply_schema(context: DialogueContext) -> dict:
     }
 
 
+def summary_schema(request: SummaryRequest) -> dict:
+    """The summary's JSON schema (T027): evidence only from the visit's lines, a correction only
+    of a note sent."""
+    lines = [line.line_id for line in request.lines]
+    notes = [note.item_id for note in request.notes]
+    memory = {
+        "kind": {"type": "string", "enum": ["said", "preference", "promise", "topic"]},
+        "speaker": {"type": "string", "enum": ["guest", "bartender"]},
+        "text": {"type": "string"},
+        "evidence": {
+            "type": "array",
+            "items": {"type": "string", "enum": lines} if lines else {"type": "string"},
+            "minItems": 1,
+            "maxItems": MAX_EVIDENCE,
+        },
+        "confirmed": {"type": "boolean"},
+        "supersedes": (
+            {"anyOf": [{"type": "null"}, {"type": "string", "enum": notes}]}
+            if notes
+            else {"type": "null"}
+        ),
+    }
+    item = {
+        "type": "object",
+        "properties": memory,
+        "required": list(memory),
+        "additionalProperties": False,
+    }
+    fields = {
+        "summary": {"type": "string"},
+        "memories": {"type": "array", "items": item, "maxItems": MAX_NEW if lines else 0},
+    }
+    return {
+        "type": "object",
+        "properties": fields,
+        "required": list(fields),
+        "additionalProperties": False,
+    }
+
+
+def _ask(client, model, effort, max_output_tokens, what, rendered, schema) -> str:
+    """One strict structured call; its cost is billed to this thread's meter."""
+    instructions, data = rendered
+    if len(instructions.encode()) + len(data.encode()) > MAX_INPUT_BYTES:
+        raise ProviderError("input over its bound")  # never sent, never billed
+    response = client.responses.create(
+        model=model,
+        instructions=instructions,
+        input=data,
+        text={"format": {"type": "json_schema", "name": what, "strict": True, "schema": schema}},
+        reasoning={"effort": effort},
+        max_output_tokens=max_output_tokens,
+        store=False,
+    )
+    if usage := response.usage:
+        log.info("%s tokens: %d in, %d out", what, usage.input_tokens, usage.output_tokens)
+        _bill(cost(model, usage.input_tokens, usage.output_tokens))
+    else:  # not reported: billed as the most it could be
+        _bill(cost(model, MAX_INPUT_BYTES, max_output_tokens))
+    parts = [p for item in response.output for p in getattr(item, "content", None) or ()]
+    if any(getattr(p, "type", None) == "refusal" for p in parts):
+        raise ProviderError("refusal")
+    if response.status != "completed":
+        raise ProviderError(f"status {response.status}")
+    return response.output_text
+
+
 def generator(client, model: str, effort: str, max_output_tokens: int) -> Generate:
     """A `server.Generate` calling `model` through `client` (an `openai.OpenAI`)."""
 
     def generate(context: DialogueContext) -> str:
-        instructions, data = render(context)
-        if len(instructions.encode()) + len(data.encode()) > MAX_INPUT_BYTES:
-            raise ProviderError("input over its bound")  # never sent, never billed
-        schema = reply_schema(context)
-        response = client.responses.create(
-            model=model,
-            instructions=instructions,
-            input=data,
-            text={
-                "format": {
-                    "type": "json_schema",
-                    "name": "dialogue_reply",
-                    "strict": True,
-                    "schema": schema,
-                }
-            },
-            reasoning={"effort": effort},
-            max_output_tokens=max_output_tokens,
-            store=False,
-        )
-        if usage := response.usage:
-            log.info("dialogue tokens: %d in, %d out", usage.input_tokens, usage.output_tokens)
-            _bill(cost(model, usage.input_tokens, usage.output_tokens))
-        else:  # not reported: billed as the most it could be
-            _bill(cost(model, MAX_INPUT_BYTES, max_output_tokens))
-        parts = [p for item in response.output for p in getattr(item, "content", None) or ()]
-        if any(getattr(p, "type", None) == "refusal" for p in parts):
-            raise ProviderError("refusal")
-        if response.status != "completed":
-            raise ProviderError(f"status {response.status}")
-        return response.output_text
+        rendered, schema = render(context), reply_schema(context)
+        return _ask(client, model, effort, max_output_tokens, "dialogue_reply", rendered, schema)
 
     return generate
+
+
+def summarizer(client, model: str, effort: str, max_output_tokens: int):
+    """The summary's `generate(request, context)` for `ai.memory.handle_summary` (T027)."""
+
+    def summarize(request: SummaryRequest, context: SummaryContext) -> str:
+        rendered, schema = render_summary(context), summary_schema(request)
+        return _ask(client, model, effort, max_output_tokens, "memory_update", rendered, schema)
+
+    return summarize
 
 
 def embedder(client, model: str) -> Embed:

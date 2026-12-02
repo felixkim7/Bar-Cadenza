@@ -61,6 +61,7 @@ def test_the_long_visit_ends_at_a_pause_once_her_drink_is_finished(catalogue):
         tuple(v.lines),
         tuple(v.facts),
         v.order.revealed,
+        fact_lines=tuple(v.fact_lines.items()),  # T027
     )
     assert v.record == record
     # T023: what she told is kept: her savings, said after serving

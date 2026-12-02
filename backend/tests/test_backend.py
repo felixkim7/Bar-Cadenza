@@ -23,10 +23,11 @@ from app.access import main as make_code
 from app.knowledge import ARTIFACT, DIMENSIONS, ArtifactError, Knowledge, build, check, read
 from app.main import Allowance, Ledger, create_app
 from app.provider import cost, embedder, generator, metered, reply_schema, worst_case
-from bar_cadenza.ai.client import accept, build_request
+from bar_cadenza.ai.client import accept, accept_summary, build_request, build_summary
 from bar_cadenza.ai.dialogue import DialogueReply, ErrorCode, GuestFact
 from bar_cadenza.ai.server import assemble, eligible_facts, render
 from bar_cadenza.domain.catalogue import Fact, Localized
+from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
 from bar_cadenza.systems.recipe_book import fold
 from bar_cadenza.systems.visit import Visit, script_for_shift
 
@@ -119,8 +120,44 @@ def visit_request(catalogue, *said: str, lang="en"):
     return build_request(visit, len(said), uuid.uuid4().hex)
 
 
-def post(client, request, headers=AUTH):
-    return client.post("/v1/dialogue", content=request.model_dump_json(), headers=headers)
+def post(client, request, headers=AUTH, path="/v1/dialogue"):
+    return client.post(path, content=request.model_dump_json(), headers=headers)
+
+
+SAID = {  # a finished visit with Margot (T027)
+    "en": ("Did you make that dress yourself?", "I did. I sew in the evenings, it keeps me sane."),
+    "ko": ("그 드레스 직접 만드셨어요?", "네, 저녁마다 바느질을 해요. 그게 저를 버티게 해요."),
+}
+
+
+def summary_request(catalogue, lang="en"):
+    asked, answered = SAID[lang]
+    lines = (Line("you", asked), Line("guest", answered))
+    visit = VisitRecord(
+        "shift1-margot_hale", 1, "margot_hale", "bees_knees", Outcome.PLEASED, lines,
+        ("margot_sews",), mode="live", fact_lines=(("margot_sews", 1),),
+    )  # fmt: skip
+    return build_summary(visit, [visit], {}, [], catalogue, lang, uuid.uuid4().hex)
+
+
+def summary_reply(kwargs) -> str:
+    data = json.loads(kwargs["input"])
+    korean = data["language"] == "ko"
+    return json.dumps(
+        {
+            "summary": "마고가 바느질 이야기를 했다." if korean else "Margot talked about sewing.",
+            "memories": [
+                {
+                    "kind": "said",
+                    "speaker": "guest",
+                    "text": "저녁마다 바느질을 한다." if korean else "Sews every evening.",
+                    "evidence": [data["lines"][-1]["line_id"]],
+                    "confirmed": True,
+                    "supersedes": None,
+                }
+            ],
+        }
+    )
 
 
 def live_env(**more):
@@ -586,3 +623,57 @@ def test_live_dialogue_in_korean_and_english(catalogue):
         assert answer.status_code == 200, answer.json()
         reply = accept((200, answer.content), request, catalogue)
         print(lang, reply.model_dump_json())
+
+
+# --- memory summaries (T027) ---
+def test_mock_summaries_need_the_token_and_answer_with_evidence(catalogue, tmp_path):
+    api = TestClient(create_app({"DEV_TOKEN": TOKEN}, artifact=tmp_path / "none.json"))
+    request = summary_request(catalogue)
+    path = "/v1/memory/summarize"
+    assert post(api, request, {}, path).status_code == 401
+    answer = post(api, request, path=path)
+    assert answer.status_code == 200 and answer.json()["mode"] == "mock"
+    reply = accept_summary((200, answer.content), request)
+    assert reply.memories[0].evidence == ("shift1-margot_hale#1",)
+
+
+def test_live_summaries_use_a_strict_schema_and_are_checked(catalogue, artifact):
+    fake = FakeOpenAI(reply=summary_reply)
+    api = TestClient(create_app(live_env(), client=fake, artifact=artifact))
+    path = "/v1/memory/summarize"
+    for lang in ("en", "ko"):
+        request = summary_request(catalogue, lang)
+        answer = post(api, request, path=path)
+        assert answer.status_code == 200, answer.json()
+        assert accept_summary((200, answer.content), request).memories[0].confirmed
+        call = fake.calls[-1]
+        assert call["store"] is False and call["text"]["format"]["strict"] is True
+        assert call["text"]["format"]["name"] == "memory_update"
+        evidence = call["text"]["format"]["schema"]["properties"]["memories"]["items"]
+        assert evidence["properties"]["evidence"]["items"]["enum"] == [
+            "shift1-margot_hale#0",
+            "shift1-margot_hale#1",
+        ]
+        assert SAID[lang][1] not in call["instructions"]  # the conversation is data
+    assert fake.embedded == []  # a summary needs no retrieval
+
+    def wrong_line(kwargs):
+        reply = json.loads(summary_reply(kwargs))
+        reply["memories"][0]["evidence"] = ["another-visit#3"]
+        return json.dumps(reply)
+
+    fake.reply = wrong_line
+    answer = post(api, summary_request(catalogue), path=path)
+    assert answer.status_code == 502 and answer.json()["error"] == "INVALID_RESPONSE"
+
+
+@paid
+def test_live_summary_in_korean_and_english(catalogue):
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_BUDGET_USD="0.2")
+    env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
+    api = TestClient(create_app(env))
+    for lang in ("en", "ko"):
+        request = summary_request(catalogue, lang)
+        answer = post(api, request, path="/v1/memory/summarize")
+        assert answer.status_code == 200, answer.json()
+        print(lang, accept_summary((200, answer.content), request).model_dump_json())

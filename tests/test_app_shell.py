@@ -70,7 +70,7 @@ def test_continue_without_save_and_settings_show_notices(app):
 
 
 def test_keyboard_navigation_and_quit(app):
-    key(app, pygame.K_DOWN, pygame.K_DOWN, pygame.K_DOWN, pygame.K_RETURN)  # 4th item: quit
+    key(app, *[pygame.K_DOWN] * 4, pygame.K_RETURN)  # 5th item: quit (Delete save is 3rd)
     assert app.running is False
 
 

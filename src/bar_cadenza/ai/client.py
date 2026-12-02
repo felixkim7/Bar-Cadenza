@@ -15,6 +15,10 @@ Failures (T026, D038): `reason` names why a reply failed, for its notice. A LAST
 live dialogue off for the session; a FINAL one would fail again, so the script answers; the
 rest offer the player a Retry, which sends the very same request: the backend gives back a
 reply it already made (backend/app/main.py `Ledger`). Nothing is ever sent again on its own.
+
+Memory (T027): after a visit the AI answered in, `build_summary` makes the guest's summary
+request from the saved visits and memory, `summary_post` sends it where dialogue goes, and
+`accept_summary` checks the answer before the save applies it.
 """
 
 import http.client
@@ -42,8 +46,24 @@ from bar_cadenza.ai.dialogue import (
     parse,
 )
 from bar_cadenza.ai.jobs import Provider
+from bar_cadenza.ai.memory import (
+    MAX_ITEM,
+    MAX_LINE_BYTES,
+    MAX_LINES,
+    MAX_NOTES,
+    Note,
+    SummaryLine,
+    SummaryReply,
+    SummaryRequest,
+    SummaryResponse,
+    check_summary,
+    mock_summaries,
+)
 from bar_cadenza.ai.mock import mock_backend
 from bar_cadenza.domain.catalogue import Catalogue
+from bar_cadenza.domain.encounter import VisitRecord
+from bar_cadenza.domain.memory import MemoryItem, line_id, remember
+from bar_cadenza.domain.session import Language
 from bar_cadenza.persistence.saves import CONTENT_VERSION
 from bar_cadenza.systems.visit import Visit
 
@@ -62,6 +82,8 @@ LASTING = {  # live dialogue off for the session
     ErrorCode.CONTENT_VERSION_MISMATCH,
 }
 FINAL = {ErrorCode.INVALID_CONTEXT}  # the same request fails again: the script answers
+SUMMARY_PATH = "/v1/memory/summarize"
+SUMMARY_ECHOED = ("request_id", "save_id", "character_id", "encounter_id", "content_version")
 log = logging.getLogger(__name__)
 
 
@@ -118,15 +140,7 @@ def accept(
     """The reply in `answer`, if it answers `request` and keeps to the contract; else AIError
     with the backend's code, or INVALID_RESPONSE. Checked again here: a recipe must be one the
     bartender can make, a fact the guest's and not told yet."""
-    status, body = answer
-    if status != 200:
-        code = ErrorCode.INVALID_RESPONSE
-        try:
-            code = ErrorResponse.model_validate_json(body, strict=True).error
-        except ValueError:
-            pass
-        raise AIError(code, f"HTTP {status}")
-    response = parse(DialogueResponse, body, ErrorCode.INVALID_RESPONSE)
+    response = parse(DialogueResponse, _body(answer), ErrorCode.INVALID_RESPONSE)
     for name in ECHOED:
         if getattr(response, name) != getattr(request, name):
             raise AIError(ErrorCode.INVALID_RESPONSE, f"{name} does not match the request")
@@ -136,13 +150,96 @@ def accept(
     return response.reply
 
 
-def https_post(url: str, token: str, timeout_s: float = LIVE_TIMEOUT_S) -> Post:
-    """A `Post` to the backend's dialogue route. An error status comes back as an answer (for
-    `accept`); a connection failure or timeout raises, and the job reports it."""
+def _body(answer: tuple[int, bytes]) -> bytes:
+    """The body of a 200 answer; else AIError with the backend's code, or INVALID_RESPONSE."""
+    status, body = answer
+    if status != 200:
+        code = ErrorCode.INVALID_RESPONSE
+        try:
+            code = ErrorResponse.model_validate_json(body, strict=True).error
+        except ValueError:
+            pass
+        raise AIError(code, f"HTTP {status}")
+    return body
+
+
+def build_summary(
+    visit: VisitRecord,
+    visits: list[VisitRecord],
+    summaries: dict[str, str],
+    stored: list[MemoryItem],
+    catalogue: Catalogue,
+    language: Language,
+    save_id: str,
+    content_version: int = CONTENT_VERSION,
+) -> SummaryRequest:
+    """The summary request for a finished visit: its newest lines (bounded) with their IDs, the
+    guest's summary so far, the items the guest remembers from earlier visits (the newest,
+    current ones) and every fact the guest has told up to this visit."""
+    cid, eid = visit.character_id, visit.encounter_id
+    upto = visits[: next((i for i, v in enumerate(visits) if v.encounter_id == eid), len(visits))]
+    earlier = remember(cid, upto, stored, catalogue, language)
+    notes = [
+        Note(item_id=i.item_id, kind=i.kind, speaker=i.speaker, text=i.text[:MAX_ITEM])
+        for i in earlier
+        if i.status != "superseded"
+    ][-MAX_NOTES:]
+    lines, size = [], 0
+    for index in range(len(visit.lines) - 1, max(len(visit.lines) - MAX_LINES, 0) - 1, -1):
+        line = visit.lines[index]
+        text = line.text[:MAX_TURN]
+        if (size := size + len(text.encode())) > MAX_LINE_BYTES:
+            break
+        speaker = "bartender" if line.speaker == "you" else "guest"
+        lines.append(SummaryLine(line_id=line_id(eid, index), speaker=speaker, text=text))
+    told = dict.fromkeys(f for v in (*upto, visit) if v.character_id == cid for f in v.facts)
+    return SummaryRequest(
+        request_id=uuid.uuid4().hex,
+        save_id=save_id,
+        character_id=cid,
+        encounter_id=eid,
+        language=language,
+        content_version=content_version,
+        previous_summary=summaries.get(cid, ""),
+        notes=tuple(notes),
+        lines=tuple(reversed(lines)),
+        told_facts=tuple(f for f in told if f in catalogue.characters[cid].facts),
+    )
+
+
+def accept_summary(answer: tuple[int, bytes], request: SummaryRequest) -> SummaryReply:
+    """The summary in `answer`, if it answers `request` and keeps to the contract
+    (`check_summary`); else AIError."""
+    response = parse(SummaryResponse, _body(answer), ErrorCode.INVALID_RESPONSE)
+    for name in SUMMARY_ECHOED:
+        if getattr(response, name) != getattr(request, name):
+            raise AIError(ErrorCode.INVALID_RESPONSE, f"{name} does not match the request")
+    check_summary(response.reply, request)
+    return response.reply
+
+
+def summary_items(reply: SummaryReply, request: SummaryRequest) -> list[MemoryItem]:
+    """A checked summary's new memories as items: confirmed if said outright, else an
+    inference."""
+    eid = request.encounter_id
+    return [
+        MemoryItem(
+            f"{eid}:ai:{n}", request.character_id, eid, m.kind, m.speaker, m.text, m.evidence,
+            "confirmed" if m.confirmed else "inference", m.supersedes,
+        )
+        for n, m in enumerate(reply.memories)
+    ]  # fmt: skip
+
+
+def https_post(
+    url: str, token: str, timeout_s: float = LIVE_TIMEOUT_S, path: str = "/v1/dialogue"
+) -> Post:
+    """A `Post` to the backend's route at `path`. An error status comes back as an answer
+    (for `accept`); a connection failure or timeout raises, and the job reports it."""
 
     def post(body: bytes) -> tuple[int, bytes]:
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {token}"}
-        request = urllib.request.Request(f"{url}/v1/dialogue", body, headers, method="POST")
+        request = urllib.request.Request(f"{url}{path}", body, headers, method="POST")
         try:
             with urllib.request.urlopen(request, timeout=timeout_s) as answer:
                 return answer.status, answer.read(MAX_ANSWER)
@@ -256,3 +353,12 @@ def provider_for(
         return None, "ai.no_code"
     wake(url, report)
     return transport(https_post(url, credential)), None
+
+
+def summary_post(env: Mapping[str, str], catalogue: Catalogue) -> Post | None:
+    """Where summaries go (T027): like dialogue, the mock in-process or the live backend; None
+    offline, or live without a usable URL or credential."""
+    if env.get("BAR_CADENZA_AI_MODE", "offline").strip().lower() == "mock":
+        return mock_summaries(catalogue)
+    url, credential = live_url(env), env.get("BAR_CADENZA_AI_TOKEN", "").strip() or saved_code()
+    return https_post(url, credential, path=SUMMARY_PATH) if url and credential else None

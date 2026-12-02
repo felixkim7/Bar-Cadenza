@@ -134,6 +134,7 @@ def test_a_full_visit_plays_in_each_language(catalogue, lang):
         tuple(v.lines),
         tuple(v.facts),
         script.revealed,
+        fact_lines=tuple(v.fact_lines.items()),  # T027
     )  # T023: both sides of the talk, in her language, and what she told
     assert v.record.lines[0].text == say(v.guest.opening) and v.record.facts[-1] == "margot_studio"
 
@@ -237,6 +238,7 @@ def test_she_waits_for_her_drink_and_a_reply_after_she_left_is_dropped(catalogue
         tuple(v.lines),
         ("margot_team_lead", "margot_sews"),
         v.script.revealed,
+        fact_lines=tuple(v.fact_lines.items()),  # T027
     )  # T023: her private savings are told only after serving
 
 

@@ -315,6 +315,8 @@ class VisitRecord:
     lines: tuple[Line, ...] = ()
     facts: tuple[str, ...] = ()  # the guest's fact IDs told, in order
     told: Preferences = Preferences()  # the tastes the guest told
+    mode: str = "offline"  # "live" or "mock": the AI answered (T027); its summary follows
+    fact_lines: tuple[tuple[str, int], ...] = ()  # fact ID, the line that told it (T027)
 
 
 @dataclass

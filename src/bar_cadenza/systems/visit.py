@@ -138,6 +138,8 @@ class Visit:
         self.recipe_id = script.recipe_id or self.available[0]
         self.lines: list[Line] = []
         self.facts: list[str] = []  # the guest's fact IDs told so far (T023)
+        self.fact_lines: dict[str, int] = {}  # each told fact's line, its evidence (T027)
+        self.mode = "offline"  # who answered: "live" or "mock" once an AI reply is applied
         self.seen = 0  # lines shown to the player so far (T021)
         self._now = now_ns  # the last update
         self._active_ns = now_ns  # the talk's last line or keystroke, for a pause (T022)
@@ -262,6 +264,8 @@ class Visit:
             tuple(self.lines),
             tuple(self.facts),
             self.order.revealed,
+            self.mode,
+            tuple(self.fact_lines.items()),
         )
 
     # --- conversation ---
@@ -1007,7 +1011,10 @@ class Visit:
         False), they wait for a reply from it, if not waiting already (T021)."""
         now_ns = self._now if now_ns is None else now_ns
         self.lines.append(Line("guest", text))
-        self.facts += [f for f in reveals if f not in self.facts]
+        for fact in reveals:
+            if fact not in self.facts:
+                self.facts.append(fact)
+                self.fact_lines[fact] = len(self.lines) - 1
         self._active_ns = now_ns
         if wait and self.open_turn is None:
             self.encounter.turns.append(GuestTurn(now_ns))

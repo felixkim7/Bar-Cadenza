@@ -9,6 +9,8 @@ sections 7-9).
 - GET /v1/auth: 200 if the bearer is accepted (the game checks a pasted playtest code).
 - POST /v1/dialogue: one guest reply (bar_cadenza.ai.server.handle), for the developer token
   (DEV_TOKEN) or a playtest code (app/access.py).
+- POST /v1/memory/summarize (T027): the guest's memory after a visit
+  (bar_cadenza.ai.memory.handle_summary): the same access, budget and Ledger; nothing stored.
 
 With LIVE_AI_ENABLED off (the default) the guests' authored lines answer through the mock: no
 paid call at all. On, the OpenAI model answers with vector retrieval, spending at most
@@ -43,8 +45,9 @@ from fastapi.concurrency import run_in_threadpool
 from app import load_catalogue
 from app.access import DEV, Access
 from app.knowledge import ARTIFACT, ArtifactError, Knowledge, read
-from app.provider import PRICES, embedder, generator, metered, worst_case
+from app.provider import PRICES, embedder, generator, metered, summarizer, worst_case
 from bar_cadenza.ai.dialogue import DialogueContext, ErrorCode, ErrorResponse
+from bar_cadenza.ai.memory import handle_summary, mock_summaries
 from bar_cadenza.ai.mock import MockGuest
 from bar_cadenza.ai.server import MAX_BODY, PROMPT_VERSION, STATUS, handle
 from bar_cadenza.persistence.saves import CONTENT_VERSION
@@ -175,7 +178,7 @@ def create_app(
         checked, index = None, str(exc)
     if unpriced := [m for m in (llm, embedding) if m not in PRICES]:
         pricing = f"no price for {', '.join(unpriced)} (app/provider.py PRICES)"
-    knowledge = generate = allowance = None
+    knowledge = generate = summarize = allowance = None
     if live and checked and not unpriced and (key or client):
         if client is None:
             from openai import OpenAI
@@ -184,6 +187,8 @@ def create_app(
         knowledge = Knowledge(checked, embedder(client, embedding))
         effort = env.get("LLM_REASONING_EFFORT", "low")
         generate = generator(client, llm, effort, max_output_tokens)
+        summarize = summarizer(client, llm, effort, max_output_tokens)
+        # A summary's input has the same bound and no embedding: this covers it too.
         reserve = worst_case(llm, embedding, max_output_tokens)
         at_once, each = int(env.get("MAX_CONCURRENT", "2")), env.get("TESTER_DAILY_USD", "1")
         allowance = Allowance(budget, reserve, at_once, tester_usd=float(each))
@@ -193,40 +198,43 @@ def create_app(
     def mock_generate(context: DialogueContext) -> str:
         return mock.reply(context).model_dump_json()
 
-    def live_reply(body: bytes) -> tuple[Answer, float]:
-        return metered(
-            lambda: handle(
-                body,
-                catalogue,
-                CONTENT_VERSION,
-                generate,
-                "live",
-                knowledge.retrieve,
-                knowledge.match,
-            )
+    def mock_dialogue(body: bytes) -> Answer:
+        return handle(body, catalogue, CONTENT_VERSION, mock_generate, "mock")
+
+    def live_dialogue(body: bytes) -> Answer:
+        return handle(
+            body, catalogue, CONTENT_VERSION, generate, "live", knowledge.retrieve, knowledge.match
         )
 
-    async def reply(tester: str, body: bytes) -> Answer:
+    def live_memory(body: bytes) -> Answer:
+        return handle_summary(body, catalogue, CONTENT_VERSION, summarize, "live")
+
+    routes = {  # what: (mock, live)
+        "dialogue": (mock_dialogue, live_dialogue),
+        "memory": (mock_summaries(catalogue, CONTENT_VERSION), live_memory),
+    }
+
+    async def reply(tester: str, body: bytes, what: str) -> Answer:
+        mock_call, live_call = routes[what]
         if not live:
-            status, answer = await run_in_threadpool(
-                handle, body, catalogue, CONTENT_VERSION, mock_generate, "mock"
-            )
-            log.info("dialogue answered %d for %s", status, tester)
+            status, answer = await run_in_threadpool(mock_call, body)
+            log.info("%s answered %d for %s", what, status, tester)
             return status, answer
         if generate is None:
             return _failure(ErrorCode.PROVIDER_UNAVAILABLE)  # not ready: see /readyz
         limited = None if tester == DEV else tester  # the developer: the day's budget only
         if why := allowance.take(limited):
-            log.info("dialogue refused (%s) for %s", why, tester)
+            log.info("%s refused (%s) for %s", what, why, tester)
             return _failure(why)
         billed = None  # unknown unless the request ends normally
         try:
-            (status, answer), billed = await run_in_threadpool(live_reply, body)
+            (status, answer), billed = await run_in_threadpool(metered, lambda: live_call(body))
         finally:
             # A provider failure (503) may have been billed without a usage report.
             allowance.settle(None if billed is None or status == 503 else billed, limited)
         log.info(
-            "dialogue answered %d for %s; billed $%.4f; today $%.4f of $%.2f",
+            "%s answered %d for %s; billed $%.4f; today $%.4f of $%.2f",
+            what,
             status,
             tester,
             billed,
@@ -261,8 +269,7 @@ def create_app(
             return _error(ErrorCode.UNAUTHORIZED)
         return _answer(200, '{"ok": true}')
 
-    @app.post("/v1/dialogue")
-    async def dialogue(request: Request) -> Response:
+    async def route(request: Request, what: str) -> Response:
         tester = access.tester(request.headers.get("authorization", ""))
         if tester is None:
             return _error(ErrorCode.UNAUTHORIZED)
@@ -271,6 +278,14 @@ def create_app(
             body += chunk
             if len(body) > MAX_BODY:
                 return _error(ErrorCode.INVALID_CONTEXT)
-        return _answer(*await ledger.once(tester, body, lambda: reply(tester, body)))
+        return _answer(*await ledger.once(tester, body, lambda: reply(tester, body, what)))
+
+    @app.post("/v1/dialogue")
+    async def dialogue(request: Request) -> Response:
+        return await route(request, "dialogue")
+
+    @app.post("/v1/memory/summarize")
+    async def memory(request: Request) -> Response:
+        return await route(request, "memory")
 
     return app

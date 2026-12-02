@@ -1,21 +1,56 @@
 """OpenAI calls (T025; O002 answered 2026-12-02: OpenAI with the developer's key, the dialogue
 model and the embedding model set in the environment, gpt-6.1-terra and
-text-embedding-3-small to start).
+text-embedding-3-small to start, at most $5 a day; D037).
 
 The reply uses the Responses API with strict structured output: a JSON schema built for each
 turn, so the model can only pick an allowlisted expression, a candidate recipe and a fact it
 may tell; `server.parse_reply` still checks everything. Nothing is stored at OpenAI
 (`store=False`), the SDK does not retry (one paid call per request; retries are T026's
-policy), and only token counts are logged.
+policy), and only token counts are logged. Every call's cost is metered from the usage OpenAI
+reports, for the daily budget (app/main.py `Allowance`).
 """
 
 import logging
+import threading
+from collections.abc import Callable
 
 from app.knowledge import DIMENSIONS, Embed
-from bar_cadenza.ai.dialogue import MAX_REVELATIONS, DialogueContext
+from bar_cadenza.ai.dialogue import MAX_REVELATIONS, MAX_TURN, DialogueContext
 from bar_cadenza.ai.server import Generate, render
 
 log = logging.getLogger("bar_cadenza.backend")
+# USD per million tokens (input, output): https://developers.openai.com/api/docs/pricing,
+# checked 2026-12-02, standard tier, prompts under 272K tokens; cached input is counted at the
+# full price. A model missing here has no price, so live dialogue stays off rather than guess.
+PRICES = {"gpt-6.1-terra": (1.00, 5.00), "text-embedding-3-small": (0.02, 0.0)}
+# The instructions and the context of one request, in bytes. A token is at least one byte, so
+# this bounds the input a request can be billed; the context stays far below it (bounded lines,
+# facts and candidates, docs/RAG_DESIGN.md), and a request over it is refused unsent.
+MAX_INPUT_BYTES = 40_000
+_meter = threading.local()  # USD billed on this thread since `metered` began
+
+
+def cost(model: str, tokens_in: int, tokens_out: int = 0) -> float:
+    """USD for these tokens of `model` (KeyError: no price)."""
+    price_in, price_out = PRICES[model]
+    return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
+
+
+def worst_case(llm: str, embedding: str, max_output_tokens: int) -> float:
+    """The most one dialogue request can be billed: the largest input and output, and the
+    query embedding of the longest message."""
+    return cost(llm, MAX_INPUT_BYTES, max_output_tokens) + cost(embedding, 3 * MAX_TURN)
+
+
+def metered[T](call: Callable[[], T]) -> tuple[T, float]:
+    """`call()` and the USD its OpenAI calls were billed (they run on this thread)."""
+    _meter.usd = 0.0
+    result = call()
+    return result, _meter.usd
+
+
+def _bill(usd: float) -> None:
+    _meter.usd = getattr(_meter, "usd", 0.0) + usd
 
 
 class ProviderError(RuntimeError):
@@ -60,6 +95,8 @@ def generator(client, model: str, effort: str, max_output_tokens: int) -> Genera
 
     def generate(context: DialogueContext) -> str:
         instructions, data = render(context)
+        if len(instructions.encode()) + len(data.encode()) > MAX_INPUT_BYTES:
+            raise ProviderError("input over its bound")  # never sent, never billed
         schema = reply_schema(context)
         response = client.responses.create(
             model=model,
@@ -79,6 +116,9 @@ def generator(client, model: str, effort: str, max_output_tokens: int) -> Genera
         )
         if usage := response.usage:
             log.info("dialogue tokens: %d in, %d out", usage.input_tokens, usage.output_tokens)
+            _bill(cost(model, usage.input_tokens, usage.output_tokens))
+        else:  # not reported: billed as the most it could be
+            _bill(cost(model, MAX_INPUT_BYTES, max_output_tokens))
         parts = [p for item in response.output for p in getattr(item, "content", None) or ()]
         if any(getattr(p, "type", None) == "refusal" for p in parts):
             raise ProviderError("refusal")
@@ -96,6 +136,9 @@ def embedder(client, model: str) -> Embed:
         response = client.embeddings.create(model=model, input=texts, dimensions=DIMENSIONS)
         if usage := response.usage:
             log.info("embedding tokens: %d", usage.total_tokens)
+            _bill(cost(model, usage.total_tokens))
+        else:
+            _bill(cost(model, sum(len(t.encode()) for t in texts)))
         return [d.embedding for d in sorted(response.data, key=lambda d: d.index)]
 
     return embed

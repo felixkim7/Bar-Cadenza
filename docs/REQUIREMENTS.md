@@ -21,7 +21,7 @@ All implementation requirements initially **not_verified**. R032/R033 include ex
 | R015 | Broad character system | More than three customers supported through content, each with identity/story/preferences. | T012, T028, T032, T034, T036, T037, T040 | not_verified |
 | R016 | Variable stories | Short and long visits cover varied everyday themes, with natural closure and boundaries. | T022, T028, T034, T037, T044 | not_verified |
 | R017 | Memory and return visits | Persist evidenced preferences/facts and resume a returning character consistently. | T027, T028, T037 | not_verified |
-| R018 | One provider and extensibility | Mock and initial provider share an interface; changing provider does not change game rules. | T024, T025 | not_verified |
+| R018 | One provider and extensibility | Mock and initial provider share an interface; changing provider does not change game rules. | T024, T025 | verified |
 | R019 | Nonblocking AI | Window/actions remain responsive; stale/duplicate results cannot corrupt state. | T004, T024, T025, T026, T036, T045 | not_verified |
 | R020 | Offline and failures | A complete localized offline demo runs without API key/network; recover from live failure. | T004, T013, T026, T045, T046 | not_verified |
 | R021 | Progression unlocks | Level/technique/ingredient unlocks change makeable recipes and survive reload. | T032, T033, T044 | not_verified |

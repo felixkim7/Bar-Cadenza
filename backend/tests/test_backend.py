@@ -16,10 +16,10 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from app import load_catalogue
+from app import load_catalogue, provider
 from app.knowledge import ARTIFACT, DIMENSIONS, ArtifactError, Knowledge, build, check, read
 from app.main import Allowance, create_app
-from app.provider import embedder, generator, reply_schema
+from app.provider import cost, embedder, generator, metered, reply_schema, worst_case
 from bar_cadenza.ai.client import accept, build_request
 from bar_cadenza.ai.dialogue import DialogueReply, ErrorCode, GuestFact
 from bar_cadenza.ai.server import assemble, eligible_facts, render
@@ -87,7 +87,7 @@ class FakeOpenAI:
             status=self.status,
             output=[SimpleNamespace(content=[SimpleNamespace(type=kind)])],
             output_text=self.reply(kwargs),
-            usage=SimpleNamespace(input_tokens=100, output_tokens=20),
+            usage=SimpleNamespace(input_tokens=10_000, output_tokens=1_000),  # $0.015
         )
 
     def _embed(self, model, input, dimensions):
@@ -121,7 +121,7 @@ def post(client, request, headers=AUTH):
 
 
 def live_env(**more):
-    return {"DEV_TOKEN": TOKEN, "LIVE_AI_ENABLED": "true", "DAILY_REQUEST_CAP": "5", **more}
+    return {"DEV_TOKEN": TOKEN, "LIVE_AI_ENABLED": "true", "DAILY_BUDGET_USD": "5", **more}
 
 
 # --- routes, auth, mock mode ---
@@ -204,27 +204,68 @@ def test_live_dialogue_calls_the_model_with_strict_output_and_no_storage(catalog
     assert len(fake.embedded) == 2
 
 
-def test_the_daily_cap_stops_paid_calls(catalogue, artifact):
-    fake = FakeOpenAI()
-    api = TestClient(create_app(live_env(DAILY_REQUEST_CAP="1"), client=fake, artifact=artifact))
+def test_the_daily_budget_stops_paid_calls_before_it_is_passed(catalogue, artifact):
+    reserve = worst_case("gpt-6.1-terra", MODEL, 1000)
+    assert 0.04 < reserve < 0.05  # 40 000 input and 1 000 output tokens at most
+    fake = FakeOpenAI()  # each reply is billed $0.015 (and a few embedding tokens)
+    api = TestClient(create_app(live_env(DAILY_BUDGET_USD="0.05"), client=fake, artifact=artifact))
     assert post(api, visit_request(catalogue, "Hi")).status_code == 200
-    answer = post(api, visit_request(catalogue, "Hi again"))
+    answer = post(api, visit_request(catalogue, "Hi again"))  # $0.015 + the reserve > $0.05
     assert answer.status_code == 402 and answer.json()["error"] == "BUDGET_EXHAUSTED"
     assert len(fake.calls) == 1
-    closed = TestClient(create_app(live_env(DAILY_REQUEST_CAP="0"), client=fake, artifact=artifact))
+    closed = TestClient(create_app(live_env(DAILY_BUDGET_USD="0"), client=fake, artifact=artifact))
     assert post(closed, visit_request(catalogue, "Hi")).status_code == 402
     assert len(fake.calls) == 1
 
 
+def test_a_failed_paid_call_keeps_its_whole_reservation(catalogue, artifact):
+    fake = FakeOpenAI(status="incomplete")  # billed, but no usable reply
+    api = TestClient(create_app(live_env(DAILY_BUDGET_USD="0.1"), client=fake, artifact=artifact))
+    assert post(api, visit_request(catalogue, "Hi")).status_code == 503
+    assert post(api, visit_request(catalogue, "Hi")).status_code == 503
+    assert post(api, visit_request(catalogue, "Hi")).status_code == 402  # 3 x the reserve > $0.1
+    assert len(fake.calls) == 2
+
+
+def test_an_unpriced_model_keeps_live_dialogue_off(catalogue, artifact):
+    fake = FakeOpenAI()
+    api = TestClient(create_app(live_env(LLM_MODEL="gpt-unknown"), client=fake, artifact=artifact))
+    ready = api.get("/readyz")
+    assert ready.status_code == 503 and ready.json()["pricing"].startswith(
+        "no price for gpt-unknown"
+    )
+    assert post(api, visit_request(catalogue, "Hi")).status_code == 503 and fake.calls == []
+
+
+def test_costs_follow_the_published_prices():
+    assert cost("gpt-6.1-terra", 1_000_000, 1_000_000) == 6.0
+    assert cost(MODEL, 1_000_000) == 0.02
+    fake = FakeOpenAI()
+    _, billed = metered(lambda: embedder(fake, MODEL)(["gin", "rum"]))
+    assert billed == cost(MODEL, 2)
+
+
+def test_an_input_over_its_bound_is_never_sent(catalogue, monkeypatch):
+    monkeypatch.setattr(provider, "MAX_INPUT_BYTES", 1_000)
+    fake = FakeOpenAI()
+    context = assemble(visit_request(catalogue, "Hi"), catalogue)
+    with pytest.raises(provider.ProviderError):
+        generator(fake, "gpt-6.1-terra", "low", 1000)(context)
+    assert fake.calls == []
+
+
 def test_the_allowance_limits_a_day_and_requests_at_once():
     day = [date(2026, 12, 2)]
-    allowance = Allowance(daily=2, at_once=1, today=lambda: day[0])
+    allowance = Allowance(daily_usd=1.0, reserve_usd=0.4, at_once=1, today=lambda: day[0])
     assert allowance.take() is None
     assert allowance.take() is ErrorCode.RATE_LIMITED  # one at a time
-    allowance.release()
+    allowance.settle(0.1)  # billed less than reserved
     assert allowance.take() is None
-    allowance.release()
-    assert allowance.take() is ErrorCode.BUDGET_EXHAUSTED
+    allowance.settle(None)  # unknown: the whole reserve counts
+    assert allowance.spent == pytest.approx(0.5)
+    assert allowance.take() is None  # 0.5 + 0.4 <= 1
+    allowance.settle(0.4)
+    assert allowance.take() is ErrorCode.BUDGET_EXHAUSTED  # 0.9 + 0.4 > 1
     day[0] = date(2026, 12, 3)
     assert allowance.take() is None  # a new day
 
@@ -427,7 +468,7 @@ def test_live_bilingual_retrieval_with_real_embeddings(catalogue):
 
 @paid
 def test_live_dialogue_in_korean_and_english(catalogue):
-    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_REQUEST_CAP="2")
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_BUDGET_USD="0.2")
     env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
     api = TestClient(create_app(env))
     for lang, said in (

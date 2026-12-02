@@ -357,9 +357,13 @@ def test_a_long_card_scrolls_by_wheel_or_page_keys(new_app):
     rows = [r for k, r in bar.router.holds.items() if k.startswith("row:")]
     assert rows and all(CARD_VIEW.top <= r.top and r.bottom <= CARD_VIEW.bottom for r in rows)
     bar.draw(app.screen)  # with its scroll bar
-    app.frame([E(pygame.KEYDOWN, key=pygame.K_PAGEUP, mod=0, unicode="", scancode=0)], 0)
+    up, down = (
+        E(pygame.KEYDOWN, key=k, mod=0, unicode="", scancode=0)
+        for k in (pygame.K_PAGEUP, pygame.K_PAGEDOWN)
+    )
+    app.frame([up] * 3, 0)  # the tallest card is more than a page
     assert bar.card_scroll == 0 and bar._recipe_layout()[0][4][1] == CARD_VIEW.top
-    app.frame([E(pygame.KEYDOWN, key=pygame.K_PAGEDOWN, mod=0, unicode="", scancode=0)], 0)
+    app.frame([down] * 3, 0)
     assert bar.card_scroll == most
     away = E(pygame.MOUSEMOTION, pos=FIELD_RECT.center, rel=(0, 0), buttons=(0, 0, 0))
     app.frame(

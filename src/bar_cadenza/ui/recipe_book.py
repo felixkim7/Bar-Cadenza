@@ -57,7 +57,7 @@ LEFT, RIGHT = PAGE.x + INSET, PAGE.right - INSET
 CONTROLS = pygame.Rect(LEFT, PAGE.y + 26, RIGHT - LEFT, 34)  # under the subtitle
 DROPS = pygame.Rect(LEFT, CONTROLS.bottom + GAP, RIGHT - LEFT, 42)
 RULE_Y = DROPS.bottom + GAP
-LIST_W = 250
+LIST_W = 254
 LISTS = pygame.Rect(LEFT, RULE_Y + GAP, LIST_W, PAGE.bottom - 10 - RULE_Y - GAP)
 ROWS = pygame.Rect(LISTS.x + 6, LISTS.y + 40, LISTS.w - 12, LISTS.h - 46)  # under its head
 DETAILS = pygame.Rect(LISTS.right + 12, LISTS.y, RIGHT - LISTS.right - 12, LISTS.h)
@@ -229,6 +229,14 @@ class BookView:
         spots["pin"] = PIN
         return spots
 
+    def _menu_font(self, group: str):
+        """A menu's font: smaller if three columns of its options would not fit in the book."""
+        longest = max(
+            (self._label(group, v) for v in self.book.options(group)),
+            key=lambda label: self.f[17].size(label)[0],
+        )
+        return fitting(self.f, (17, 15), longest, (RIGHT - LEFT - 8) // 3 - 48)
+
     def _menu(self) -> tuple[pygame.Rect, list[tuple[str | None, str, pygame.Rect, str]]] | None:
         """The open dropdown's menu under it, in as many columns (up to 3) as it needs to fit
         in the book, scrolled by the wheel if even that is too tall (T017C): its rect and
@@ -237,7 +245,7 @@ class BookView:
         group = self.menu
         if group is None:
             return None
-        t, font = self.app.t, self.f[17]
+        t, font = self.app.t, self._menu_font(group)
         head = self._layout()[f"drop:{group}"]
         options = self.book.options(group)
         sections: list[tuple[str | None, list[str]]] = [(None, options)]
@@ -508,7 +516,8 @@ class BookView:
         if menu is None:
             return
         rect, items = menu
-        group, font = self.menu, self.f[17]
+        group = self.menu
+        font = self._menu_font(group)
         shadow = pygame.Surface(rect.size, pygame.SRCALPHA)
         shadow.fill((*WALNUT[:3], 90))
         screen.blit(shadow, rect.move(3, 4))
@@ -567,7 +576,9 @@ class BookView:
                 _padlock(screen, (at.left - 8, row.centery), color)
             elif rid == pinned:
                 _bookmark(screen, (row.right - 16, row.centery), GOLD)
-            name = f[22].render(_fit(f[22], self.book.name(rid), NAME_W), True, color)
+            name = self.book.name(rid)
+            font = fitting(f, (22, 19, 17, 15), name, NAME_W)
+            name = font.render(_fit(font, name, NAME_W), True, color)
             screen.blit(name, name.get_rect(midleft=(row.x + 8, row.centery)))
         screen.set_clip(None)
         if not found:
@@ -613,6 +624,11 @@ class BookView:
 # --- drawing helpers (code-drawn UI: shapes and text, no art) ---
 def _rows(font, text: str, width: int) -> list[str]:
     return [text[a:b] for a, b in wrap_spans(text, width, lambda s: font.size(s)[0])]
+
+
+def fitting(fonts, sizes: tuple[int, ...], text: str, width: int):
+    """The first of `fonts` at `sizes` that shows `text` whole in `width`, else the last."""
+    return next((fonts[s] for s in sizes if fonts[s].size(text)[0] <= width), fonts[sizes[-1]])
 
 
 def _fit(font, text: str, width: int) -> str:

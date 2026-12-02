@@ -10,7 +10,7 @@ Checked against Render's documentation on 2026-12-02. Dashboard labels may diffe
 - **OpenAI:** billed per token, separately from Render.
   - With the defaults (`gpt-6.1-terra` at $1 input and $5 output per million tokens, at most 1 000 output tokens), a guest reply measured about $0.002 (2026-12-02, in both languages).
   - Each reply also pays for one small query embedding, a tiny fraction of that.
-  - Building the knowledge index once is about 10 000 embedding tokens.
+  - Building the knowledge index in full (514 records since T040) is a few tens of thousands of embedding tokens at most, well under a cent.
   - `DAILY_BUDGET_USD` caps the spending a UTC day (the developer's choice: $5). Each request first reserves the most it could cost, about $0.045, and is then charged what OpenAI billed. So $5 is roughly 2 500 replies a day at the measured cost, and never fewer than about 110.
   - `TESTER_DAILY_USD` caps each playtest code's share of that a UTC day (the developer's choice: $1, about 500 replies). Your own `DEV_TOKEN` has only the day's budget.
   - A Retry of a reply the backend already made, within 10 minutes, costs nothing (section 7).

@@ -30,9 +30,9 @@ At startup the backend checks the artifact against the content it ships: the sam
 2. **Facts.** The bartender's last message is embedded once, and the eligible facts in the save's language are ranked by cosine distance. The search is limited to those IDs. At most 4 are kept and each hit is checked again against the eligible set. With nothing said yet, the facts keep their authored order and no embedding is paid.
 3. **Recipes.** Only recipes the bartender can make are candidates. Ranking, at most 3 kept:
    1. the recipe the guest named;
-   2. recipes whose exact name (Korean or English, ignoring case, accents and spaces) is in the last message, deterministic before any semantic search;
+   2. recipes whose exact name (Korean or English, ignoring case, accents and spaces, as words of its own) is in the last message, deterministic before any semantic search;
    3. the one recipe nearest the message (vector search over the available IDs, reusing the same query vector);
-   4. the guest's tastes.
+   4. the guest's tastes, equals in an order of the visit's own (D042).
 
    Recipes with an ingredient the guest avoids are left out.
 4. **Prompt.** The trusted instructions (`prompts/customer_dialogue_v1.txt`) go separately from the context JSON: profile, eligible facts, recent lines, summary, candidates and drink. The reply schema sent to the model lists only this turn's candidate recipe IDs and untold eligible fact IDs.
@@ -56,6 +56,6 @@ At startup the backend checks the artifact against the content it ships: the sam
 
 ## Limits
 
-- Exact names are matched by folding; recipes have no alias field yet (T039/T040 may add one).
+- Exact names are matched without aliases: recipes have no alias field (the vector search covers other wordings). A name that is also an ordinary word (Alaska) counts as named.
 - Chroma runs in memory and is rebuilt at every start. Changing knowledge means a new artifact and a deploy.
 - Generated guests (T034) are validated and sent as bounded, untrusted context, never indexed.

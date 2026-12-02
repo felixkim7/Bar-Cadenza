@@ -29,6 +29,7 @@ from bar_cadenza.ai.server import (
     eligible_facts,
     handle,
     keyword_retrieve,
+    mentions,
     parse_reply,
     render,
 )
@@ -248,17 +249,37 @@ def test_candidates_rank_named_then_mentioned_then_tastes_and_skip_avoided(catal
     ranked = candidate_recipes(
         catalogue, available, tastes, "a margarita?", named="old_fashioned", k=8
     )
-    # Named, mentioned, then gin and citrus; the white rum drinks (daiquiri, mojito, pina
-    # colada) are left out.
-    assert [r.recipe_id for r in ranked] == [
-        "old_fashioned",
-        "margarita",
-        "bees_knees",
-        "gin_rickey",
-        "gin_and_tonic",
-    ]
+    # Named, mentioned, then gin and citrus; the white rum drinks are left out.
+    assert [r.recipe_id for r in ranked[:2]] == ["old_fashioned", "margarita"]
+    for r in ranked[2:]:
+        used = {i.ingredient_id for i in r.ingredients}
+        assert "gin" in used and "white_rum" not in used and "citrus" in r.flavor_tags
     said = candidate_recipes(catalogue, available, Preferences(), "진토닉 한 잔?")
     assert said[0].recipe_id == "gin_and_tonic"  # Korean, spaces ignored
+
+
+def test_a_drink_is_named_only_by_words_of_its_own():
+    assert mentions("a B&B, please", "B&B") and mentions("b & b!", "B&B")
+    for text in ("my hobby", "some BBQ", "rubber ducks", "club beer"):
+        assert not mentions(text, "B&B"), text
+    assert mentions("Two pina coladas.", "Piña Colada") and mentions("MARGARITA로", "Margarita")
+    assert mentions("네그로니를 줘요", "네그로니") and mentions("진토닉 한 잔", "진 토닉")
+    assert not mentions("에어비앤비에 묵었어요", "비 앤 비")
+
+
+def test_the_whole_catalogue_gives_few_candidates_that_vary_by_visit(catalogue):
+    """T040: any recipe named is a candidate, for each guest, unless they avoid it; with
+    nothing said, equals come in another order on another visit, the same on a Retry."""
+    for guest in catalogue.characters.values():
+        tastes = guest.preferences
+        for recipe in catalogue.recipes.values():
+            found = candidate_recipes(catalogue, catalogue.recipes, tastes, recipe.name.ko)
+            assert len(found) == MAX_CANDIDATES and recipe in found
+        seeds = ("save:shift1", "save:shift1", "save:shift2", "save:shift3")
+        first, again, *others = (
+            candidate_recipes(catalogue, catalogue.recipes, tastes, seed=s) for s in seeds
+        )
+        assert first == again and any(o != first for o in others)
 
 
 def test_the_context_stays_bounded_with_a_big_catalogue(catalogue):

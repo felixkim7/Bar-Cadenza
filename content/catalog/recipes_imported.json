@@ -1,0 +1,9564 @@
+{
+ "schema_version": 1,
+ "recipes": [
+  {
+   "recipe_id": "adonis",
+   "name": {
+    "en": "Adonis",
+    "ko": "아도니스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "fino_sherry",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "nutty",
+    "light"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "alaska",
+   "name": {
+    "en": "Alaska",
+    "ko": "알래스카"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "yellow_chartreuse",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "strong",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "alexander",
+   "name": {
+    "en": "Alexander",
+    "ko": "알렉산더"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "creme_de_cacao_white",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sweet",
+    "creamy",
+    "herbal"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "algonquin",
+   "name": {
+    "en": "Algonquin",
+    "ko": "알곤퀸"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "dry",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "amaretto_sour",
+   "name": {
+    "en": "Amaretto Sour",
+    "ko": "아마레토 사워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "amaretto",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 5000
+    },
+    {
+     "ingredient_id": "egg_white",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "nutty",
+    "sweet",
+    "sour"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "americano",
+   "name": {
+    "en": "Americano",
+    "ko": "아메리카노"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "herbal",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_wedge"
+  },
+  {
+   "recipe_id": "angel_face",
+   "name": {
+    "en": "Angel Face",
+    "ko": "엔젤 페이스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "apricot_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "calvados",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "strong",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/angel-face/"
+  },
+  {
+   "recipe_id": "aperol_spritz",
+   "name": {
+    "en": "Aperol Spritz",
+    "ko": "아페롤 스프리츠"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "aperol",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "prosecco",
+     "volume_ul": 90000,
+     "top": true
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 30000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "wine",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_wedge"
+  },
+  {
+   "recipe_id": "appletini",
+   "name": {
+    "en": "Appletini",
+    "ko": "애플티니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "apple_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "sour"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://cosmiccrisp.com/recipe/cosmic-crisp-appletini/"
+  },
+  {
+   "recipe_id": "army_and_navy",
+   "name": {
+    "en": "Army and Navy",
+    "ko": "아미 앤 네이비"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orgeat",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "nutty",
+    "citrus",
+    "sour"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "aviation",
+   "name": {
+    "en": "Aviation",
+    "ko": "에비에이션"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "maraschino_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "creme_de_violette",
+     "volume_ul": 5000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "floral",
+    "citrus",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/aviation/",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "b_and_b",
+   "name": {
+    "en": "B&B",
+    "ko": "비 앤 비"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "benedictine",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "herbal",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "bahama_mama",
+   "name": {
+    "en": "Bahama Mama",
+    "ko": "바하마 마마"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "dark_rum",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "coconut_rum",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 120000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "hurricane",
+   "ice": "crushed",
+   "flavor_tags": [
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "pineapple_wedge"
+  },
+  {
+   "recipe_id": "bamboo",
+   "name": {
+    "en": "Bamboo",
+    "ko": "뱀부"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "fino_sherry",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 2000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "dry",
+    "savory",
+    "herbal"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "batanga",
+   "name": {
+    "en": "Batanga",
+    "ko": "바탕가"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "cola",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "garnish",
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "salt_rim"
+  },
+  {
+   "recipe_id": "batida_de_coco",
+   "name": {
+    "en": "Batida de Coco",
+    "ko": "바치다 지 코코"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cachaca",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "coconut_milk",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "crushed",
+   "flavor_tags": [
+    "sweet",
+    "creamy"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.cocktailexplorer.co/cocktails/batida-de-coco/steve-the-bartender/"
+  },
+  {
+   "recipe_id": "bellini",
+   "name": {
+    "en": "Bellini",
+    "ko": "벨리니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "peach_puree",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "prosecco",
+     "volume_ul": 100000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "top",
+    "serve"
+   ],
+   "glass_id": "champagne_flute",
+   "ice": "none",
+   "flavor_tags": [
+    "fruity",
+    "light",
+    "sweet"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "bentley",
+   "name": {
+    "en": "Bentley",
+    "ko": "벤틀리"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "calvados",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 45000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "bijou",
+   "name": {
+    "en": "Bijou",
+    "ko": "비주"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "green_chartreuse",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "strong",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "black_russian",
+   "name": {
+    "en": "Black Russian",
+    "ko": "블랙 러시안"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 20000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "blinker",
+   "name": {
+    "en": "Blinker",
+    "ko": "블링커"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "grapefruit_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "fruity",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "blood_and_sand",
+   "name": {
+    "en": "Blood and Sand",
+    "ko": "블러드 앤 샌드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "cherry_liqueur",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "blue_hawaiian",
+   "name": {
+    "en": "Blue Hawaiian",
+    "ko": "블루 하와이안"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "blue_curacao",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "cream_of_coconut",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "blend",
+   "steps": [
+    "measure",
+    "add_ice",
+    "blend",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "blended",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "creamy"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.food.com/recipe/blue-hawaiian-118310",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "blue_lagoon",
+   "name": {
+    "en": "Blue Lagoon",
+    "ko": "블루 라군"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 40000
+    },
+    {
+     "ingredient_id": "blue_curacao",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "lemon_lime_soda",
+     "volume_ul": 75000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "collins",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.diffordsguide.com/cocktails/recipe/264/blue-lagoon",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "bobby_burns",
+   "name": {
+    "en": "Bobby Burns",
+    "ko": "바비 번스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "benedictine",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "strong",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "bourbon_renewal",
+   "name": {
+    "en": "Bourbon Renewal",
+    "ko": "버번 리뉴얼"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "creme_de_cassis",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "brandy_crusta",
+   "name": {
+    "en": "Brandy Crusta",
+    "ko": "브랜디 크러스타"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 52500
+    },
+    {
+     "ingredient_id": "maraschino_liqueur",
+     "volume_ul": 7500
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 5000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 5000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "garnish",
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "strong",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://iba-world.com/iba-cocktail/brandy-crusta/",
+   "garnish_id": "sugar_rim"
+  },
+  {
+   "recipe_id": "brandy_milk_punch",
+   "name": {
+    "en": "Brandy Milk Punch",
+    "ko": "브랜디 밀크 펀치"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "whole_milk",
+     "volume_ul": 120000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "vanilla_extract",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "creamy",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "brandy_sour",
+   "name": {
+    "en": "Brandy Sour",
+    "ko": "브랜디 사워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sour",
+    "fruity",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "brass_monkey",
+   "name": {
+    "en": "Brass Monkey",
+    "ko": "브라스 몽키"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "dark_rum",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 120000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "bronx",
+   "name": {
+    "en": "Bronx",
+    "ko": "브롱크스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "herbal",
+    "fruity"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "brown_derby",
+   "name": {
+    "en": "Brown Derby",
+    "ko": "브라운 더비"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "grapefruit_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "honey_syrup",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "bushwacker",
+   "name": {
+    "en": "Bushwacker",
+    "ko": "부시웨커"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "dark_rum",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "creme_de_cacao_dark",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "whole_milk",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "cream_of_coconut",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "blend",
+   "steps": [
+    "measure",
+    "add_ice",
+    "blend",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "milkshake",
+   "ice": "blended",
+   "flavor_tags": [
+    "creamy",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://www.zealcreamery.com/recipes/bushwacker-cocktailnbsp",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "camerons_kick",
+   "name": {
+    "en": "Cameron's Kick",
+    "ko": "캐머런스 킥"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "irish_whisky",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "orgeat",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "nutty",
+    "citrus",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "campari_soda",
+   "name": {
+    "en": "Campari Soda",
+    "ko": "캄파리 소다"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "refreshing",
+    "light"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_wedge"
+  },
+  {
+   "recipe_id": "cape_codder",
+   "name": {
+    "en": "Cape Codder",
+    "ko": "케이프 코더"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 120000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "caribou_lou",
+   "name": {
+    "en": "Caribou Lou",
+    "ko": "카리부 루"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "overproof_rum",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "coconut_rum",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 150000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "strong",
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://www.food.com/recipe/caribou-lou-459044"
+  },
+  {
+   "recipe_id": "champagne_cocktail",
+   "name": {
+    "en": "Champagne Cocktail",
+    "ko": "샴페인 칵테일"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 10000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 5000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    },
+    {
+     "ingredient_id": "champagne",
+     "volume_ul": 90000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "champagne_flute",
+   "ice": "none",
+   "flavor_tags": [
+    "dry",
+    "sweet",
+    "spicy"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "champs_elysees",
+   "name": {
+    "en": "Champs-Élysées",
+    "ko": "샹젤리제"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "green_chartreuse",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "citrus",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "chilcano",
+   "name": {
+    "en": "Chilcano",
+    "ko": "칠카노"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "pisco",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    },
+    {
+     "ingredient_id": "ginger_ale",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "clover_club",
+   "name": {
+    "en": "Clover Club",
+    "ko": "클로버 클럽"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "egg_white",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "creamy"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.americanprohibitionmuseum.com/cocktails/clover-club"
+  },
+  {
+   "recipe_id": "corpse_reviver_no_one",
+   "name": {
+    "en": "Corpse Reviver No. 1",
+    "ko": "콥스 리바이버 넘버 원"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "calvados",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "strong",
+    "herbal"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "cosmopolitan",
+   "name": {
+    "en": "Cosmopolitan",
+    "ko": "코스모폴리탄"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "cuba_libre",
+   "name": {
+    "en": "Cuba Libre",
+    "ko": "쿠바 리브레"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 10000
+    },
+    {
+     "ingredient_id": "cola",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "dark_and_stormy",
+   "name": {
+    "en": "Dark 'n' Stormy",
+    "ko": "다크 앤 스토미"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "ginger_beer",
+     "volume_ul": 100000,
+     "top": true
+    },
+    {
+     "ingredient_id": "dark_rum",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "sweet",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "division_bell",
+   "name": {
+    "en": "Division Bell",
+    "ko": "디비전 벨"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "mezcal",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "aperol",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "maraschino_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "smoky",
+    "bitter",
+    "citrus"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "dubliner",
+   "name": {
+    "en": "Dubliner",
+    "ko": "더블리너"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "irish_whisky",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 3000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "strong",
+    "citrus",
+    "herbal"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "el_diablo",
+   "name": {
+    "en": "El Diablo",
+    "ko": "엘 디아블로"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "creme_de_cassis",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "ginger_beer",
+     "volume_ul": 90000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "spicy",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "el_presidente",
+   "name": {
+    "en": "El Presidente",
+    "ko": "엘 프레지덴테"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 7500
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 5000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "dry",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "espresso_martini",
+   "name": {
+    "en": "Espresso Martini",
+    "ko": "에스프레소 마티니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "espresso",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "bitter",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "fernet_and_coke",
+   "name": {
+    "en": "Fernet and Coke",
+    "ko": "페르넷 콕"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "fernet_branca",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "cola",
+     "volume_ul": 150000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "herbal",
+    "sweet"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "fitzgerald",
+   "name": {
+    "en": "Fitzgerald",
+    "ko": "피츠제럴드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "citrus",
+    "spicy",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "french_75",
+   "name": {
+    "en": "French 75",
+    "ko": "프렌치 세븐티파이브"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "champagne",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "champagne_flute",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "refreshing",
+    "dry"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "french_connection",
+   "name": {
+    "en": "French Connection",
+    "ko": "프렌치 커넥션"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 35000
+    },
+    {
+     "ingredient_id": "amaretto",
+     "volume_ul": 35000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "nutty",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "french_martini",
+   "name": {
+    "en": "French Martini",
+    "ko": "프렌치 마티니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "raspberry_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 45000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "french_pearl",
+   "name": {
+    "en": "French Pearl",
+    "ko": "프렌치 펄"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "anise_liqueur",
+     "volume_ul": 7500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "muddle",
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://drinkboy.com/Mobile/Recipe.aspx?itemid=261",
+   "garnish_id": "mint_sprig",
+   "muddled": {
+    "mint_sprig": 1
+   }
+  },
+  {
+   "recipe_id": "frisco",
+   "name": {
+    "en": "Frisco",
+    "ko": "프리스코"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "benedictine",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "strong",
+    "herbal",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "fuzzy_navel",
+   "name": {
+    "en": "Fuzzy Navel",
+    "ko": "퍼지 네이블"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "peach_schnapps",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 120000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "light"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "garibaldi",
+   "name": {
+    "en": "Garibaldi",
+    "ko": "가리발디"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 120000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "citrus",
+    "fruity"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_wedge"
+  },
+  {
+   "recipe_id": "gimlet",
+   "name": {
+    "en": "Gimlet",
+    "ko": "김렛"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "sour",
+    "sweet"
+   ],
+   "unlock_level": 1,
+   "provenance": "https://www.thecocktailproject.com/drink-recipes/gimlet",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "gin_fizz",
+   "name": {
+    "en": "Gin Fizz",
+    "ko": "진 피즈"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 10000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 80000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "refreshing",
+    "light"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "gin_sour",
+   "name": {
+    "en": "Gin Sour",
+    "ko": "진 사워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "egg_white",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sour",
+    "herbal",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "gin_and_it",
+   "name": {
+    "en": "Gin and It",
+    "ko": "진 앤 잇"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "strong",
+    "sweet"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "gin_and_juice",
+   "name": {
+    "en": "Gin and Juice",
+    "ko": "진 앤 주스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 90000
+    },
+    {
+     "ingredient_id": "grapefruit_juice",
+     "volume_ul": 60000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "godfather",
+   "name": {
+    "en": "Godfather",
+    "ko": "갓파더"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "amaretto",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "nutty",
+    "strong",
+    "sweet"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "golden_cadillac",
+   "name": {
+    "en": "Golden Cadillac",
+    "ko": "골든 캐딜락"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "galliano",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "creme_de_cacao_white",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sweet",
+    "creamy",
+    "herbal"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "golden_dream",
+   "name": {
+    "en": "Golden Dream",
+    "ko": "골든 드림"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "galliano",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sweet",
+    "creamy",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "grasshopper",
+   "name": {
+    "en": "Grasshopper",
+    "ko": "그래스호퍼"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "creme_de_cacao_white",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "creme_de_menthe_green",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 20000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sweet",
+    "creamy",
+    "herbal"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/grasshopper/"
+  },
+  {
+   "recipe_id": "green_ghost",
+   "name": {
+    "en": "Green Ghost",
+    "ko": "그린 고스트"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "green_chartreuse",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "sour",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://www.diffordsguide.com/cocktails/recipe/6566/green-ghost"
+  },
+  {
+   "recipe_id": "greyhound",
+   "name": {
+    "en": "Greyhound",
+    "ko": "그레이하운드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "grapefruit_juice",
+     "volume_ul": 120000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "hanky_panky",
+   "name": {
+    "en": "Hanky Panky",
+    "ko": "행키 팽키"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "fernet_branca",
+     "volume_ul": 7500
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "bitter",
+    "herbal",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/hanky-panky/",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "havana_special",
+   "name": {
+    "en": "Havana Special",
+    "ko": "하바나 스페셜"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "maraschino_liqueur",
+     "volume_ul": 7500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "horses_neck",
+   "name": {
+    "en": "Horse's Neck",
+    "ko": "호시스 넥"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 40000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    },
+    {
+     "ingredient_id": "ginger_ale",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "sweet",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "hotel_nacional",
+   "name": {
+    "en": "Hotel Nacional",
+    "ko": "호텔 나시오날"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gold_rum",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "apricot_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "hugo_spritz",
+   "name": {
+    "en": "Hugo Spritz",
+    "ko": "휴고 스프리츠"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "elderflower_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "prosecco",
+     "volume_ul": 120000,
+     "top": true
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 30000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "muddle",
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "wine",
+   "ice": "cubes",
+   "flavor_tags": [
+    "floral",
+    "herbal",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "mint_sprig",
+   "muddled": {
+    "mint_sprig": 1
+   }
+  },
+  {
+   "recipe_id": "industry_sour",
+   "name": {
+    "en": "Industry Sour",
+    "ko": "인더스트리 사워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "fernet_branca",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "green_chartreuse",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "bitter",
+    "sour"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "jack_rose",
+   "name": {
+    "en": "Jack Rose",
+    "ko": "잭 로즈"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "applejack",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sour",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "jack_and_coke",
+   "name": {
+    "en": "Jack and Coke",
+    "ko": "잭콕"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tennessee_whisky",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "cola",
+     "volume_ul": 150000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "japanese_slipper",
+   "name": {
+    "en": "Japanese Slipper",
+    "ko": "재패니즈 슬리퍼"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "melon_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "sour"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "john_collins",
+   "name": {
+    "en": "John Collins",
+    "ko": "존 콜린스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "collins",
+   "ice": "cubes",
+   "flavor_tags": [
+    "citrus",
+    "refreshing",
+    "light"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "jungle_bird",
+   "name": {
+    "en": "Jungle Bird",
+    "ko": "정글 버드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "dark_rum",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 120000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "hurricane",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://www.diffordsguide.com/cocktails/recipe/1082/jungle-bird",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "kamikaze",
+   "name": {
+    "en": "Kamikaze",
+    "ko": "카미카제"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "nick_and_nora",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "strong",
+    "sour"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "kir_royale",
+   "name": {
+    "en": "Kir Royale",
+    "ko": "키르 로얄"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "creme_de_cassis",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "champagne",
+     "volume_ul": 135000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "top",
+    "serve"
+   ],
+   "glass_id": "champagne_flute",
+   "ice": "none",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "light"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "last_word",
+   "name": {
+    "en": "Last Word",
+    "ko": "라스트 워드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "green_chartreuse",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "maraschino_liqueur",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "sour",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://iba-world.com/iba-cocktail/last-word/"
+  },
+  {
+   "recipe_id": "lillet_tonic",
+   "name": {
+    "en": "Lillet Tonic",
+    "ko": "릴레 토닉"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "lillet_blanc",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "tonic_water",
+     "volume_ul": 100000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "wine",
+   "ice": "cubes",
+   "flavor_tags": [
+    "floral",
+    "bitter",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "cucumber_ribbon"
+  },
+  {
+   "recipe_id": "london_calling",
+   "name": {
+    "en": "London Calling",
+    "ko": "런던 콜링"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "fino_sherry",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "dry",
+    "citrus",
+    "herbal"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "long_island_iced_tea",
+   "name": {
+    "en": "Long Island Iced Tea",
+    "ko": "롱 아일랜드 아이스티"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 25000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "cola",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "collins",
+   "ice": "cubes",
+   "flavor_tags": [
+    "strong",
+    "citrus",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "lucien_gaudin",
+   "name": {
+    "en": "Lucien Gaudin",
+    "ko": "뤼시앵 고댕"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "bitter",
+    "citrus",
+    "dry"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "madras",
+   "name": {
+    "en": "Madras",
+    "ko": "마드라스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 90000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "mai_tai",
+   "name": {
+    "en": "Mai Tai",
+    "ko": "마이타이"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gold_rum",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orgeat",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "demerara_syrup",
+     "volume_ul": 7500
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "crushed",
+   "flavor_tags": [
+    "nutty",
+    "citrus",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://ultimatemaitai.com/about/recipes/",
+   "garnish_id": "mint_sprig"
+  },
+  {
+   "recipe_id": "malibu_and_pineapple",
+   "name": {
+    "en": "Malibu and Pineapple",
+    "ko": "말리부 파인애플"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "coconut_rum",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 100000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "pineapple_wedge"
+  },
+  {
+   "recipe_id": "mamie_taylor",
+   "name": {
+    "en": "Mamie Taylor",
+    "ko": "메이미 테일러"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "ginger_beer",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "man_o_war",
+   "name": {
+    "en": "Man o' War",
+    "ko": "맨 오 워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "strong",
+    "citrus",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "mary_pickford",
+   "name": {
+    "en": "Mary Pickford",
+    "ko": "메리 픽포드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "maraschino_liqueur",
+     "volume_ul": 7500
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 5000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/mary-pickford/"
+  },
+  {
+   "recipe_id": "matador",
+   "name": {
+    "en": "Matador",
+    "ko": "마타도르"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 90000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "pineapple_wedge"
+  },
+  {
+   "recipe_id": "melon_ball",
+   "name": {
+    "en": "Melon Ball",
+    "ko": "멜론 볼"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "melon_liqueur",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 60000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "mexican_firing_squad",
+   "name": {
+    "en": "Mexican Firing Squad",
+    "ko": "멕시칸 파이어링 스쿼드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 4000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "citrus",
+    "sweet",
+    "spicy"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "midori_sour",
+   "name": {
+    "en": "Midori Sour",
+    "ko": "미도리 사워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "melon_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "fruity",
+    "sour"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "milano_torino",
+   "name": {
+    "en": "Milano-Torino",
+    "ko": "밀라노 토리노"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 45000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "sweet",
+    "herbal"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_wedge"
+  },
+  {
+   "recipe_id": "mimosa",
+   "name": {
+    "en": "Mimosa",
+    "ko": "미모사"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 75000
+    },
+    {
+     "ingredient_id": "champagne",
+     "volume_ul": 75000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "top",
+    "serve"
+   ],
+   "glass_id": "champagne_flute",
+   "ice": "none",
+   "flavor_tags": [
+    "citrus",
+    "light",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "mint_julep",
+   "name": {
+    "en": "Mint Julep",
+    "ko": "민트 줄렙"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "muddle",
+    "measure",
+    "add_ice",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "julep_cup",
+   "ice": "crushed",
+   "flavor_tags": [
+    "herbal",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "mint_sprig",
+   "muddled": {
+    "mint_sprig": 1
+   }
+  },
+  {
+   "recipe_id": "monte_carlo",
+   "name": {
+    "en": "Monte Carlo",
+    "ko": "몬테카를로"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "benedictine",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "strong",
+    "herbal",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "moscow_mule",
+   "name": {
+    "en": "Moscow Mule",
+    "ko": "모스코 뮬"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 10000
+    },
+    {
+     "ingredient_id": "ginger_beer",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "mule_mug",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "mudslide",
+   "name": {
+    "en": "Mudslide",
+    "ko": "머드슬라이드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "irish_cream",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 45000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "creamy"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "naked_and_famous",
+   "name": {
+    "en": "Naked and Famous",
+    "ko": "네이키드 앤 페이머스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "mezcal",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "yellow_chartreuse",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "aperol",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "smoky",
+    "citrus",
+    "herbal"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://iba-world.com/iba-cocktail/naked-and-famous/"
+  },
+  {
+   "recipe_id": "new_york",
+   "name": {
+    "en": "New York",
+    "ko": "뉴욕"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 5000
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 5000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sour",
+    "fruity",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "nutty_irishman",
+   "name": {
+    "en": "Nutty Irishman",
+    "ko": "너티 아이리시맨"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "hazelnut_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "irish_cream",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "creamy",
+    "nutty"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "old_cuban",
+   "name": {
+    "en": "Old Cuban",
+    "ko": "올드 쿠반"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gold_rum",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    },
+    {
+     "ingredient_id": "champagne",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "muddle",
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "mint_sprig",
+   "muddled": {
+    "mint_sprig": 1
+   }
+  },
+  {
+   "recipe_id": "orange_blossom",
+   "name": {
+    "en": "Orange Blossom",
+    "ko": "오렌지 블로섬"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "sweet",
+    "herbal"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "orgasm",
+   "name": {
+    "en": "Orgasm",
+    "ko": "오르가슴"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "amaretto",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "irish_cream",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "creamy",
+    "nutty"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "painkiller",
+   "name": {
+    "en": "Painkiller",
+    "ko": "페인킬러"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "dark_rum",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 120000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "cream_of_coconut",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "hurricane",
+   "ice": "crushed",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "creamy"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "paloma",
+   "name": {
+    "en": "Paloma",
+    "ko": "팔로마"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "grapefruit_juice",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "agave_syrup",
+     "volume_ul": 7500
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "garnish",
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "citrus",
+    "refreshing",
+    "sour"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.loveandlemons.com/paloma/",
+   "garnish_id": "salt_rim"
+  },
+  {
+   "recipe_id": "paper_plane",
+   "name": {
+    "en": "Paper Plane",
+    "ko": "페이퍼 플레인"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "amaro_nonino",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "aperol",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "bitter",
+    "citrus",
+    "herbal"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://iba-world.com/iba-cocktail/paper-plane/"
+  },
+  {
+   "recipe_id": "paradise",
+   "name": {
+    "en": "Paradise",
+    "ko": "파라다이스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "apricot_liqueur",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/paradise/"
+  },
+  {
+   "recipe_id": "passion_fruit_martini",
+   "name": {
+    "en": "Passion Fruit Martini",
+    "ko": "패션프루트 마티니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "passion_fruit_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 40000
+    },
+    {
+     "ingredient_id": "passion_fruit_puree",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sour",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.passoa.com/en/cocktail/passion-fruit-martini"
+  },
+  {
+   "recipe_id": "pearl_harbor",
+   "name": {
+    "en": "Pearl Harbor",
+    "ko": "펄 하버"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "melon_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 120000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "pineapple_wedge"
+  },
+  {
+   "recipe_id": "pegu_club",
+   "name": {
+    "en": "Pegu Club",
+    "ko": "페구 클럽"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 1000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "dry",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "pink_gin",
+   "name": {
+    "en": "Pink Gin",
+    "ko": "핑크 진"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 3000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "dry",
+    "strong",
+    "spicy"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "pink_lady",
+   "name": {
+    "en": "Pink Lady",
+    "ko": "핑크 레이디"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "applejack",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "egg_white",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "sour",
+    "creamy"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "pisco_sour",
+   "name": {
+    "en": "Pisco Sour",
+    "ko": "피스코 사워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "pisco",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "egg_white",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 3000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "top",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sour",
+    "fruity",
+    "creamy"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "planters_punch",
+   "name": {
+    "en": "Planter's Punch",
+    "ko": "플랜터스 펀치"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "dark_rum",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 35000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 35000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 10000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 10000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 3000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "hurricane",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://www.wickiwackiwoo.com/planters-punch-cocktail-recipe/",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "poinsettia",
+   "name": {
+    "en": "Poinsettia",
+    "ko": "포인세티아"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "champagne",
+     "volume_ul": 90000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "top",
+    "serve"
+   ],
+   "glass_id": "champagne_flute",
+   "ice": "none",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "port_and_tonic",
+   "name": {
+    "en": "Port and Tonic",
+    "ko": "포트 토닉"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "port",
+     "volume_ul": 90000
+    },
+    {
+     "ingredient_id": "tonic_water",
+     "volume_ul": 90000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "wine",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "bitter",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "https://www.porto-cruz.com/en/cocktails/cruz-tawny-tonic/"
+  },
+  {
+   "recipe_id": "presbyterian",
+   "name": {
+    "en": "Presbyterian",
+    "ko": "프레스비테리언"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "ginger_ale",
+     "volume_ul": 60000,
+     "top": true
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "ramos_gin_fizz",
+   "name": {
+    "en": "Ramos Gin Fizz",
+    "ko": "라모스 진 피즈"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "egg_white",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_flower_water",
+     "volume_ul": 3000
+    },
+    {
+     "ingredient_id": "vanilla_extract",
+     "volume_ul": 2000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "top",
+    "serve"
+   ],
+   "glass_id": "collins",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "creamy",
+    "citrus",
+    "floral"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "rebujito",
+   "name": {
+    "en": "Rebujito",
+    "ko": "레부히토"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "fino_sherry",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_lime_soda",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "light",
+    "refreshing",
+    "citrus"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "mint_sprig"
+  },
+  {
+   "recipe_id": "red_lion",
+   "name": {
+    "en": "Red Lion",
+    "ko": "레드 라이언"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "garnish",
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "sugar_rim"
+  },
+  {
+   "recipe_id": "redheaded_slut",
+   "name": {
+    "en": "Redheaded Slut",
+    "ko": "레드헤디드 슬럿"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "jagermeister",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "peach_schnapps",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "shooter",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "revolver",
+   "name": {
+    "en": "Revolver",
+    "ko": "리볼버"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "strong",
+    "sweet",
+    "bitter"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "rosita",
+   "name": {
+    "en": "Rosita",
+    "ko": "로지타"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "herbal",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "royal_hawaiian",
+   "name": {
+    "en": "Royal Hawaiian",
+    "ko": "로열 하와이안"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orgeat",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "nutty",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "rum_sour",
+   "name": {
+    "en": "Rum Sour",
+    "ko": "럼 사워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gold_rum",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sour",
+    "sweet",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "rum_and_coke",
+   "name": {
+    "en": "Rum and Coke",
+    "ko": "럼 앤 콕"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "cola",
+     "volume_ul": 150000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "russian_spring_punch",
+   "name": {
+    "en": "Russian Spring Punch",
+    "ko": "러시안 스프링 펀치"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 25000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 25000
+    },
+    {
+     "ingredient_id": "creme_de_cassis",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 10000
+    },
+    {
+     "ingredient_id": "prosecco",
+     "volume_ul": 90000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://iba-world.com/iba-cocktail/russian-spring-punch/"
+  },
+  {
+   "recipe_id": "rusty_nail",
+   "name": {
+    "en": "Rusty Nail",
+    "ko": "러스티 네일"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "drambuie",
+     "volume_ul": 25000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "strong",
+    "herbal"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "satans_whiskers",
+   "name": {
+    "en": "Satan's Whiskers",
+    "ko": "사탄스 위스커스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "herbal",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "scarlet_ohara",
+   "name": {
+    "en": "Scarlet O'Hara",
+    "ko": "스칼렛 오하라"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "southern_comfort",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 90000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "scofflaw",
+   "name": {
+    "en": "Scofflaw",
+    "ko": "스코플로"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "dry"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "scotch_and_coconut_water",
+   "name": {
+    "en": "Scotch and Coconut Water",
+    "ko": "스카치 앤 코코넛 워터"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "coconut_water",
+     "volume_ul": 90000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "light",
+    "refreshing",
+    "nutty"
+   ],
+   "unlock_level": 1,
+   "provenance": "https://shop.sgproof.com/recipes/whiskey-recipes/scotch-and-coconut-water",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "scotch_and_soda",
+   "name": {
+    "en": "Scotch and Soda",
+    "ko": "스카치 앤 소다"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "dry",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "screwdriver",
+   "name": {
+    "en": "Screwdriver",
+    "ko": "스크루드라이버"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 100000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "sweet"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "sea_breeze",
+   "name": {
+    "en": "Sea Breeze",
+    "ko": "시 브리즈"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 40000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 120000
+    },
+    {
+     "ingredient_id": "grapefruit_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "sex_on_the_beach",
+   "name": {
+    "en": "Sex on the Beach",
+    "ko": "섹스 온 더 비치"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 40000
+    },
+    {
+     "ingredient_id": "peach_schnapps",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 40000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 40000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "sherry_cobbler",
+   "name": {
+    "en": "Sherry Cobbler",
+    "ko": "셰리 코블러"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "fino_sherry",
+     "volume_ul": 90000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "muddle",
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "crushed",
+   "flavor_tags": [
+    "fruity",
+    "light",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_wedge",
+   "muddled": {
+    "orange_wedge": 2
+   }
+  },
+  {
+   "recipe_id": "sicilian_kiss",
+   "name": {
+    "en": "Sicilian Kiss",
+    "ko": "시칠리안 키스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "southern_comfort",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "amaretto",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "shooter",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sweet",
+    "nutty",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "siesta",
+   "name": {
+    "en": "Siesta",
+    "ko": "시에스타"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "grapefruit_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "bitter",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "singapore_sling",
+   "name": {
+    "en": "Singapore Sling",
+    "ko": "싱가포르 슬링"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "cherry_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 120000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 7500
+    },
+    {
+     "ingredient_id": "benedictine",
+     "volume_ul": 7500
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 10000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "hurricane",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "herbal"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://www.raffles.com/magazine/singapore/How-the-Singapore-Sling-conquered-the-world-/",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "south_side",
+   "name": {
+    "en": "South Side",
+    "ko": "사우스 사이드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "muddle",
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "mint_sprig",
+   "muddled": {
+    "mint_sprig": 1
+   }
+  },
+  {
+   "recipe_id": "st_germain_cocktail",
+   "name": {
+    "en": "St-Germain Cocktail",
+    "ko": "생제르맹 칵테일"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "elderflower_liqueur",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "prosecco",
+     "volume_ul": 60000,
+     "top": true
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "wine",
+   "ice": "cubes",
+   "flavor_tags": [
+    "floral",
+    "light",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "stinger",
+   "name": {
+    "en": "Stinger",
+    "ko": "스팅어"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "creme_de_menthe_white",
+     "volume_ul": 20000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "suffering_bastard",
+   "name": {
+    "en": "Suffering Bastard",
+    "ko": "서퍼링 바스타드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    },
+    {
+     "ingredient_id": "ginger_beer",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "collins",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "citrus",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "mint_sprig"
+  },
+  {
+   "recipe_id": "surfer_on_acid",
+   "name": {
+    "en": "Surfer on Acid",
+    "ko": "서퍼 온 애시드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "jagermeister",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "coconut_rum",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "herbal",
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "tequila_sunrise",
+   "name": {
+    "en": "Tequila Sunrise",
+    "ko": "테킬라 선라이즈"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 90000
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 15000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "sweet"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "tipperary",
+   "name": {
+    "en": "Tipperary",
+    "ko": "티퍼러리"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "irish_whisky",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 25000
+    },
+    {
+     "ingredient_id": "green_chartreuse",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "strong",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://iba-world.com/iba-cocktail/tipperary/"
+  },
+  {
+   "recipe_id": "toasted_almond",
+   "name": {
+    "en": "Toasted Almond",
+    "ko": "토스티드 아몬드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "amaretto",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 60000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "creamy",
+    "nutty"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "toronto",
+   "name": {
+    "en": "Toronto",
+    "ko": "토론토"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "fernet_branca",
+     "volume_ul": 7500
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 7500
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "bitter",
+    "herbal",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "trinidad_sour",
+   "name": {
+    "en": "Trinidad Sour",
+    "ko": "트리니다드 사워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orgeat",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "bitter",
+    "spicy",
+    "nutty"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://iba-world.com/iba-cocktail/trinidad-sour/"
+  },
+  {
+   "recipe_id": "twentieth_century",
+   "name": {
+    "en": "Twentieth Century",
+    "ko": "트웬티스 센추리"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "lillet_blanc",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "creme_de_cacao_white",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "sweet",
+    "herbal"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "velvet_hammer",
+   "name": {
+    "en": "Velvet Hammer",
+    "ko": "벨벳 해머"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "creme_de_cacao_white",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 60000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sweet",
+    "creamy",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "vesper",
+   "name": {
+    "en": "Vesper",
+    "ko": "베스퍼"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lillet_blanc",
+     "volume_ul": 7500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "strong",
+    "dry",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist"
+  },
+  {
+   "recipe_id": "vieux_carre",
+   "name": {
+    "en": "Vieux Carré",
+    "ko": "뷰 카레"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "benedictine",
+     "volume_ul": 5000
+    },
+    {
+     "ingredient_id": "peychauds_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "strong",
+    "herbal",
+    "spicy"
+   ],
+   "unlock_level": 3,
+   "provenance": "https://iba-world.com/iba-cocktail/vieux-carre/",
+   "garnish_id": "orange_twist"
+  },
+  {
+   "recipe_id": "vodka_red_bull",
+   "name": {
+    "en": "Vodka Red Bull",
+    "ko": "보드카 레드불"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "energy_drink",
+     "volume_ul": 150000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "fruity"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "vodka_soda",
+   "name": {
+    "en": "Vodka Soda",
+    "ko": "보드카 소다"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 150000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "dry",
+    "light",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "vodka_tonic",
+   "name": {
+    "en": "Vodka Tonic",
+    "ko": "보드카 토닉"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "tonic_water",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "refreshing"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "ward_eight",
+   "name": {
+    "en": "Ward Eight",
+    "ko": "워드 에이트"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)"
+  },
+  {
+   "recipe_id": "whisky_smash",
+   "name": {
+    "en": "Whisky Smash",
+    "ko": "위스키 스매시"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "muddle",
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "crushed",
+   "flavor_tags": [
+    "citrus",
+    "herbal",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "mint_sprig",
+   "muddled": {
+    "lemon_wedge": 3,
+    "mint_sprig": 1
+   }
+  },
+  {
+   "recipe_id": "whisky_sour",
+   "name": {
+    "en": "Whisky Sour",
+    "ko": "위스키 사워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sour",
+    "citrus",
+    "strong"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "cocktail_cherry"
+  },
+  {
+   "recipe_id": "white_lady",
+   "name": {
+    "en": "White Lady",
+    "ko": "화이트 레이디"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 40000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 20000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sweet",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/white-lady/"
+  },
+  {
+   "recipe_id": "woo_woo",
+   "name": {
+    "en": "Woo Woo",
+    "ko": "우우"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "peach_schnapps",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 90000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge"
+  },
+  {
+   "recipe_id": "fifty_fifty_martini",
+   "name": {
+    "en": "50/50 Martini",
+    "ko": "피프티 피프티 마티니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_bitters",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "dry",
+    "herbal"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist",
+   "variant_of": "dry_martini"
+  },
+  {
+   "recipe_id": "adios_motherfucker",
+   "name": {
+    "en": "Adios Motherfucker",
+    "ko": "아디오스 마더퍼커"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "blue_curacao",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "lemon_lime_soda",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "collins",
+   "ice": "cubes",
+   "flavor_tags": [
+    "strong",
+    "sweet",
+    "citrus"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "long_island_iced_tea"
+  },
+  {
+   "recipe_id": "bacardi_cocktail",
+   "name": {
+    "en": "Bacardi Cocktail",
+    "ko": "바카디 칵테일"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "grenadine",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sour",
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "daiquiri"
+  },
+  {
+   "recipe_id": "bay_breeze",
+   "name": {
+    "en": "Bay Breeze",
+    "ko": "베이 브리즈"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 90000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 45000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge",
+   "variant_of": "sea_breeze"
+  },
+  {
+   "recipe_id": "between_the_sheets",
+   "name": {
+    "en": "Between the Sheets",
+    "ko": "비트윈 더 시츠"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 20000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "strong",
+    "citrus"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/between-the-sheets/",
+   "variant_of": "sidecar"
+  },
+  {
+   "recipe_id": "blue_kamikaze",
+   "name": {
+    "en": "Blue Kamikaze",
+    "ko": "블루 카미카제"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "blue_curacao",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "nick_and_nora",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "strong",
+    "sour"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "kamikaze"
+  },
+  {
+   "recipe_id": "blue_margarita",
+   "name": {
+    "en": "Blue Margarita",
+    "ko": "블루 마가리타"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "blue_curacao",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "garnish",
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "margarita",
+   "ice": "cubes",
+   "flavor_tags": [
+    "citrus",
+    "sour",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "salt_rim",
+   "variant_of": "margarita"
+  },
+  {
+   "recipe_id": "boston_sour",
+   "name": {
+    "en": "Boston Sour",
+    "ko": "보스턴 사워"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "egg_white",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sour",
+    "citrus",
+    "creamy"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "whisky_sour"
+  },
+  {
+   "recipe_id": "boulevardier",
+   "name": {
+    "en": "Boulevardier",
+    "ko": "불바디에"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "bitter",
+    "strong",
+    "herbal"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/boulevardier/",
+   "garnish_id": "orange_twist",
+   "variant_of": "negroni"
+  },
+  {
+   "recipe_id": "bourbon_milk_punch",
+   "name": {
+    "en": "Bourbon Milk Punch",
+    "ko": "버번 밀크 펀치"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "whole_milk",
+     "volume_ul": 120000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "vanilla_extract",
+     "volume_ul": 1000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "creamy",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "brandy_milk_punch"
+  },
+  {
+   "recipe_id": "brandy_alexander",
+   "name": {
+    "en": "Brandy Alexander",
+    "ko": "브랜디 알렉산더"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "creme_de_cacao_dark",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sweet",
+    "creamy",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/alexander/",
+   "variant_of": "alexander"
+  },
+  {
+   "recipe_id": "brave_bull",
+   "name": {
+    "en": "Brave Bull",
+    "ko": "브레이브 불"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "black_russian"
+  },
+  {
+   "recipe_id": "caipirissima",
+   "name": {
+    "en": "Caipirissima",
+    "ko": "카이피리시마"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "muddle",
+    "measure",
+    "add_ice",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "crushed",
+   "flavor_tags": [
+    "citrus",
+    "sour",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "muddled": {
+    "lime_wedge": 4
+   },
+   "variant_of": "caipirinha"
+  },
+  {
+   "recipe_id": "caipiroska",
+   "name": {
+    "en": "Caipiroska",
+    "ko": "카이피로스카"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "muddle",
+    "measure",
+    "add_ice",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "crushed",
+   "flavor_tags": [
+    "citrus",
+    "sour",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "muddled": {
+    "lime_wedge": 4
+   },
+   "variant_of": "caipirinha"
+  },
+  {
+   "recipe_id": "calvados_sidecar",
+   "name": {
+    "en": "Calvados Sidecar",
+    "ko": "칼바도스 사이드카"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "calvados",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "garnish",
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "sugar_rim",
+   "variant_of": "sidecar"
+  },
+  {
+   "recipe_id": "campari_spritz",
+   "name": {
+    "en": "Campari Spritz",
+    "ko": "캄파리 스프리츠"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "prosecco",
+     "volume_ul": 90000,
+     "top": true
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 30000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "wine",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "herbal",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_wedge",
+   "variant_of": "aperol_spritz"
+  },
+  {
+   "recipe_id": "cardinale",
+   "name": {
+    "en": "Cardinale",
+    "ko": "카르디날레"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 40000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "dry",
+    "bitter",
+    "herbal"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist",
+   "variant_of": "negroni"
+  },
+  {
+   "recipe_id": "chambord_royale",
+   "name": {
+    "en": "Chambord Royale",
+    "ko": "샹보르 로얄"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "raspberry_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "champagne",
+     "volume_ul": 135000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "top",
+    "serve"
+   ],
+   "glass_id": "champagne_flute",
+   "ice": "none",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "light"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "kir_royale"
+  },
+  {
+   "recipe_id": "chi_chi",
+   "name": {
+    "en": "Chi Chi",
+    "ko": "치치"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 120000
+    },
+    {
+     "ingredient_id": "cream_of_coconut",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "blend",
+   "steps": [
+    "measure",
+    "add_ice",
+    "blend",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "hurricane",
+   "ice": "blended",
+   "flavor_tags": [
+    "fruity",
+    "creamy",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.liquor.com/chi-chi-cocktail-recipe-5188137",
+   "variant_of": "pina_colada"
+  },
+  {
+   "recipe_id": "dirty_mother",
+   "name": {
+    "en": "Dirty Mother",
+    "ko": "더티 마더"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "black_russian"
+  },
+  {
+   "recipe_id": "fanciulli",
+   "name": {
+    "en": "Fanciulli",
+    "ko": "판치울리"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "fernet_branca",
+     "volume_ul": 7500
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "bitter",
+    "herbal",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "manhattan"
+  },
+  {
+   "recipe_id": "final_ward",
+   "name": {
+    "en": "Final Ward",
+    "ko": "파이널 워드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "green_chartreuse",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "maraschino_liqueur",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "sour",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "last_word"
+  },
+  {
+   "recipe_id": "flying_grasshopper",
+   "name": {
+    "en": "Flying Grasshopper",
+    "ko": "플라잉 그래스호퍼"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "creme_de_cacao_white",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "creme_de_menthe_green",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sweet",
+    "herbal",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "grasshopper"
+  },
+  {
+   "recipe_id": "freddy_fudpucker",
+   "name": {
+    "en": "Freddy Fudpucker",
+    "ko": "프레디 퍼드퍼커"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 90000
+    },
+    {
+     "ingredient_id": "galliano",
+     "volume_ul": 15000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "herbal",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "screwdriver"
+  },
+  {
+   "recipe_id": "french_125",
+   "name": {
+    "en": "French 125",
+    "ko": "프렌치 원투파이브"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "cognac",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "champagne",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "champagne_flute",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "dry",
+    "fruity"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist",
+   "variant_of": "french_75"
+  },
+  {
+   "recipe_id": "french_95",
+   "name": {
+    "en": "French 95",
+    "ko": "프렌치 나인티파이브"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 10000
+    },
+    {
+     "ingredient_id": "champagne",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "top",
+    "serve"
+   ],
+   "glass_id": "wine",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "fruity",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "french_75"
+  },
+  {
+   "recipe_id": "frozen_blue_lagoon",
+   "name": {
+    "en": "Frozen Blue Lagoon",
+    "ko": "프로즌 블루 라군"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "blue_curacao",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "blend",
+   "steps": [
+    "measure",
+    "add_ice",
+    "blend",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "margarita",
+   "ice": "blended",
+   "flavor_tags": [
+    "sweet",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.diffordsguide.com/cocktails/recipe/264/blue-lagoon",
+   "variant_of": "blue_lagoon"
+  },
+  {
+   "recipe_id": "frozen_margarita",
+   "name": {
+    "en": "Frozen Margarita",
+    "ko": "프로즌 마가리타"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "blend",
+   "steps": [
+    "garnish",
+    "measure",
+    "add_ice",
+    "blend",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "margarita",
+   "ice": "blended",
+   "flavor_tags": [
+    "citrus",
+    "sour",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "salt_rim",
+   "variant_of": "margarita"
+  },
+  {
+   "recipe_id": "frozen_strawberry_daiquiri",
+   "name": {
+    "en": "Frozen Strawberry Daiquiri",
+    "ko": "프로즌 스트로베리 다이키리"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "strawberry_puree",
+     "volume_ul": 125000
+    },
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 25000
+    }
+   ],
+   "method": "blend",
+   "steps": [
+    "measure",
+    "add_ice",
+    "blend",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "hurricane",
+   "ice": "blended",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://media.nisbets.com/asset/en/media/strawberrydaiquiri.pdf",
+   "variant_of": "daiquiri"
+  },
+  {
+   "recipe_id": "gin_gin_mule",
+   "name": {
+    "en": "Gin-Gin Mule",
+    "ko": "진 진 뮬"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "ginger_beer",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "muddle",
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "herbal",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "mint_sprig",
+   "muddled": {
+    "mint_sprig": 1
+   },
+   "variant_of": "moscow_mule"
+  },
+  {
+   "recipe_id": "godmother",
+   "name": {
+    "en": "Godmother",
+    "ko": "갓마더"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "amaretto",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "nutty",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "godfather"
+  },
+  {
+   "recipe_id": "gold_rush",
+   "name": {
+    "en": "Gold Rush",
+    "ko": "골드 러시"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "honey_syrup",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "sour",
+    "strong"
+   ],
+   "unlock_level": 1,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "whisky_sour"
+  },
+  {
+   "recipe_id": "hairy_navel",
+   "name": {
+    "en": "Hairy Navel",
+    "ko": "헤어리 네이블"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "peach_schnapps",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 120000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "fuzzy_navel"
+  },
+  {
+   "recipe_id": "harvey_wallbanger",
+   "name": {
+    "en": "Harvey Wallbanger",
+    "ko": "하비 월뱅어"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 90000
+    },
+    {
+     "ingredient_id": "galliano",
+     "volume_ul": 15000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "herbal",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "screwdriver"
+  },
+  {
+   "recipe_id": "hemingway_special",
+   "name": {
+    "en": "Hemingway Special",
+    "ko": "헤밍웨이 스페셜"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "grapefruit_juice",
+     "volume_ul": 40000
+    },
+    {
+     "ingredient_id": "maraschino_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "sour",
+    "citrus",
+    "fruity"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://iba-world.com/iba-cocktail/hemingway-special/",
+   "variant_of": "daiquiri"
+  },
+  {
+   "recipe_id": "income_tax",
+   "name": {
+    "en": "Income Tax",
+    "ko": "인컴 택스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "herbal",
+    "spicy"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist",
+   "variant_of": "bronx"
+  },
+  {
+   "recipe_id": "irish_mule",
+   "name": {
+    "en": "Irish Mule",
+    "ko": "아이리시 뮬"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "irish_whisky",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "ginger_beer",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "mule_mug",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge",
+   "variant_of": "moscow_mule"
+  },
+  {
+   "recipe_id": "juan_collins",
+   "name": {
+    "en": "Juan Collins",
+    "ko": "후안 콜린스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "agave_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 90000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "collins",
+   "ice": "cubes",
+   "flavor_tags": [
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "john_collins"
+  },
+  {
+   "recipe_id": "jagerita",
+   "name": {
+    "en": "Jägerita",
+    "ko": "예거리타"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "jagermeister",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "herbal",
+    "citrus",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "margarita"
+  },
+  {
+   "recipe_id": "kentucky_mule",
+   "name": {
+    "en": "Kentucky Mule",
+    "ko": "켄터키 뮬"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "bourbon",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "ginger_beer",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "mule_mug",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "mint_sprig",
+   "variant_of": "moscow_mule"
+  },
+  {
+   "recipe_id": "long_beach_iced_tea",
+   "name": {
+    "en": "Long Beach Iced Tea",
+    "ko": "롱 비치 아이스티"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 25000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "collins",
+   "ice": "cubes",
+   "flavor_tags": [
+    "strong",
+    "citrus",
+    "fruity"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "long_island_iced_tea"
+  },
+  {
+   "recipe_id": "malibu_bay_breeze",
+   "name": {
+    "en": "Malibu Bay Breeze",
+    "ko": "말리부 베이 브리즈"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "coconut_rum",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "cranberry_juice",
+     "volume_ul": 60000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "sweet",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "sea_breeze"
+  },
+  {
+   "recipe_id": "mexican_mule",
+   "name": {
+    "en": "Mexican Mule",
+    "ko": "멕시칸 뮬"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "ginger_beer",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "mule_mug",
+   "ice": "cubes",
+   "flavor_tags": [
+    "spicy",
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lime_wedge",
+   "variant_of": "moscow_mule"
+  },
+  {
+   "recipe_id": "mezcal_margarita",
+   "name": {
+    "en": "Mezcal Margarita",
+    "ko": "메스칼 마가리타"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "mezcal",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "orange_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "agave_syrup",
+     "volume_ul": 7500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "garnish",
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "smoky",
+    "citrus",
+    "sour"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "salt_rim",
+   "variant_of": "margarita"
+  },
+  {
+   "recipe_id": "mezcal_negroni",
+   "name": {
+    "en": "Mezcal Negroni",
+    "ko": "메스칼 네그로니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "mezcal",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "smoky",
+    "bitter",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist",
+   "variant_of": "negroni"
+  },
+  {
+   "recipe_id": "monte_cassino",
+   "name": {
+    "en": "Monte Cassino",
+    "ko": "몬테 카시노"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "benedictine",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "yellow_chartreuse",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 22500
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "citrus",
+    "strong"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "last_word"
+  },
+  {
+   "recipe_id": "negroni_sbagliato",
+   "name": {
+    "en": "Negroni Sbagliato",
+    "ko": "네그로니 스발리아토"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "prosecco",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "wine",
+   "ice": "cubes",
+   "flavor_tags": [
+    "bitter",
+    "refreshing",
+    "herbal"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "negroni"
+  },
+  {
+   "recipe_id": "oaxaca_old_fashioned",
+   "name": {
+    "en": "Oaxaca Old Fashioned",
+    "ko": "오악사카 올드 패션드"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "mezcal",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "agave_syrup",
+     "volume_ul": 5000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "add_ice",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "smoky",
+    "sweet",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "orange_twist",
+   "variant_of": "old_fashioned"
+  },
+  {
+   "recipe_id": "old_pal",
+   "name": {
+    "en": "Old Pal",
+    "ko": "올드 팔"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "rye_whisky",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "campari",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "bitter",
+    "dry",
+    "strong"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist",
+   "variant_of": "negroni"
+  },
+  {
+   "recipe_id": "passion_fruit_mule",
+   "name": {
+    "en": "Passion Fruit Mule",
+    "ko": "패션프루트 뮬"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "passion_fruit_liqueur",
+     "volume_ul": 25000
+    },
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 35000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 10000
+    },
+    {
+     "ingredient_id": "ginger_beer",
+     "volume_ul": 120000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "fruity",
+    "spicy",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.passoa.com/en-gb/cocktail/passion-fruit-mule",
+   "garnish_id": "lime_wedge",
+   "variant_of": "moscow_mule"
+  },
+  {
+   "recipe_id": "perfect_martini",
+   "name": {
+    "en": "Perfect Martini",
+    "ko": "퍼펙트 마티니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 15000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "herbal",
+    "strong",
+    "dry"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "lemon_twist",
+   "variant_of": "dry_martini"
+  },
+  {
+   "recipe_id": "rob_roy",
+   "name": {
+    "en": "Rob Roy",
+    "ko": "롭 로이"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "sweet_vermouth",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "angostura_bitters",
+     "volume_ul": 2000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "coupe",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "strong",
+    "herbal",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "cocktail_cherry",
+   "variant_of": "manhattan"
+  },
+  {
+   "recipe_id": "rossini",
+   "name": {
+    "en": "Rossini",
+    "ko": "로시니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "strawberry_puree",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "prosecco",
+     "volume_ul": 100000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "top",
+    "serve"
+   ],
+   "glass_id": "champagne_flute",
+   "ice": "none",
+   "flavor_tags": [
+    "fruity",
+    "light",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "bellini"
+  },
+  {
+   "recipe_id": "salty_dog",
+   "name": {
+    "en": "Salty Dog",
+    "ko": "솔티 도그"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 45000
+    },
+    {
+     "ingredient_id": "grapefruit_juice",
+     "volume_ul": 120000
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "garnish",
+    "add_ice",
+    "measure",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "cubes",
+   "flavor_tags": [
+    "citrus",
+    "savory",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "salt_rim",
+   "variant_of": "greyhound"
+  },
+  {
+   "recipe_id": "screaming_orgasm",
+   "name": {
+    "en": "Screaming Orgasm",
+    "ko": "스크리밍 오르가슴"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "amaretto",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "irish_cream",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "creamy",
+    "nutty"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "orgasm"
+  },
+  {
+   "recipe_id": "silver_fizz",
+   "name": {
+    "en": "Silver Fizz",
+    "ko": "실버 피즈"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "egg_white",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "strain",
+    "top",
+    "serve"
+   ],
+   "glass_id": "highball",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "citrus",
+    "creamy",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "gin_fizz"
+  },
+  {
+   "recipe_id": "smoky_martini",
+   "name": {
+    "en": "Smoky Martini",
+    "ko": "스모키 마티니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 75000
+    },
+    {
+     "ingredient_id": "blended_scotch",
+     "volume_ul": 7500
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "dry",
+    "strong",
+    "smoky"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.liquor.com/recipes/smoky-martini/",
+   "garnish_id": "lemon_twist",
+   "variant_of": "dry_martini"
+  },
+  {
+   "recipe_id": "swimming_pool",
+   "name": {
+    "en": "Swimming Pool",
+    "ko": "스위밍 풀"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "pineapple_juice",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "cream_of_coconut",
+     "volume_ul": 22500
+    },
+    {
+     "ingredient_id": "blue_curacao",
+     "volume_ul": 7500,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "top",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "hurricane",
+   "ice": "crushed",
+   "flavor_tags": [
+    "fruity",
+    "creamy",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "https://www.diffordsguide.com/cocktails/recipe/9198/swimming-pool",
+   "garnish_id": "pineapple_wedge",
+   "variant_of": "pina_colada"
+  },
+  {
+   "recipe_id": "tokyo_iced_tea",
+   "name": {
+    "en": "Tokyo Iced Tea",
+    "ko": "도쿄 아이스티"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "white_rum",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "gin",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "melon_liqueur",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 25000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "lemon_lime_soda",
+     "volume_ul": 60000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "collins",
+   "ice": "cubes",
+   "flavor_tags": [
+    "strong",
+    "fruity",
+    "sweet"
+   ],
+   "unlock_level": 3,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "long_island_iced_tea"
+  },
+  {
+   "recipe_id": "tommys_margarita",
+   "name": {
+    "en": "Tommy's Margarita",
+    "ko": "토미스 마가리타"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "tequila",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lime_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "agave_syrup",
+     "volume_ul": 30000
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "citrus",
+    "sour",
+    "sweet"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "margarita"
+  },
+  {
+   "recipe_id": "vodka_collins",
+   "name": {
+    "en": "Vodka Collins",
+    "ko": "보드카 콜린스"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "lemon_juice",
+     "volume_ul": 30000
+    },
+    {
+     "ingredient_id": "simple_syrup",
+     "volume_ul": 15000
+    },
+    {
+     "ingredient_id": "soda_water",
+     "volume_ul": 90000,
+     "top": true
+    }
+   ],
+   "method": "shake",
+   "steps": [
+    "measure",
+    "add_ice",
+    "shake",
+    "add_ice",
+    "strain",
+    "top",
+    "serve"
+   ],
+   "glass_id": "collins",
+   "ice": "cubes",
+   "flavor_tags": [
+    "citrus",
+    "refreshing"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "john_collins"
+  },
+  {
+   "recipe_id": "vodka_martini",
+   "name": {
+    "en": "Vodka Martini",
+    "ko": "보드카 마티니"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 60000
+    },
+    {
+     "ingredient_id": "dry_vermouth",
+     "volume_ul": 10000
+    }
+   ],
+   "method": "stir",
+   "steps": [
+    "measure",
+    "add_ice",
+    "stir",
+    "strain",
+    "garnish",
+    "serve"
+   ],
+   "glass_id": "martini",
+   "ice": "mixing_only",
+   "flavor_tags": [
+    "strong",
+    "dry"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "garnish_id": "olive",
+   "variant_of": "dry_martini"
+  },
+  {
+   "recipe_id": "white_russian",
+   "name": {
+    "en": "White Russian",
+    "ko": "화이트 러시안"
+   },
+   "ingredients": [
+    {
+     "ingredient_id": "vodka",
+     "volume_ul": 50000
+    },
+    {
+     "ingredient_id": "coffee_liqueur",
+     "volume_ul": 20000
+    },
+    {
+     "ingredient_id": "heavy_cream",
+     "volume_ul": 30000,
+     "top": true
+    }
+   ],
+   "method": "build",
+   "steps": [
+    "measure",
+    "add_ice",
+    "top",
+    "serve"
+   ],
+   "glass_id": "rocks",
+   "ice": "cubes",
+   "flavor_tags": [
+    "sweet",
+    "creamy"
+   ],
+   "unlock_level": 2,
+   "provenance": "Commonly published proportions (ChatGPT draft, not checked)",
+   "variant_of": "black_russian"
+  }
+ ]
+}

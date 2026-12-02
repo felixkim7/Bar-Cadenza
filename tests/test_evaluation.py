@@ -6,6 +6,7 @@ ingredients explained, and hidden preferences never costing points."""
 import json
 
 import pytest
+from conftest import house
 
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
@@ -46,16 +47,22 @@ def named(recipe_id, *adjustments, revealed=Preferences()) -> Order:
 
 
 def made(catalogue, recipe_id, volumes=None, garnish=True, glass=None, extra=()) -> Drink:
-    """`recipe_id` made by the book: ice where it belongs, each ingredient poured into the
-    shaker, the mixing glass or (built) the glass, shaken 6 s or stirred 20 s with enough
-    dilution, everything strained into the glass, garnished and served. `volumes` changes
+    """`recipe_id` made by the book: ice where it belongs, its pieces muddled, each ingredient
+    poured into the shaker, the mixing glass, the blender or (built) the glass, shaken 6 s,
+    stirred 20 s or blended 12 s with enough dilution, everything strained into the glass,
+    topped, garnished and served. `volumes` changes
     what is poured (µl; 0 leaves it out); `extra` is more events, recorded before serving."""
     r = catalogue.recipes[recipe_id]
     glass = glass or r.glass_id
     amounts = {i.ingredient_id: i.volume_ul for i in r.ingredients} | (volumes or {})
     amounts = {iid: ul for iid, ul in amounts.items() if ul}
-    mixed_in = {"shake": "shaker", "stir": "mixing_glass"}.get(r.method, glass)
+    mixed_in = {"shake": "shaker", "stir": "mixing_glass", "blend": "blender"}.get(r.method, glass)
+    tops = {i.ingredient_id: amounts.pop(i.ingredient_id, 0) for i in r.ingredients if i.top}
     events = []
+    for g, n in r.muddled.items():
+        events += [dict(action=T.DROP, ingredient_id=g, vessel_id=mixed_in)] * n
+    if r.muddled:
+        events.append(dict(action=T.MUDDLE, vessel_id=mixed_in, presses=6))
     if r.ice in ("cubes", "crushed"):
         events.append(dict(action=T.ADD_ICE, ice="small", amount_ul=60_000, vessel_id=glass))
     if mixed_in != glass:
@@ -70,10 +77,17 @@ def made(catalogue, recipe_id, volumes=None, garnish=True, glass=None, extra=())
         water = sum(amounts.values()) * 15 // 100
         stir = dict(action=T.STIR, end_ms=20_000, vessel_id=mixed_in, rotations=30)
         events.append(stir | dict(dilution_ul=water))
+    elif T.BLEND in r.steps:
+        water = sum(amounts.values()) * 6 // 10
+        blend = dict(action=T.BLEND, end_ms=12_000, vessel_id=mixed_in)
+        events.append(blend | dict(dilution_ul=water))
     if mixed_in != glass:
         for iid, ul in (amounts | ({"water": water} if water else {})).items():
             strain = dict(action=T.STRAIN, ingredient_id=iid, amount_ul=ul, vessel_id=glass)
             events.append(strain | dict(source_id=mixed_in))
+    for iid, ul in tops.items():
+        if ul:
+            events.append(dict(action=T.MEASURE, ingredient_id=iid, amount_ul=ul, vessel_id=glass))
     if garnish and r.garnish_id:
         events.append(dict(action=T.GARNISH, ingredient_id=r.garnish_id, vessel_id=glass))
     drink = Drink("d", glass_id=glass)
@@ -109,6 +123,14 @@ def test_a_drink_made_by_the_book_scores_full_marks(catalogue, margot):
         assert (result.craft, result.fit, result.findings) == (100, 100, ())
 
 
+def test_every_recipe_made_by_the_book_scores_full_marks(catalogue):
+    """T040: each method family (shaken, stirred, built, built and stirred, blended; muddled
+    and topped too), over the whole catalogue."""
+    for recipe_id, recipe in catalogue.recipes.items():
+        result = evaluate(catalogue, recipe, made(catalogue, recipe_id), named(recipe_id))
+        assert (result.craft, result.fit, result.findings) == (100, 100, ()), recipe_id
+
+
 def test_a_requested_less_sweet_variant_is_judged_against_what_was_asked(catalogue):
     recipe = catalogue.recipes["bees_knees"]
     less_sweet = named("bees_knees", ("honey_syrup", 15_000))
@@ -137,7 +159,7 @@ def test_a_requested_less_sweet_variant_is_judged_against_what_was_asked(catalog
 def test_any_recommendation_that_fits_what_she_said_is_accepted(catalogue, margot):
     fits = [
         r
-        for r in catalogue.recipes
+        for r in house(catalogue).recipes
         if evaluate(catalogue, catalogue.recipes[r], made(catalogue, r), margot).fit >= 60
     ]
     assert fits == ["bees_knees", "dry_martini", "gin_rickey"]  # several right answers

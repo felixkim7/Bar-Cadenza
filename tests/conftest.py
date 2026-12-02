@@ -1,6 +1,8 @@
 """Shared fixture: the game App on a headless display (loading art needs a video mode). Plus
 the strained pour (D031), which every served shaken or stirred drink now goes through."""
 
+import dataclasses
+import json
 import os
 
 import pygame
@@ -40,6 +42,13 @@ def level_one(monkeypatch):
 
     monkeypatch.setattr(visit, "LEVEL", 1)
     monkeypatch.setattr(RecipeBook.__init__, "__defaults__", (1,))
+
+
+def house(catalogue):
+    """`catalogue` with the house recipes only, without the user's imported ones (T040)."""
+    data = json.loads((resource_root() / "content/catalog/recipes.json").read_bytes())
+    ids = [r["recipe_id"] for r in data["recipes"]]
+    return dataclasses.replace(catalogue, recipes={i: catalogue.recipes[i] for i in ids})
 
 
 @pytest.fixture

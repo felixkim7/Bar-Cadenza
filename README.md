@@ -9,6 +9,8 @@ A narrative bartending game for Windows, in Korean and English. Talk to your gue
 
 You need Windows 10 or 11 (64-bit). Python is not needed.
 
+Game link: https://drive.google.com/file/d/1zlgLzu8qOkbVJlQ1L_to-EI90GlSjsw5/view?usp=drive_link
+
 1. Download `BarCadenza-windows.zip` from the link you were given and choose **Extract All**. Keep the extracted folder together.
 2. Open `BarCadenza.exe`. The game is not signed, so if Windows shows "Windows protected your PC", choose **More info → Run anyway**.
 3. Wait about 15 seconds for it to load, longer the first time.

@@ -438,6 +438,7 @@ def run(max_seconds: float | None = None) -> int:
         app = App(screen, strings, root, manifest, catalogue, user_data_dir() / "saves")
         load_settings(root)
         app.connect()
+        app.go(MainMenu(app))  # again: whether it offers Paste code is known only now
         for asset in manifest.assets:  # load and scale once, before the clock starts
             app.assets.image(asset.asset_id)
             app.assets.image(asset.asset_id, 2)  # the zoomed pour view (T014)

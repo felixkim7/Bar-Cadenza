@@ -5,6 +5,7 @@ import shutil
 import pygame
 import pytest
 
+from bar_cadenza.ai import client
 from bar_cadenza.app import main as app_main
 from bar_cadenza.app.main import App, StartupError, load_strings
 from bar_cadenza.app.paths import resource_root
@@ -122,9 +123,16 @@ def test_run_reports_a_bad_asset_manifest_by_name(tmp_path, monkeypatch):
     assert "manifest.json" in shown[0][1] and "assets.0.asset_id" in shown[0][1]
 
 
-def test_run_headless_starts_and_exits_cleanly(monkeypatch):
+def test_run_headless_starts_at_a_menu_with_paste_code_and_exits_cleanly(monkeypatch):
     monkeypatch.setitem(os.environ, "SDL_VIDEODRIVER", "dummy")
+    # As the packaged game's first start: live, no token, no code saved (set, so no .env wins).
+    for name, value in {**app_main.RELEASE_SETTINGS, "BAR_CADENZA_AI_TOKEN": ""}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(client, "saved_code", lambda: None)
+    scenes, frame = [], App.frame
+    monkeypatch.setattr(App, "frame", lambda self, *a: scenes.append(self.scene) or frame(self, *a))
     assert app_main.run(max_seconds=0.3) == 0
+    assert "playtest_code" in [a for a, _ in scenes[0].buttons.items]
     assert not pygame.display.get_init()
 
 

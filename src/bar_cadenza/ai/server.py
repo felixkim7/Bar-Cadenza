@@ -1,0 +1,241 @@
+"""What the backend does with one dialogue request (T024; D036, docs/RENDER_RAG_HANDOFF.md
+sections 4, 5 and 7), runnable in-process so the mock exercises the whole path. T025 puts it
+behind the Render API (backend/app/) with the live generator and the vector retriever. Nothing
+here calls a network or a provider; no pygame.
+
+1. The request is player-supplied data: parsed strictly, then checked against canonical
+   content (IDs, content version, bounds).
+2. Which of the guest's facts they may tell is decided by rule first (`eligible_facts`); only
+   those are ranked for this turn (`Retriever`), and every hit is checked again. Unrevealed
+   facts never reach the prompt, so no "keep this secret" instruction is needed.
+3. Recipe candidates are chosen in code from what the bartender can make.
+4. The model gets the trusted instructions and the context as separate data (`render`); its
+   reply is checked before it leaves.
+"""
+
+from collections.abc import Callable, Collection, Sequence
+from typing import Literal, get_args
+
+from bar_cadenza.ai.dialogue import (
+    AIError,
+    Candidate,
+    DialogueContext,
+    DialogueReply,
+    DialogueRequest,
+    DialogueResponse,
+    ErrorCode,
+    ErrorResponse,
+    GuestFact,
+    Profile,
+    check_reply,
+    parse,
+)
+from bar_cadenza.app.paths import resource_root
+from bar_cadenza.domain.catalogue import Catalogue, Expression, Fact, Preferences, RecipeDefinition
+from bar_cadenza.systems.recipe_book import fold
+
+PROMPT_VERSION = "customer_dialogue_v1"  # prompts/<version>.txt; a change is a new version
+MAX_BODY = 64 * 1024  # bytes of one request
+MAX_FACTS = 4  # character records per turn (handoff section 5; tune with fixtures)
+MAX_CANDIDATES = 3  # recipe candidates per turn
+STATUS = {
+    ErrorCode.UNAUTHORIZED: 401,
+    ErrorCode.INVALID_CONTEXT: 400,
+    ErrorCode.RATE_LIMITED: 429,
+    ErrorCode.BUDGET_EXHAUSTED: 402,
+    ErrorCode.CONTENT_VERSION_MISMATCH: 409,
+    ErrorCode.PROVIDER_UNAVAILABLE: 503,
+    ErrorCode.INVALID_RESPONSE: 502,
+    ErrorCode.RESULT_UNAVAILABLE: 410,
+}
+
+# Ranks the eligible facts for a query, best first; the vector retriever (T025) is another.
+Retriever = Callable[[str, Sequence[GuestFact], int], list[GuestFact]]
+Generate = Callable[[DialogueContext], str]  # the model's reply as JSON text
+
+
+def eligible_facts(
+    catalogue: Catalogue, character_id: str, served: bool, told: Collection[str] = ()
+) -> list[Fact]:
+    """The facts the guest may tell now: stable facts always; a private fact once it is told,
+    or once a line of the guest's scripts at a stage the visit has reached reveals it (before
+    serving from the start, after serving once served).
+    ponytail: derived from the authored scripts; an explicit condition per fact when generated
+    guests (T034) or returning visits (T028) need one."""
+    guest = catalogue.characters[character_id]
+    scripts = [v for v in catalogue.visits.values() if v.character_id == character_id]
+    stages = [s.before_serving for s in scripts] + [s.after_serving for s in scripts if served]
+    opened = {f for lines in stages for line in lines for f in line.reveals} | set(told)
+    return [*guest.stable_facts, *(f for f in guest.private_facts if f.fact_id in opened)]
+
+
+def _trigrams(text: str) -> set[str]:
+    folded = fold(text)
+    return {folded[i : i + 3] for i in range(len(folded) - 2)}
+
+
+def keyword_retrieve(query: str, facts: Sequence[GuestFact], k: int) -> list[GuestFact]:
+    """The baseline retriever: shared letter trigrams with the query (Hangul by its letters,
+    so 드레스를 finds 드레스), ties in authored order. No embeddings, no network."""
+    wanted = _trigrams(query)
+    ranked = sorted(enumerate(facts), key=lambda p: (-len(wanted & _trigrams(p[1].text)), p[0]))
+    return [fact for _, fact in ranked[:k]]
+
+
+def mentions(text: str, name: str) -> bool:
+    """Whether `text` names `name`, ignoring case, accents, spaces and punctuation."""
+    return fold(name) in fold(text)
+
+
+def candidate_recipes(
+    catalogue: Catalogue,
+    available: Collection[str],
+    tastes: Preferences,
+    said: str = "",
+    named: str | None = None,
+    k: int = MAX_CANDIDATES,
+) -> list[RecipeDefinition]:
+    """Up to `k` of the `available` recipes (locked ones never leave code), best first: the
+    one the guest named, those the bartender's last message names exactly (either language),
+    then by the guest's tastes. A recipe with something the guest avoids is left out."""
+    avoid = set(tastes.avoid)
+
+    def used(r: RecipeDefinition) -> set[str]:
+        return {i.ingredient_id for i in r.ingredients} | set(r.muddled)
+
+    def rank(r: RecipeDefinition) -> tuple:
+        flavors = set(r.flavor_tags)
+        taste = (
+            2 * len(flavors & set(tastes.likes))
+            + 3 * len(used(r) & set(tastes.favorite_spirits))
+            - 3 * len(flavors & set(tastes.dislikes))
+        )
+        said_it = any(mentions(said, n) for n in (r.name.en, r.name.ko))
+        return (r.recipe_id != named, not said_it, -taste, r.recipe_id)
+
+    pool = [catalogue.recipes[rid] for rid in available]
+    return sorted((r for r in pool if not used(r) & avoid), key=rank)[:k]
+
+
+def assemble(
+    request: DialogueRequest, catalogue: Catalogue, retrieve: Retriever = keyword_retrieve
+) -> DialogueContext:
+    """The model's context for `request`, after checking its IDs against canonical content."""
+    guest = catalogue.characters.get(request.character_id)
+    problems = []
+    if guest is None:
+        problems.append(f"unknown character {request.character_id!r}")
+    recipes = request.available_recipe_ids
+    problems += [f"unknown recipe {r!r}" for r in recipes if r not in catalogue.recipes]
+    if request.order_recipe_id and request.order_recipe_id not in request.available_recipe_ids:
+        problems.append(f"order {request.order_recipe_id!r} is not available")
+    tastes = request.told_tastes
+    named = [*tastes.favorite_spirits, *tastes.avoid, *request.drink.poured_ml]
+    problems += [f"unknown ingredient {i!r}" for i in named if i not in catalogue.ingredients]
+    if guest:
+        problems += [f"unknown fact {f!r}" for f in request.told_facts if f not in guest.facts]
+    if problems:
+        raise AIError(ErrorCode.INVALID_CONTEXT, "; ".join(problems))
+
+    lang = request.language
+    said = next((t.text for t in reversed(request.recent_turns) if t.speaker == "bartender"), "")
+    told = set(request.told_facts)
+    served = request.drink.stage == "served"
+    eligible = eligible_facts(catalogue, guest.character_id, served, told)
+    pool = [
+        GuestFact(fact_id=f.fact_id, text=getattr(f.text, lang), told=f.fact_id in told)
+        for f in eligible
+    ]
+    allowed = {f.fact_id for f in eligible}
+    facts = {f.fact_id: f for f in retrieve(said, pool, MAX_FACTS) if f.fact_id in allowed}
+    order = request.order_recipe_id
+    recipes = candidate_recipes(catalogue, recipes, guest.preferences, said, order)
+    return DialogueContext(
+        language=lang,
+        guest=Profile(
+            character_id=guest.character_id,
+            name=getattr(guest.name, lang),
+            age_years=guest.age_years,
+            appearance=guest.appearance,
+            personality=guest.personality,
+            voice=guest.voice,
+            tastes=guest.preferences,
+        ),
+        facts=tuple(facts.values()),
+        told_tastes=tastes,
+        order=getattr(catalogue.recipes[order].name, lang) if order else None,
+        memory_summary=request.memory_summary,
+        recent_turns=request.recent_turns,
+        candidate_recipes=tuple(
+            Candidate(
+                recipe_id=r.recipe_id,
+                name=getattr(r.name, lang),
+                ingredients=tuple(
+                    getattr(catalogue.ingredients[i.ingredient_id].name, lang)
+                    for i in r.ingredients
+                ),
+                flavors=r.flavor_tags,
+            )
+            for r in recipes
+        ),
+        drink=request.drink,
+        allowed_expression_ids=get_args(Expression),
+        phase=request.phase,
+        bartender_busy=request.bartender_busy,
+    )
+
+
+def render(context: DialogueContext) -> tuple[str, str]:
+    """The provider request: the trusted instructions (a fixed, versioned file) and the
+    context as JSON data, sent separately so nothing the player typed is ever an instruction."""
+    instructions = (resource_root() / f"prompts/{PROMPT_VERSION}.txt").read_text(encoding="utf-8")
+    return instructions, context.model_dump_json()
+
+
+def parse_reply(raw: str | bytes, context: DialogueContext) -> DialogueReply:
+    """The model's reply, checked against the contract and this turn's context."""
+    reply = parse(DialogueReply, raw, ErrorCode.INVALID_RESPONSE)
+    told = {f.fact_id: f.told for f in context.facts}
+    candidates = {c.recipe_id for c in context.candidate_recipes}
+    check_reply(reply, context.language, candidates, told)
+    return reply
+
+
+def handle(
+    body: bytes,
+    catalogue: Catalogue,
+    content_version: int,
+    generate: Generate,
+    mode: Literal["live", "mock"],
+) -> tuple[int, bytes]:
+    """POST /v1/dialogue: (HTTP status, JSON body). Errors carry a code only, never the
+    request's text."""
+    request_id = None
+    try:
+        if len(body) > MAX_BODY:
+            raise AIError(ErrorCode.INVALID_CONTEXT, f"over {MAX_BODY} bytes")
+        request = parse(DialogueRequest, body, ErrorCode.INVALID_CONTEXT)
+        request_id = request.request_id
+        if request.content_version != content_version:
+            raise AIError(ErrorCode.CONTENT_VERSION_MISMATCH)
+        context = assemble(request, catalogue)
+        try:
+            raw = generate(context)
+        except Exception as exc:  # a provider failure is an error code, never dialogue (T026)
+            raise AIError(ErrorCode.PROVIDER_UNAVAILABLE, type(exc).__name__) from None
+        reply = parse_reply(raw, context)
+    except AIError as error:
+        answer = ErrorResponse(error=error.code, request_id=request_id)
+        return STATUS[error.code], answer.model_dump_json().encode()
+    response = DialogueResponse(
+        request_id=request.request_id,
+        save_id=request.save_id,
+        branch_id=request.branch_id,
+        encounter_id=request.encounter_id,
+        base_revision=request.base_revision,
+        content_version=request.content_version,
+        prompt_version=PROMPT_VERSION,
+        mode=mode,
+        reply=reply,
+    )
+    return 200, response.model_dump_json().encode()

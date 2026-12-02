@@ -36,7 +36,7 @@ Authored JSON is read-only at runtime. Stable IDs reference ingredients, recipes
 Views issue commands to systems; systems use domain records and interfaces; adapters implement persistence and AI services. Pure recipe, scoring, unlock, and amount calculations remain testable without an open window.
 
 ## Future deployment seam
-Keep an AIProvider interface from the first mock. Later, a server-backed adapter may protect developer-owned API keys and enforce usage policies. Do not build an account service now. Never ship a developer key in an executable; future public release requires an explicit credential/service design.
+Keep an AIProvider interface from the first mock. Since D036 that server is decided: a Render backend holds the developer-owned API keys and enforces usage policies through a separate operational store (docs/RENDER_RAG_HANDOFF.md); the game reaches it through `ai.client.transport`. Do not build an account service now. Never ship a developer key in an executable; future public release requires an explicit credential/service design.
 
 ## Failure behavior
 Bad authored content: validation error naming record/path before starting a shift. Missing noncritical artwork: visible placeholder plus diagnostic, not a crash. Missing required font/localization: clear startup report. AI failure: retry option or localized offline continuation. Save failure: retain current state and report failure; do not claim saved. Unsupported future save schema: refuse unsafe downgrade.

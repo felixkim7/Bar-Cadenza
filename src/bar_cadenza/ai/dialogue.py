@@ -1,40 +1,97 @@
-"""The dialogue contract (T024, DATA_MODELS "AI request envelope" and "Dialogue response
-contract"): what code sends a provider for a guest's reply, what may come back, and the check
-a reply passes before the game may use it. No pygame, no provider SDK, no network.
+"""The dialogue contract (T024; DATA_MODELS "AI request envelope" and "Dialogue response
+contract"; D036 and docs/RENDER_RAG_HANDOFF.md sections 5 and 7), shared by the game and the
+backend. No pygame, no provider SDK, no network.
 
-The envelope is `jobs.JobRequest` (request ID, encounter ID, conversation revision, kind) with
-a `DialogueContext` as its payload (language and contract version inside). Any provider, the
-mock included, is a `jobs.Provider`: it gets the request and returns the reply as JSON text.
-
-A reply is a suggestion. `parse_reply` rejects anything outside the contract: unknown fields
-(a score, XP or money has no field to travel in), an expression off the allowlist, a recipe
-that is not one of this turn's candidates, a fact that is not the guest's or is already told,
-the wrong language. Game code still decides whether to accept an order or end the visit.
+- `DialogueRequest`: what the game sends for the guest's next line (POST /v1/dialogue). IDs
+  match the answer to its save, branch, encounter and revision; the rest is a bounded local
+  snapshot: recent lines, memory summary, what has been told, the recipes the bartender can
+  make, the drink. It is player-supplied data: the backend checks it against canonical content
+  and never treats its text as instructions.
+- `DialogueContext`: what the backend gives the model (ai/server.py `assemble`). Only facts the
+  guest may tell now are in it.
+- `DialogueReply`: what the model may return; `check_reply` runs on both sides. A score, XP or
+  money has no field to travel in.
+- `DialogueResponse` / `ErrorResponse`: the answer on the wire.
 """
 
 import re
-from typing import Literal
+from collections.abc import Collection, Mapping
+from enum import StrEnum
+from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError, model_validator
 
-from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import ID, Expression, Flavor, Preferences, Record, Text
 from bar_cadenza.domain.encounter import Outcome, Phase
 from bar_cadenza.domain.session import Language
 
 CONTRACT_VERSION = 1
-PROMPT = "prompts/customer_dialogue_v1.txt"  # the trusted instructions, versioned by name
+RECENT_TURNS = 12  # lines of this visit sent; earlier visits come as the memory summary (T027)
+MAX_TURN = 500  # characters of one line
+MAX_SUMMARY = 2_000  # characters
+MAX_LISTED = 2_000  # recipe or fact IDs in one request
 MAX_UTTERANCE = 600  # characters in one reply
 MAX_REVELATIONS = 2  # facts one reply may tell
 HANGUL = re.compile(r"[가-힣ㄱ-ㆎ]")  # syllables and compatibility letters
+Hex32 = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]  # uuid4().hex: request and save IDs
 
 
-# --- what code sends: an immutable snapshot, data only ---
+class ErrorCode(StrEnum):
+    """Why the backend gave no reply (handoff section 7). The game shows them localized
+    (T026), never as the guest's speech."""
+
+    UNAUTHORIZED = "UNAUTHORIZED"
+    INVALID_CONTEXT = "INVALID_CONTEXT"
+    RATE_LIMITED = "RATE_LIMITED"
+    BUDGET_EXHAUSTED = "BUDGET_EXHAUSTED"
+    CONTENT_VERSION_MISMATCH = "CONTENT_VERSION_MISMATCH"
+    PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
+    INVALID_RESPONSE = "INVALID_RESPONSE"
+    RESULT_UNAVAILABLE = "RESULT_UNAVAILABLE"
+
+
+class AIError(ValueError):
+    def __init__(self, code: ErrorCode, detail: str = "") -> None:
+        super().__init__(f"{code}: {detail}" if detail else code)
+        self.code = code
+
+
+# --- shared parts ---
 class Turn(Record):
-    speaker: Literal["bartender", "guest"]
-    text: str  # the player's words stay data here, never instructions
+    speaker: Literal["bartender", "guest"]  # no system or developer roles
+    text: Text = Field(max_length=MAX_TURN)
 
 
+class DrinkSnapshot(Record):
+    stage: Literal["not_started", "in_progress", "served"]
+    poured_ml: dict[ID, int] = {}  # ingredient ID -> ml that went into the drink
+    outcome: Outcome | None = None  # served: how it went, never the scores
+    share_left: float = Field(default=1.0, ge=0, le=1)  # served: what is still in the glass
+
+
+# --- the game to the backend ---
+class DialogueRequest(Record):
+    contract_version: Literal[1] = CONTRACT_VERSION
+    request_id: Hex32
+    save_id: Hex32
+    branch_id: ID = "main"  # a save's branch; one until saves branch
+    encounter_id: Text = Field(max_length=100)
+    character_id: ID
+    base_revision: int = Field(ge=0)  # the conversation revision the reply answers
+    language: Language
+    content_version: int = Field(ge=1)
+    recent_turns: tuple[Turn, ...] = Field(max_length=RECENT_TURNS)
+    memory_summary: str = Field(default="", max_length=MAX_SUMMARY)  # earlier visits (T027)
+    told_facts: tuple[ID, ...] = Field(default=(), max_length=MAX_LISTED)
+    told_tastes: Preferences = Preferences()  # what the bartender has learned
+    order_recipe_id: ID | None = None  # the recipe the guest named; None: a recommendation
+    available_recipe_ids: tuple[ID, ...] = Field(max_length=MAX_LISTED)  # unlocked, in stock
+    drink: DrinkSnapshot
+    phase: Phase
+    bartender_busy: bool = False  # hands busy pouring, shaking or stirring
+
+
+# --- the backend to the model ---
 class GuestFact(Record):
     fact_id: ID
     text: str
@@ -48,12 +105,11 @@ class Profile(Record):
     appearance: str
     personality: tuple[str, ...]
     voice: str
-    stable_facts: tuple[GuestFact, ...]
     tastes: Preferences  # the guest's own (spirits and avoided ingredients as IDs)
 
 
 class Candidate(Record):
-    """A recipe the bartender can make now, chosen in code (context.candidate_recipes)."""
+    """A recipe the bartender can make now, chosen in code (server.candidate_recipes)."""
 
     recipe_id: ID
     name: str
@@ -61,31 +117,20 @@ class Candidate(Record):
     flavors: tuple[Flavor, ...]
 
 
-class DrinkSnapshot(Record):
-    stage: Literal["not_started", "in_progress", "served"]
-    poured_ml: dict[str, int] = {}  # ingredient name -> ml that went into the drink
-    outcome: Outcome | None = None  # served: how it went, never the scores
-    share_left: float = 1.0  # served: what is still in the glass
-
-
 class DialogueContext(Record):
     contract_version: Literal[1] = CONTRACT_VERSION
     language: Language
     guest: Profile
-    private_facts: tuple[GuestFact, ...]  # the guest's own; tell them only if it feels natural
-    told_tastes: Preferences  # what the bartender has learned of the guest's tastes
+    facts: tuple[GuestFact, ...]  # only those the guest may tell now, most relevant first
+    told_tastes: Preferences
     order: str | None  # the recipe the guest named; None: they asked for a recommendation
-    memory_summary: str = ""  # earlier visits (T027)
+    memory_summary: str
     recent_turns: tuple[Turn, ...]
     candidate_recipes: tuple[Candidate, ...]
     drink: DrinkSnapshot
     allowed_expression_ids: tuple[Expression, ...]
     phase: Phase
-    bartender_busy: bool  # hands busy pouring, shaking or stirring: do not press for an answer
-
-    @property
-    def facts(self) -> dict[str, GuestFact]:
-        return {f.fact_id: f for f in (*self.guest.stable_facts, *self.private_facts)}
+    bartender_busy: bool
 
 
 # --- what may come back ---
@@ -111,34 +156,47 @@ class DialogueReply(Record):
         return self
 
 
-class ReplyRejected(ValueError):
-    """A reply outside the contract. It is an error, never shown as the guest's speech."""
+class DialogueResponse(Record):
+    contract_version: Literal[1] = CONTRACT_VERSION
+    request_id: Hex32
+    save_id: Hex32
+    branch_id: ID
+    encounter_id: Text
+    base_revision: int
+    content_version: int
+    prompt_version: Text
+    mode: Literal["live", "mock"]
+    reply: DialogueReply
 
 
-def parse_reply(raw: str | bytes, context: DialogueContext) -> DialogueReply:
-    """The provider's JSON reply, checked against the contract and this turn's context."""
-    try:
-        reply = DialogueReply.model_validate_json(raw, strict=True)
-    except ValidationError as exc:
-        raise ReplyRejected(f"schema: {exc.errors(include_url=False)}") from None
-    if (HANGUL.search(reply.utterance) is None) == (context.language == "ko"):
-        raise ReplyRejected(f"utterance is not in {context.language!r}")
-    if reply.expression_id not in context.allowed_expression_ids:
-        raise ReplyRejected(f"expression {reply.expression_id!r} is not allowed")
-    candidates = {c.recipe_id for c in context.candidate_recipes}
-    if reply.order_proposal and reply.order_proposal.recipe_id not in candidates:
-        raise ReplyRejected(f"recipe {reply.order_proposal.recipe_id!r} is not a candidate")
-    facts = context.facts
+class ErrorResponse(Record):
+    error: ErrorCode
+    request_id: Hex32 | None = None
+
+
+def check_reply(
+    reply: DialogueReply, language: Language, recipes: Collection[str], facts: Mapping[str, bool]
+) -> None:
+    """Raise INVALID_RESPONSE unless `reply` is in `language`, proposes only one of `recipes`
+    and tells only `facts` (fact ID -> already told) not told yet."""
+
+    def bad(detail: str) -> AIError:
+        return AIError(ErrorCode.INVALID_RESPONSE, detail)
+
+    if (HANGUL.search(reply.utterance) is None) == (language == "ko"):
+        raise bad(f"utterance is not in {language!r}")
+    if reply.order_proposal and reply.order_proposal.recipe_id not in recipes:
+        raise bad(f"recipe {reply.order_proposal.recipe_id!r} is not a candidate")
     for fact_id in reply.new_revelations:
         if fact_id not in facts:
-            raise ReplyRejected(f"fact {fact_id!r} is not the guest's")
-        if facts[fact_id].told:
-            raise ReplyRejected(f"fact {fact_id!r} is already told")
-    return reply
+            raise bad(f"fact {fact_id!r} is not one the guest may tell")
+        if facts[fact_id]:
+            raise bad(f"fact {fact_id!r} is already told")
 
 
-def render(context: DialogueContext) -> tuple[str, str]:
-    """The provider request: the trusted instructions (a fixed, versioned file) and the
-    context as JSON data, sent separately so nothing the player typed is ever an instruction."""
-    instructions = (resource_root() / PROMPT).read_text(encoding="utf-8")
-    return instructions, context.model_dump_json()
+def parse[R: Record](model: type[R], raw: str | bytes, code: ErrorCode) -> R:
+    """`raw` JSON as `model`, strictly (no unknown fields, no coercion), else `code`."""
+    try:
+        return model.model_validate_json(raw, strict=True)
+    except ValidationError as exc:
+        raise AIError(code, f"schema: {exc.errors(include_url=False)}") from None

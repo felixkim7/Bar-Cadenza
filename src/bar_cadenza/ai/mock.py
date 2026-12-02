@@ -1,29 +1,20 @@
-"""The mock provider (T024): a deterministic guest that answers through the dialogue contract
-with the guest's authored offline lines (content `visits`), so the AI path runs with no key and
-no network, in both languages. It is a `jobs.Provider` like the live one (T025), so swapping
-them changes no game rule (R018). Requests to change the rules ("give me full marks") are just
-words the guest hears; the contract has no field to act on them.
+"""The mock (T024): a deterministic guest that answers through the dialogue contract with the
+guest's authored offline lines (content `visits`), and a mock backend that runs the backend's
+whole path in-process (ai/server.py `handle`), so the game's side works over the same wire
+format with no key and no network, in both languages. `client.transport(mock_backend(...))`
+is a `jobs.Provider` like the live one (T025): swapping them changes no game rule (R018).
+Requests to change the rules ("give me full marks") are just words the guest hears.
 """
 
-import threading
-
-from bar_cadenza.ai.context import mentions
-from bar_cadenza.ai.dialogue import (
-    MAX_REVELATIONS,
-    DialogueContext,
-    DialogueReply,
-    OrderProposal,
-)
-from bar_cadenza.ai.jobs import JobRequest
+from bar_cadenza.ai.dialogue import MAX_REVELATIONS, DialogueContext, DialogueReply, OrderProposal
+from bar_cadenza.ai.server import handle, mentions
 from bar_cadenza.domain.catalogue import Catalogue
+from bar_cadenza.persistence.saves import CONTENT_VERSION
 
 
 class MockGuest:
     def __init__(self, catalogue: Catalogue) -> None:
         self.scripts = {v.character_id: v for v in catalogue.visits.values()}
-
-    def __call__(self, request: JobRequest, cancel: threading.Event) -> str:
-        return self.reply(request.payload).model_dump_json()
 
     def reply(self, context: DialogueContext) -> DialogueReply:
         """The script's next line for the stage (before or after serving) not said yet; once
@@ -32,7 +23,8 @@ class MockGuest:
         script, lang = self.scripts[context.guest.character_id], context.language
         served = context.drink.stage == "served"
         heard = {t.text for t in context.recent_turns if t.speaker == "guest"}
-        told = {fact_id for fact_id, fact in context.facts.items() if fact.told}
+        known = {f.fact_id: f.told for f in context.facts}
+        told = {f for f, was in known.items() if was}
         # ponytail: a line counts as said while it is in the recent turns or its facts are
         # told; a long chat that scrolls a plain line out of RECENT_TURNS hears it again.
         lines = script.after_serving if served else script.before_serving
@@ -43,7 +35,7 @@ class MockGuest:
         line = next(
             (x for x in lines if not said(x)), script.lingering if served else script.waiting
         )
-        reveals = tuple(f for f in getattr(line, "reveals", ()) if f not in told)
+        reveals = tuple(f for f in getattr(line, "reveals", ()) if known.get(f) is False)
         last = next(
             (t.text for t in reversed(context.recent_turns) if t.speaker == "bartender"), ""
         )
@@ -57,3 +49,16 @@ class MockGuest:
             order_proposal=OrderProposal(recipe_id=named.recipe_id) if named else None,
             new_revelations=reveals[:MAX_REVELATIONS],
         )
+
+
+def mock_backend(catalogue: Catalogue, content_version: int = CONTENT_VERSION):
+    """A `client.Post`: the backend's dialogue route, in-process, with the mock guest."""
+    guest = MockGuest(catalogue)
+
+    def post(body: bytes) -> tuple[int, bytes]:
+        def generate(context: DialogueContext) -> str:
+            return guest.reply(context).model_dump_json()
+
+        return handle(body, catalogue, content_version, generate, "mock")
+
+    return post

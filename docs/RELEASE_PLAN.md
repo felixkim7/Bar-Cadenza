@@ -1,6 +1,6 @@
 # Release and submission
 
-The user targets the whole game by the deadline, 2026-12-01 (D020). Submission requirements remain open (O001). Preserve playable checkpoints throughout. Partial submission is a fallback, not an excuse to reduce the goal.
+The user targets the whole game by the deadline, 2026-12-02 (D041). Submission requirements remain open (O001). Preserve playable checkpoints throughout. Partial submission is a fallback, not an excuse to reduce the goal.
 
 ## Personal/course build
 Windows source plus a runnable packaged build if required by the course. Include launch instructions, controls, Korean/English selection, known limitations and an offline scenario. Real AI requires explicitly configured access; offline demo must not masquerade as live generation. Keep a reproducible lockfile and build recipe.

@@ -1,0 +1,476 @@
+# Import report
+
+Made by tools/import_catalogue.py; do not edit.
+
+232 rows: 232 accepted, 0 duplicate, 0 unavailable, 0 rejected.
+Accepted and reviewed: 232. Checked only, nothing written.
+
+## Accepted
+
+- Row 2, 50/50 Martini
+- Row 3, Adios Motherfucker
+- Row 4, Adonis
+- Row 5, Alaska
+- Row 6, Alexander
+- Row 7, Algonquin
+- Row 8, Amaretto Sour
+- Row 9, Americano
+- Row 10, Angel Face
+- Row 11, Aperol Spritz
+- Row 12, Appletini
+- Row 13, Army and Navy
+- Row 14, Aviation
+- Row 15, B&B
+- Row 16, Bacardi Cocktail
+- Row 17, Bahama Mama
+- Row 18, Bamboo
+- Row 19, Batanga
+- Row 20, Batida de Coco
+- Row 21, Bay Breeze
+- Row 22, Bellini
+- Row 23, Bentley
+- Row 24, Between the Sheets
+- Row 25, Bijou
+- Row 26, Black Russian
+- Row 27, Blinker
+- Row 28, Blood and Sand
+- Row 29, Blue Hawaiian
+- Row 30, Blue Kamikaze
+- Row 31, Blue Lagoon
+- Row 32, Blue Margarita
+- Row 33, Bobby Burns
+- Row 34, Boston Sour
+- Row 35, Boulevardier
+- Row 36, Bourbon Milk Punch
+- Row 37, Bourbon Renewal
+- Row 38, Brandy Alexander
+- Row 39, Brandy Crusta
+- Row 40, Brandy Milk Punch
+- Row 41, Brandy Sour
+- Row 42, Brass Monkey
+- Row 43, Brave Bull
+- Row 44, Bronx
+- Row 45, Brown Derby
+- Row 46, Bushwacker
+- Row 47, Caipirissima
+- Row 48, Caipiroska
+- Row 49, Calvados Sidecar
+- Row 50, Cameron's Kick
+- Row 51, Campari Soda
+- Row 52, Campari Spritz
+- Row 53, Cape Codder
+- Row 54, Cardinale
+- Row 55, Caribou Lou
+- Row 56, Chambord Royale
+- Row 57, Champagne Cocktail
+- Row 58, Champs-Élysées
+- Row 59, Chi Chi
+- Row 60, Chilcano
+- Row 61, Clover Club
+- Row 62, Corpse Reviver No. 1
+- Row 63, Cosmopolitan
+- Row 64, Cuba Libre
+- Row 65, Dark 'n' Stormy
+- Row 66, Dirty Mother
+- Row 67, Division Bell
+- Row 68, Dubliner
+- Row 69, El Diablo
+- Row 70, El Presidente
+- Row 71, Espresso Martini
+- Row 72, Fanciulli
+- Row 73, Fernet and Coke
+- Row 74, Final Ward
+- Row 75, Fitzgerald
+- Row 76, Flying Grasshopper
+- Row 77, Freddy Fudpucker
+- Row 78, French 125
+- Row 79, French 75
+- Row 80, French 95
+- Row 81, French Connection
+- Row 82, French Martini
+- Row 83, French Pearl
+- Row 84, Frisco
+- Row 85, Frozen Blue Lagoon
+- Row 86, Frozen Margarita
+- Row 87, Frozen Strawberry Daiquiri
+- Row 88, Fuzzy Navel
+- Row 89, Garibaldi
+- Row 90, Gimlet
+- Row 91, Gin Fizz
+- Row 92, Gin Sour
+- Row 93, Gin and It
+- Row 94, Gin and Juice
+- Row 95, Gin-Gin Mule
+- Row 96, Godfather
+- Row 97, Godmother
+- Row 98, Gold Rush
+- Row 99, Golden Cadillac
+- Row 100, Golden Dream
+- Row 101, Grasshopper
+- Row 102, Green Ghost
+- Row 103, Greyhound
+- Row 104, Hairy Navel
+- Row 105, Hanky Panky
+- Row 106, Harvey Wallbanger
+- Row 107, Havana Special
+- Row 108, Hemingway Special
+- Row 109, Horse's Neck
+- Row 110, Hotel Nacional
+- Row 111, Hugo Spritz
+- Row 112, Income Tax
+- Row 113, Industry Sour
+- Row 114, Irish Mule
+- Row 115, Jack Rose
+- Row 116, Jack and Coke
+- Row 117, Japanese Slipper
+- Row 118, John Collins
+- Row 119, Juan Collins
+- Row 120, Jungle Bird
+- Row 121, Jägerita
+- Row 122, Kamikaze
+- Row 123, Kentucky Mule
+- Row 124, Kir Royale
+- Row 125, Last Word
+- Row 126, Lillet Tonic
+- Row 127, London Calling
+- Row 128, Long Beach Iced Tea
+- Row 129, Long Island Iced Tea
+- Row 130, Lucien Gaudin
+- Row 131, Madras
+- Row 132, Mai Tai
+- Row 133, Malibu Bay Breeze
+- Row 134, Malibu and Pineapple
+- Row 135, Mamie Taylor
+- Row 136, Man o' War
+- Row 137, Mary Pickford
+- Row 138, Matador
+- Row 139, Melon Ball
+- Row 140, Mexican Firing Squad
+- Row 141, Mexican Mule
+- Row 142, Mezcal Margarita
+- Row 143, Mezcal Negroni
+- Row 144, Midori Sour
+- Row 145, Milano-Torino
+- Row 146, Mimosa
+- Row 147, Mint Julep
+- Row 148, Monte Carlo
+- Row 149, Monte Cassino
+- Row 150, Moscow Mule
+- Row 151, Mudslide
+- Row 152, Naked and Famous
+- Row 153, Negroni Sbagliato
+- Row 154, New York
+- Row 155, Nutty Irishman
+- Row 156, Oaxaca Old Fashioned
+- Row 157, Old Cuban
+- Row 158, Old Pal
+- Row 159, Orange Blossom
+- Row 160, Orgasm
+- Row 161, Painkiller
+- Row 162, Paloma
+- Row 163, Paper Plane
+- Row 164, Paradise
+- Row 165, Passion Fruit Martini
+- Row 166, Passion Fruit Mule
+- Row 167, Pearl Harbor
+- Row 168, Pegu Club
+- Row 169, Perfect Martini
+- Row 170, Pink Gin
+- Row 171, Pink Lady
+- Row 172, Pisco Sour
+- Row 173, Planter's Punch
+- Row 174, Poinsettia
+- Row 175, Port and Tonic
+- Row 176, Presbyterian
+- Row 177, Ramos Gin Fizz
+- Row 178, Rebujito
+- Row 179, Red Lion
+- Row 180, Redheaded Slut
+- Row 181, Revolver
+- Row 182, Rob Roy
+- Row 183, Rosita
+- Row 184, Rossini
+- Row 185, Royal Hawaiian
+- Row 186, Rum Sour
+- Row 187, Rum and Coke
+- Row 188, Russian Spring Punch
+- Row 189, Rusty Nail
+- Row 190, Salty Dog
+- Row 191, Satan's Whiskers
+- Row 192, Scarlet O'Hara
+- Row 193, Scofflaw
+- Row 194, Scotch and Coconut Water
+- Row 195, Scotch and Soda
+- Row 196, Screaming Orgasm
+- Row 197, Screwdriver
+- Row 198, Sea Breeze
+- Row 199, Sex on the Beach
+- Row 200, Sherry Cobbler
+- Row 201, Sicilian Kiss
+- Row 202, Siesta
+- Row 203, Silver Fizz
+- Row 204, Singapore Sling
+- Row 205, Smoky Martini
+- Row 206, South Side
+- Row 207, St-Germain Cocktail
+- Row 208, Stinger
+- Row 209, Suffering Bastard
+- Row 210, Surfer on Acid
+- Row 211, Swimming Pool
+- Row 212, Tequila Sunrise
+- Row 213, Tipperary
+- Row 214, Toasted Almond
+- Row 215, Tokyo Iced Tea
+- Row 216, Tommy's Margarita
+- Row 217, Toronto
+- Row 218, Trinidad Sour
+- Row 219, Twentieth Century
+- Row 220, Velvet Hammer
+- Row 221, Vesper
+- Row 222, Vieux Carré
+- Row 223, Vodka Collins
+- Row 224, Vodka Martini
+- Row 225, Vodka Red Bull
+- Row 226, Vodka Soda
+- Row 227, Vodka Tonic
+- Row 228, Ward Eight
+- Row 229, Whisky Smash
+- Row 230, Whisky Sour
+- Row 231, White Lady
+- Row 232, White Russian
+- Row 233, Woo Woo
+
+## Sources of the accepted
+
+- adonis: Commonly published proportions (ChatGPT draft, not checked)
+- alaska: Commonly published proportions (ChatGPT draft, not checked)
+- alexander: Commonly published proportions (ChatGPT draft, not checked)
+- algonquin: Commonly published proportions (ChatGPT draft, not checked)
+- amaretto_sour: Commonly published proportions (ChatGPT draft, not checked)
+- americano: Commonly published proportions (ChatGPT draft, not checked)
+- angel_face: https://iba-world.com/iba-cocktail/angel-face/
+- aperol_spritz: Commonly published proportions (ChatGPT draft, not checked)
+- appletini: https://cosmiccrisp.com/recipe/cosmic-crisp-appletini/
+- army_and_navy: Commonly published proportions (ChatGPT draft, not checked)
+- aviation: https://iba-world.com/iba-cocktail/aviation/
+- b_and_b: Commonly published proportions (ChatGPT draft, not checked)
+- bahama_mama: Commonly published proportions (ChatGPT draft, not checked)
+- bamboo: Commonly published proportions (ChatGPT draft, not checked)
+- batanga: Commonly published proportions (ChatGPT draft, not checked)
+- batida_de_coco: https://www.cocktailexplorer.co/cocktails/batida-de-coco/steve-the-bartender/
+- bellini: Commonly published proportions (ChatGPT draft, not checked)
+- bentley: Commonly published proportions (ChatGPT draft, not checked)
+- bijou: Commonly published proportions (ChatGPT draft, not checked)
+- black_russian: Commonly published proportions (ChatGPT draft, not checked)
+- blinker: Commonly published proportions (ChatGPT draft, not checked)
+- blood_and_sand: Commonly published proportions (ChatGPT draft, not checked)
+- blue_hawaiian: https://www.food.com/recipe/blue-hawaiian-118310
+- blue_lagoon: https://www.diffordsguide.com/cocktails/recipe/264/blue-lagoon
+- bobby_burns: Commonly published proportions (ChatGPT draft, not checked)
+- bourbon_renewal: Commonly published proportions (ChatGPT draft, not checked)
+- brandy_crusta: https://iba-world.com/iba-cocktail/brandy-crusta/
+- brandy_milk_punch: Commonly published proportions (ChatGPT draft, not checked)
+- brandy_sour: Commonly published proportions (ChatGPT draft, not checked)
+- brass_monkey: Commonly published proportions (ChatGPT draft, not checked)
+- bronx: Commonly published proportions (ChatGPT draft, not checked)
+- brown_derby: Commonly published proportions (ChatGPT draft, not checked)
+- bushwacker: https://www.zealcreamery.com/recipes/bushwacker-cocktailnbsp
+- camerons_kick: Commonly published proportions (ChatGPT draft, not checked)
+- campari_soda: Commonly published proportions (ChatGPT draft, not checked)
+- cape_codder: Commonly published proportions (ChatGPT draft, not checked)
+- caribou_lou: https://www.food.com/recipe/caribou-lou-459044
+- champagne_cocktail: Commonly published proportions (ChatGPT draft, not checked)
+- champs_elysees: Commonly published proportions (ChatGPT draft, not checked)
+- chilcano: Commonly published proportions (ChatGPT draft, not checked)
+- clover_club: https://www.americanprohibitionmuseum.com/cocktails/clover-club
+- corpse_reviver_no_one: Commonly published proportions (ChatGPT draft, not checked)
+- cosmopolitan: Commonly published proportions (ChatGPT draft, not checked)
+- cuba_libre: Commonly published proportions (ChatGPT draft, not checked)
+- dark_and_stormy: Commonly published proportions (ChatGPT draft, not checked)
+- division_bell: Commonly published proportions (ChatGPT draft, not checked)
+- dubliner: Commonly published proportions (ChatGPT draft, not checked)
+- el_diablo: Commonly published proportions (ChatGPT draft, not checked)
+- el_presidente: Commonly published proportions (ChatGPT draft, not checked)
+- espresso_martini: Commonly published proportions (ChatGPT draft, not checked)
+- fernet_and_coke: Commonly published proportions (ChatGPT draft, not checked)
+- fitzgerald: Commonly published proportions (ChatGPT draft, not checked)
+- french_75: Commonly published proportions (ChatGPT draft, not checked)
+- french_connection: Commonly published proportions (ChatGPT draft, not checked)
+- french_martini: Commonly published proportions (ChatGPT draft, not checked)
+- french_pearl: https://drinkboy.com/Mobile/Recipe.aspx?itemid=261
+- frisco: Commonly published proportions (ChatGPT draft, not checked)
+- fuzzy_navel: Commonly published proportions (ChatGPT draft, not checked)
+- garibaldi: Commonly published proportions (ChatGPT draft, not checked)
+- gimlet: https://www.thecocktailproject.com/drink-recipes/gimlet
+- gin_fizz: Commonly published proportions (ChatGPT draft, not checked)
+- gin_sour: Commonly published proportions (ChatGPT draft, not checked)
+- gin_and_it: Commonly published proportions (ChatGPT draft, not checked)
+- gin_and_juice: Commonly published proportions (ChatGPT draft, not checked)
+- godfather: Commonly published proportions (ChatGPT draft, not checked)
+- golden_cadillac: Commonly published proportions (ChatGPT draft, not checked)
+- golden_dream: Commonly published proportions (ChatGPT draft, not checked)
+- grasshopper: https://iba-world.com/iba-cocktail/grasshopper/
+- green_ghost: https://www.diffordsguide.com/cocktails/recipe/6566/green-ghost
+- greyhound: Commonly published proportions (ChatGPT draft, not checked)
+- hanky_panky: https://iba-world.com/iba-cocktail/hanky-panky/
+- havana_special: Commonly published proportions (ChatGPT draft, not checked)
+- horses_neck: Commonly published proportions (ChatGPT draft, not checked)
+- hotel_nacional: Commonly published proportions (ChatGPT draft, not checked)
+- hugo_spritz: Commonly published proportions (ChatGPT draft, not checked)
+- industry_sour: Commonly published proportions (ChatGPT draft, not checked)
+- jack_rose: Commonly published proportions (ChatGPT draft, not checked)
+- jack_and_coke: Commonly published proportions (ChatGPT draft, not checked)
+- japanese_slipper: Commonly published proportions (ChatGPT draft, not checked)
+- john_collins: Commonly published proportions (ChatGPT draft, not checked)
+- jungle_bird: https://www.diffordsguide.com/cocktails/recipe/1082/jungle-bird
+- kamikaze: Commonly published proportions (ChatGPT draft, not checked)
+- kir_royale: Commonly published proportions (ChatGPT draft, not checked)
+- last_word: https://iba-world.com/iba-cocktail/last-word/
+- lillet_tonic: Commonly published proportions (ChatGPT draft, not checked)
+- london_calling: Commonly published proportions (ChatGPT draft, not checked)
+- long_island_iced_tea: Commonly published proportions (ChatGPT draft, not checked)
+- lucien_gaudin: Commonly published proportions (ChatGPT draft, not checked)
+- madras: Commonly published proportions (ChatGPT draft, not checked)
+- mai_tai: https://ultimatemaitai.com/about/recipes/
+- malibu_and_pineapple: Commonly published proportions (ChatGPT draft, not checked)
+- mamie_taylor: Commonly published proportions (ChatGPT draft, not checked)
+- man_o_war: Commonly published proportions (ChatGPT draft, not checked)
+- mary_pickford: https://iba-world.com/iba-cocktail/mary-pickford/
+- matador: Commonly published proportions (ChatGPT draft, not checked)
+- melon_ball: Commonly published proportions (ChatGPT draft, not checked)
+- mexican_firing_squad: Commonly published proportions (ChatGPT draft, not checked)
+- midori_sour: Commonly published proportions (ChatGPT draft, not checked)
+- milano_torino: Commonly published proportions (ChatGPT draft, not checked)
+- mimosa: Commonly published proportions (ChatGPT draft, not checked)
+- mint_julep: Commonly published proportions (ChatGPT draft, not checked)
+- monte_carlo: Commonly published proportions (ChatGPT draft, not checked)
+- moscow_mule: Commonly published proportions (ChatGPT draft, not checked)
+- mudslide: Commonly published proportions (ChatGPT draft, not checked)
+- naked_and_famous: https://iba-world.com/iba-cocktail/naked-and-famous/
+- new_york: Commonly published proportions (ChatGPT draft, not checked)
+- nutty_irishman: Commonly published proportions (ChatGPT draft, not checked)
+- old_cuban: Commonly published proportions (ChatGPT draft, not checked)
+- orange_blossom: Commonly published proportions (ChatGPT draft, not checked)
+- orgasm: Commonly published proportions (ChatGPT draft, not checked)
+- painkiller: Commonly published proportions (ChatGPT draft, not checked)
+- paloma: https://www.loveandlemons.com/paloma/
+- paper_plane: https://iba-world.com/iba-cocktail/paper-plane/
+- paradise: https://iba-world.com/iba-cocktail/paradise/
+- passion_fruit_martini: https://www.passoa.com/en/cocktail/passion-fruit-martini
+- pearl_harbor: Commonly published proportions (ChatGPT draft, not checked)
+- pegu_club: Commonly published proportions (ChatGPT draft, not checked)
+- pink_gin: Commonly published proportions (ChatGPT draft, not checked)
+- pink_lady: Commonly published proportions (ChatGPT draft, not checked)
+- pisco_sour: Commonly published proportions (ChatGPT draft, not checked)
+- planters_punch: https://www.wickiwackiwoo.com/planters-punch-cocktail-recipe/
+- poinsettia: Commonly published proportions (ChatGPT draft, not checked)
+- port_and_tonic: https://www.porto-cruz.com/en/cocktails/cruz-tawny-tonic/
+- presbyterian: Commonly published proportions (ChatGPT draft, not checked)
+- ramos_gin_fizz: Commonly published proportions (ChatGPT draft, not checked)
+- rebujito: Commonly published proportions (ChatGPT draft, not checked)
+- red_lion: Commonly published proportions (ChatGPT draft, not checked)
+- redheaded_slut: Commonly published proportions (ChatGPT draft, not checked)
+- revolver: Commonly published proportions (ChatGPT draft, not checked)
+- rosita: Commonly published proportions (ChatGPT draft, not checked)
+- royal_hawaiian: Commonly published proportions (ChatGPT draft, not checked)
+- rum_sour: Commonly published proportions (ChatGPT draft, not checked)
+- rum_and_coke: Commonly published proportions (ChatGPT draft, not checked)
+- russian_spring_punch: https://iba-world.com/iba-cocktail/russian-spring-punch/
+- rusty_nail: Commonly published proportions (ChatGPT draft, not checked)
+- satans_whiskers: Commonly published proportions (ChatGPT draft, not checked)
+- scarlet_ohara: Commonly published proportions (ChatGPT draft, not checked)
+- scofflaw: Commonly published proportions (ChatGPT draft, not checked)
+- scotch_and_coconut_water: https://shop.sgproof.com/recipes/whiskey-recipes/scotch-and-coconut-water
+- scotch_and_soda: Commonly published proportions (ChatGPT draft, not checked)
+- screwdriver: Commonly published proportions (ChatGPT draft, not checked)
+- sea_breeze: Commonly published proportions (ChatGPT draft, not checked)
+- sex_on_the_beach: Commonly published proportions (ChatGPT draft, not checked)
+- sherry_cobbler: Commonly published proportions (ChatGPT draft, not checked)
+- sicilian_kiss: Commonly published proportions (ChatGPT draft, not checked)
+- siesta: Commonly published proportions (ChatGPT draft, not checked)
+- singapore_sling: https://www.raffles.com/magazine/singapore/How-the-Singapore-Sling-conquered-the-world-/
+- south_side: Commonly published proportions (ChatGPT draft, not checked)
+- st_germain_cocktail: Commonly published proportions (ChatGPT draft, not checked)
+- stinger: Commonly published proportions (ChatGPT draft, not checked)
+- suffering_bastard: Commonly published proportions (ChatGPT draft, not checked)
+- surfer_on_acid: Commonly published proportions (ChatGPT draft, not checked)
+- tequila_sunrise: Commonly published proportions (ChatGPT draft, not checked)
+- tipperary: https://iba-world.com/iba-cocktail/tipperary/
+- toasted_almond: Commonly published proportions (ChatGPT draft, not checked)
+- toronto: Commonly published proportions (ChatGPT draft, not checked)
+- trinidad_sour: https://iba-world.com/iba-cocktail/trinidad-sour/
+- twentieth_century: Commonly published proportions (ChatGPT draft, not checked)
+- velvet_hammer: Commonly published proportions (ChatGPT draft, not checked)
+- vesper: Commonly published proportions (ChatGPT draft, not checked)
+- vieux_carre: https://iba-world.com/iba-cocktail/vieux-carre/
+- vodka_red_bull: Commonly published proportions (ChatGPT draft, not checked)
+- vodka_soda: Commonly published proportions (ChatGPT draft, not checked)
+- vodka_tonic: Commonly published proportions (ChatGPT draft, not checked)
+- ward_eight: Commonly published proportions (ChatGPT draft, not checked)
+- whisky_smash: Commonly published proportions (ChatGPT draft, not checked)
+- whisky_sour: Commonly published proportions (ChatGPT draft, not checked)
+- white_lady: https://iba-world.com/iba-cocktail/white-lady/
+- woo_woo: Commonly published proportions (ChatGPT draft, not checked)
+- fifty_fifty_martini, a variant of dry_martini: Commonly published proportions (ChatGPT draft, not checked)
+- adios_motherfucker, a variant of long_island_iced_tea: Commonly published proportions (ChatGPT draft, not checked)
+- bacardi_cocktail, a variant of daiquiri: Commonly published proportions (ChatGPT draft, not checked)
+- bay_breeze, a variant of sea_breeze: Commonly published proportions (ChatGPT draft, not checked)
+- between_the_sheets, a variant of sidecar: https://iba-world.com/iba-cocktail/between-the-sheets/
+- blue_kamikaze, a variant of kamikaze: Commonly published proportions (ChatGPT draft, not checked)
+- blue_margarita, a variant of margarita: Commonly published proportions (ChatGPT draft, not checked)
+- boston_sour, a variant of whisky_sour: Commonly published proportions (ChatGPT draft, not checked)
+- boulevardier, a variant of negroni: https://iba-world.com/iba-cocktail/boulevardier/
+- bourbon_milk_punch, a variant of brandy_milk_punch: Commonly published proportions (ChatGPT draft, not checked)
+- brandy_alexander, a variant of alexander: https://iba-world.com/iba-cocktail/alexander/
+- brave_bull, a variant of black_russian: Commonly published proportions (ChatGPT draft, not checked)
+- caipirissima, a variant of caipirinha: Commonly published proportions (ChatGPT draft, not checked)
+- caipiroska, a variant of caipirinha: Commonly published proportions (ChatGPT draft, not checked)
+- calvados_sidecar, a variant of sidecar: Commonly published proportions (ChatGPT draft, not checked)
+- campari_spritz, a variant of aperol_spritz: Commonly published proportions (ChatGPT draft, not checked)
+- cardinale, a variant of negroni: Commonly published proportions (ChatGPT draft, not checked)
+- chambord_royale, a variant of kir_royale: Commonly published proportions (ChatGPT draft, not checked)
+- chi_chi, a variant of pina_colada: https://www.liquor.com/chi-chi-cocktail-recipe-5188137
+- dirty_mother, a variant of black_russian: Commonly published proportions (ChatGPT draft, not checked)
+- fanciulli, a variant of manhattan: Commonly published proportions (ChatGPT draft, not checked)
+- final_ward, a variant of last_word: Commonly published proportions (ChatGPT draft, not checked)
+- flying_grasshopper, a variant of grasshopper: Commonly published proportions (ChatGPT draft, not checked)
+- freddy_fudpucker, a variant of screwdriver: Commonly published proportions (ChatGPT draft, not checked)
+- french_125, a variant of french_75: Commonly published proportions (ChatGPT draft, not checked)
+- french_95, a variant of french_75: Commonly published proportions (ChatGPT draft, not checked)
+- frozen_blue_lagoon, a variant of blue_lagoon: https://www.diffordsguide.com/cocktails/recipe/264/blue-lagoon
+- frozen_margarita, a variant of margarita: Commonly published proportions (ChatGPT draft, not checked)
+- frozen_strawberry_daiquiri, a variant of daiquiri: https://media.nisbets.com/asset/en/media/strawberrydaiquiri.pdf
+- gin_gin_mule, a variant of moscow_mule: Commonly published proportions (ChatGPT draft, not checked)
+- godmother, a variant of godfather: Commonly published proportions (ChatGPT draft, not checked)
+- gold_rush, a variant of whisky_sour: Commonly published proportions (ChatGPT draft, not checked)
+- hairy_navel, a variant of fuzzy_navel: Commonly published proportions (ChatGPT draft, not checked)
+- harvey_wallbanger, a variant of screwdriver: Commonly published proportions (ChatGPT draft, not checked)
+- hemingway_special, a variant of daiquiri: https://iba-world.com/iba-cocktail/hemingway-special/
+- income_tax, a variant of bronx: Commonly published proportions (ChatGPT draft, not checked)
+- irish_mule, a variant of moscow_mule: Commonly published proportions (ChatGPT draft, not checked)
+- juan_collins, a variant of john_collins: Commonly published proportions (ChatGPT draft, not checked)
+- jagerita, a variant of margarita: Commonly published proportions (ChatGPT draft, not checked)
+- kentucky_mule, a variant of moscow_mule: Commonly published proportions (ChatGPT draft, not checked)
+- long_beach_iced_tea, a variant of long_island_iced_tea: Commonly published proportions (ChatGPT draft, not checked)
+- malibu_bay_breeze, a variant of sea_breeze: Commonly published proportions (ChatGPT draft, not checked)
+- mexican_mule, a variant of moscow_mule: Commonly published proportions (ChatGPT draft, not checked)
+- mezcal_margarita, a variant of margarita: Commonly published proportions (ChatGPT draft, not checked)
+- mezcal_negroni, a variant of negroni: Commonly published proportions (ChatGPT draft, not checked)
+- monte_cassino, a variant of last_word: Commonly published proportions (ChatGPT draft, not checked)
+- negroni_sbagliato, a variant of negroni: Commonly published proportions (ChatGPT draft, not checked)
+- oaxaca_old_fashioned, a variant of old_fashioned: Commonly published proportions (ChatGPT draft, not checked)
+- old_pal, a variant of negroni: Commonly published proportions (ChatGPT draft, not checked)
+- passion_fruit_mule, a variant of moscow_mule: https://www.passoa.com/en-gb/cocktail/passion-fruit-mule
+- perfect_martini, a variant of dry_martini: Commonly published proportions (ChatGPT draft, not checked)
+- rob_roy, a variant of manhattan: Commonly published proportions (ChatGPT draft, not checked)
+- rossini, a variant of bellini: Commonly published proportions (ChatGPT draft, not checked)
+- salty_dog, a variant of greyhound: Commonly published proportions (ChatGPT draft, not checked)
+- screaming_orgasm, a variant of orgasm: Commonly published proportions (ChatGPT draft, not checked)
+- silver_fizz, a variant of gin_fizz: Commonly published proportions (ChatGPT draft, not checked)
+- smoky_martini, a variant of dry_martini: https://www.liquor.com/recipes/smoky-martini/
+- swimming_pool, a variant of pina_colada: https://www.diffordsguide.com/cocktails/recipe/9198/swimming-pool
+- tokyo_iced_tea, a variant of long_island_iced_tea: Commonly published proportions (ChatGPT draft, not checked)
+- tommys_margarita, a variant of margarita: Commonly published proportions (ChatGPT draft, not checked)
+- vodka_collins, a variant of john_collins: Commonly published proportions (ChatGPT draft, not checked)
+- vodka_martini, a variant of dry_martini: Commonly published proportions (ChatGPT draft, not checked)
+- white_russian, a variant of black_russian: Commonly published proportions (ChatGPT draft, not checked)

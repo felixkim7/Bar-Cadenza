@@ -66,6 +66,7 @@ class Technique(StrEnum):
     DROP = "drop"  # a garnish dropped into a vessel, to muddle or to float (T017C)
     MUDDLE = "muddle"  # the muddler pressed on the pieces in a vessel (T017C)
     BLEND = "blend"  # the blender's switch held (T017C)
+    TOP = "top"  # poured into the glass last, after mixing: soda, sparkling wine (T039)
 
 
 class Record(BaseModel):
@@ -144,6 +145,7 @@ class GlassDefinition(Record):
 class RecipeIngredient(Record):
     ingredient_id: ID
     volume_ul: Microliters
+    top: bool = False  # poured last, into the glass (T039): never shaken, stirred or blended
 
 
 class RecipeDefinition(Record):
@@ -178,6 +180,10 @@ class RecipeDefinition(Record):
             raise ValueError("a garnish_id and a garnish step go together")
         if bool(self.muddled) != (Technique.MUDDLE in self.steps):
             raise ValueError("muddled pieces and a muddle step go together")
+        if any(item.top for item in self.ingredients) != (Technique.TOP in self.steps):
+            raise ValueError("a top ingredient and a top step go together")
+        if all(item.top for item in self.ingredients):
+            raise ValueError("every ingredient is a top; something has to be under it")
         if (self.method is Method.BLEND) != (self.ice == "blended"):
             raise ValueError("a blended drink's ice is 'blended', and only a blended drink's")
         return self

@@ -297,6 +297,7 @@
   "book.step.muddle": "{vessel}에서 {muddled} 머들링하기",
   "book.step.blend": "얼음과 함께 부드러워질 때까지 블렌딩하기",
   "book.step.pour_out": "{glass}에 따르기",
+  "book.step.top": "{glass}에 {topped} 채우기",
   "book.muddled_row": "{n}개 · 머들링",
   "eval.blended_instead": "블렌딩하지 않는 음료를 블렌딩함",
   "eval.not_blended": "얼음과 함께 블렌딩하지 않음",

@@ -344,7 +344,8 @@ class BookView:
             "vessel": mixed_in.get(recipe.method, glass),
             "glass": glass,
             "garnish": garnish,
-            "ingredients": ", ".join(names),
+            "ingredients": ", ".join(n for i, n in zip(recipe.ingredients, names) if not i.top),
+            "topped": ", ".join(n for i, n in zip(recipe.ingredients, names) if i.top),
             "muddled": ", ".join(name for name, _ in muddled),
         }
         text(f[30], INK, called(recipe))
@@ -389,6 +390,8 @@ class BookView:
         for i, step in enumerate(recipe.steps, 1):
             if step == "strain" and recipe.method == "blend":  # poured out, no strainer
                 step = "pour_out"
+            if step == "add_ice" and "add_ice" in recipe.steps[: i - 1]:  # the glass's own (T039)
+                values["vessel"] = glass
             text(f[19], INK, t(f"book.step.{step}", **values), indent, f"{i}.")
         return blocks
 

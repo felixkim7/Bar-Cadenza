@@ -92,6 +92,7 @@ class RecipeBook:
         stirred, or without ice, none)."""
         recipe = self.recipes[rid]
         poured = sum(i.volume_ul for i in recipe.ingredients)
+        mixed = sum(i.volume_ul for i in recipe.ingredients if not i.top)  # with the ice (T039)
         alcohol = sum(
             i.volume_ul * self.catalogue.ingredients[i.ingredient_id].abv_fraction
             for i in recipe.ingredients
@@ -99,7 +100,7 @@ class RecipeBook:
         water = 0.0
         if recipe.ice != "none":
             water = next((FULL[s][0] for s in recipe.steps if s in FULL), 0.0)
-        return alcohol / (poured * (1 + water))
+        return alcohol / (poured + mixed * water)
 
     def strength(self, rid: str) -> str:
         abv = self.abv(rid)

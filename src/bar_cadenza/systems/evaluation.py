@@ -156,7 +156,9 @@ def _craft(b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order) -> 
     elif wants and not drink.dilution_ul:
         yield Finding("craft", "no_ice", b.no_ice, {}, mixes)
     elif wants:
-        share = drink.dilution_ul / max(sum(added.values()), 1)
+        tops = {i.ingredient_id for i in recipe.ingredients if i.top}  # never mixed (T039)
+        mixed = sum(ul for iid, ul in added.items() if iid not in tops)
+        share = drink.dilution_ul / max(mixed, 1)
         least = {
             Technique.SHAKE: b.min_dilution_shaken,
             Technique.STIR: b.min_dilution_stirred,

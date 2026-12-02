@@ -1,9 +1,18 @@
 # Release and submission
 
-The user targets the whole game by the deadline, 2026-12-02 (D041). Submission requirements remain open (O001). Preserve playable checkpoints throughout. Partial submission is a fallback, not an excuse to reduce the goal.
+The user targets the whole game by the deadline, 2026-12-02 (D041). Any submission format will do (D042): the Windows package, zipped. Preserve playable checkpoints throughout. Partial submission is a fallback, not an excuse to reduce the goal.
 
 ## Personal/course build
 Windows source plus a runnable packaged build if required by the course. Include launch instructions, controls, Korean/English selection, known limitations and an offline scenario. Real AI requires explicitly configured access; offline demo must not masquerade as live generation. Keep a reproducible lockfile and build recipe.
+
+## Build and hand over (T046, B029)
+1. Commit what the package should contain; the deployed backend must serve the same content (docs/RENDER_SETUP.md).
+2. `uv sync --locked`, then `uv run pyinstaller --noconfirm --clean tools/bar_cadenza.spec`.
+3. Run `dist/BarCadenza/BarCadenza.exe --seconds 4` from another folder; it opens and closes by itself.
+4. Zip the whole `dist/BarCadenza` folder. Every rebuild replaces it; players' saves are outside it.
+5. For live play, make one code per tester (docs/RENDER_SETUP.md section 7), send it apart from the zip, and check `/readyz` says `"ready": true, "mode": "live"`. Without a code the package plays by the guests' scripts.
+
+The player's steps, controls and known limitations are tools/PLAYER_GUIDE.txt, shipped as README.txt. Target: Windows 10/11, x64, unsigned. A macOS build needs a Mac and is untested.
 
 ## Submission scenario
 Start a new save, choose language, meet guest, talk, prepare/serve, continue after service, close shift, review results, unlock something, save/reload, and demonstrate return memory. Prepare both live and offline variants. Record a backup video only if useful/required; it does not replace testing the actual executable.

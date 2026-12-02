@@ -51,4 +51,4 @@ All tasks start not_started. Follow dependency order; document any safe deferral
 | [T043](T043.md) | P9 | Settings, readability and interaction polish | T041, T042, T038 | not_started |
 | [T044](T044.md) | P9 | Playtest and balance full game | T043, T040 | not_started |
 | [T045](T045.md) | P9 | Save migration and failure regression | T044 | not_started |
-| [T046](T046.md) | P9 | Windows release and submission checkpoint | T045, T005 | not_started |
+| [T046](T046.md) | P9 | Windows release and submission checkpoint | T045, T005 | done |

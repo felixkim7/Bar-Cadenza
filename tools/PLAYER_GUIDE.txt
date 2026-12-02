@@ -1,0 +1,91 @@
+BAR CADENZA - player guide (Windows 10/11, 64-bit)
+한국어 안내는 아래에 있습니다.
+
+INSTALL
+1. Extract the whole zip. Keep BarCadenza.exe and the _internal folder together.
+2. Double-click BarCadenza.exe. Python is not needed.
+   The game is not signed: if Windows shows "Windows protected your PC", choose
+   More info > Run anyway. Loading takes about 15 seconds, longer the first time.
+3. New game > choose Korean or English (kept for that save) > Open the bar.
+
+LIVE GUESTS (optional)
+Without a code or internet the guests speak from their scripts; the rest of the game is the same.
+1. Copy the playtest code you were given.
+2. In the main menu press Paste code and wait for "Code accepted".
+   This is needed once per Windows account. Each code has a daily limit and an end date.
+What you type to a guest, and that guest's notes in your save, are sent to the game's AI
+service and to OpenAI to write the reply. Don't type personal information.
+If a reply fails, choose Retry, Let the script answer or Play offline.
+
+CONTROLS
+Talk             type, Enter to send, Shift+Enter for a new line (time never stops)
+Recipe book      Ctrl+F; choose a recipe and press Pin to card
+Guest journal    Ctrl+J
+Look down / up   Down / Up arrow: the work station (ice, glasses, garnishes, fridges) and back
+Turn round       Ctrl+Left / Ctrl+Right: the back bar's bottles
+Pour             click a bottle, click a vessel, hold to pour, click elsewhere to finish
+Jigger           click the full jigger, then a vessel
+Shake            Close shaker, then hold the shaker and move the mouse
+Stir             click the bar spoon, then hold the glass and circle the mouse
+Muddle           click the muddler, then hold a vessel with pieces and press down and up
+Ice              click an ice well, then a vessel
+Strain           click the closed shaker or mixing glass, then click and hold the glass
+Serve            Serve; Discard drink starts again
+Close the bar    ends the shift and saves
+Pause            Esc (switching windows also pauses)
+
+SAVES
+%LOCALAPPDATA%\BarCadenza, so replacing the game folder with a newer version keeps them.
+An older version cannot open a newer version's saves.
+The code is kept in Windows Credential Manager ("Bar Cadenza").
+
+NOT IN THIS VERSION YET
+Money, levels and unlocks; the end-of-night summary is a placeholder. Two guests,
+Margot and Theo, who return on later shifts. Some actions have no sound yet. Some art
+is temporary. The smallest window is 1280x720, and text looks soft on high-DPI screens.
+
+
+바 카덴차 - 플레이 안내 (Windows 10/11, 64비트)
+
+설치
+1. 압축 파일을 모두 풉니다. BarCadenza.exe와 _internal 폴더를 함께 두세요.
+2. BarCadenza.exe를 더블클릭합니다. Python은 필요 없습니다.
+   서명되지 않은 프로그램이라 "Windows의 PC 보호" 창이 뜨면 추가 정보 > 실행을 누르세요.
+   불러오는 데 15초쯤 걸리고, 처음에는 더 걸릴 수 있습니다.
+3. 새 게임 > 한국어 또는 English 선택(저장마다 유지) > 영업 시작.
+
+실시간 손님 대화 (선택)
+코드나 인터넷이 없으면 손님은 대본대로 말하며, 나머지는 똑같이 플레이할 수 있습니다.
+1. 받은 플레이테스트 코드를 복사합니다.
+2. 메인 메뉴에서 "코드 붙여넣기"를 누르고 코드가 확인될 때까지 기다립니다.
+   Windows 계정마다 한 번만 하면 됩니다. 코드에는 하루 한도와 만료일이 있습니다.
+손님에게 입력한 내용과 저장에 있는 그 손님의 기록은 답을 만들기 위해 게임의 AI 서비스와
+OpenAI로 전송됩니다. 개인 정보는 입력하지 마세요.
+답을 받지 못하면 다시 시도, 대본으로 답하기, 오프라인으로 플레이 중에서 고르세요.
+
+조작
+대화          입력 후 Enter 보내기, Shift+Enter 줄바꿈 (시간은 멈추지 않습니다)
+레시피 북     Ctrl+F, 레시피를 고르고 "카드에 고정"
+손님 일지     Ctrl+J
+시선          ↓ / ↑ : 작업대(얼음, 잔, 가니시, 냉장고)를 보고 돌아오기
+돌아보기      Ctrl+← / Ctrl+→ : 백바의 병
+따르기        병 클릭, 용기 클릭, 누르고 있으면 따르기, 다른 곳을 누르면 끝
+지거          가득 찬 지거 클릭, 용기 클릭
+셰이크        "셰이커 닫기", 셰이커를 누른 채 마우스 움직이기
+스터          바 스푼 클릭, 잔을 누른 채 마우스로 원 그리기
+머들          머들러 클릭, 재료가 든 용기를 누른 채 위아래로 움직이기
+얼음          얼음 칸 클릭, 용기 클릭
+스트레인      닫은 셰이커나 믹싱 글라스 클릭, 잔을 누르고 있기
+서빙          "서빙". "음료 버리기"로 다시 시작
+영업 마감     영업을 끝내고 저장
+일시 정지     Esc (다른 창으로 바꿔도 멈춥니다)
+
+저장
+%LOCALAPPDATA%\BarCadenza 에 있어 게임 폴더를 새 버전으로 바꿔도 남습니다.
+이전 버전에서는 새 버전의 저장을 열 수 없습니다.
+코드는 Windows 자격 증명 관리자("Bar Cadenza")에 보관됩니다.
+
+아직 없는 것
+돈, 레벨, 해금은 아직 없고 영업 결과는 임시 화면입니다. 손님은 마고와 테오 두 명이며
+다음 영업에 다시 찾아옵니다. 소리가 없는 동작과 임시 그림이 있습니다.
+창의 최소 크기는 1280x720이며, 고해상도 화면에서는 글자가 흐려 보일 수 있습니다.

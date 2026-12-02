@@ -1,5 +1,8 @@
 """Save files (T011): SQLite schema and migrations, metadata/language and a minimal snapshot;
-finished visits since T013, with their conversations and what was learned since T023.
+finished visits since T013, with their conversations and what was learned since T023; since
+T027 the guests' memory (D036): each guest's summary, the items a summary added, and the
+summaries still to make (the local request journal), written with the visit they come from
+in one transaction. The save and its memory are one file, so deleting it deletes both.
 
 Each new game is its own file in the per-user saves folder, so a damaged or newer-version
 save is never overwritten by another game. Every operation is one transaction: a failure
@@ -19,6 +22,7 @@ from typing import Literal
 
 from bar_cadenza.domain.catalogue import Preferences
 from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
+from bar_cadenza.domain.memory import MemoryItem
 from bar_cadenza.domain.session import Session
 
 SUFFIX = ".sqlite3"
@@ -56,7 +60,40 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
         "ALTER TABLE visits ADD COLUMN facts TEXT NOT NULL DEFAULT '[]'",
         "ALTER TABLE visits ADD COLUMN told TEXT NOT NULL DEFAULT '{}'",
     ),
+    (  # T027: who answered ('offline', 'mock', 'live') and which line told each fact (JSON);
+        # each guest's summary and the visits it covers; the items a summary added; the
+        # summaries to make. A visit saved before has neither, and no summary to make.
+        "ALTER TABLE visits ADD COLUMN mode TEXT NOT NULL DEFAULT 'offline'",
+        "ALTER TABLE visits ADD COLUMN fact_lines TEXT NOT NULL DEFAULT '{}'",
+        """CREATE TABLE memories (
+            character_id TEXT PRIMARY KEY,
+            summary TEXT NOT NULL,
+            covers TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        ) STRICT""",
+        """CREATE TABLE memory_items (
+            item_id TEXT PRIMARY KEY,
+            character_id TEXT NOT NULL,
+            encounter_id TEXT NOT NULL REFERENCES visits (encounter_id),
+            kind TEXT NOT NULL,
+            speaker TEXT NOT NULL,
+            text TEXT NOT NULL,
+            evidence TEXT NOT NULL,
+            confirmed INTEGER NOT NULL CHECK (confirmed IN (0, 1)),
+            supersedes TEXT
+        ) STRICT""",
+        """CREATE TABLE summary_jobs (
+            encounter_id TEXT PRIMARY KEY REFERENCES visits (encounter_id),
+            character_id TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('pending', 'done', 'failed')),
+            request_id TEXT,
+            payload_hash TEXT,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL
+        ) STRICT""",
+    ),
 )
+MAX_ATTEMPTS = 3  # a summary refused this often is given up (its visit stays)
 SCHEMA_VERSION = len(MIGRATIONS)
 Reason = Literal["unreadable", "newer", "failed"]
 
@@ -125,8 +162,9 @@ def read_save_id(path: Path) -> str:
 
 
 def record_visit(path: Path, visit: VisitRecord) -> bool:
-    """Store a finished visit once (DATA_MODELS: idempotent, keyed by encounter_id). Returns
-    False if it was already stored, which changes nothing."""
+    """Store a finished visit once (DATA_MODELS: idempotent, keyed by encounter_id), and, if
+    the AI answered in it, its summary to make (T027), in the same transaction. Returns False
+    if it was already stored, which changes nothing."""
     try:
         with _transaction(path) as db:
             _upgrade(db, path)
@@ -141,16 +179,24 @@ def record_visit(path: Path, visit: VisitRecord) -> bool:
                 json.dumps([[line.speaker, line.text] for line in visit.lines], ensure_ascii=False),
                 json.dumps(visit.facts),
                 visit.told.model_dump_json(exclude_defaults=True),
+                visit.mode,
+                json.dumps(dict(visit.fact_lines)),
             )
             added = db.execute(
                 "INSERT INTO visits (encounter_id, save_id, shift, character_id, recipe_id,"
-                " outcome, finished_at, lines, facts, told)"
-                " VALUES (?, (SELECT save_id FROM saves), ?, ?, ?, ?, ?, ?, ?, ?)"
+                " outcome, finished_at, lines, facts, told, mode, fact_lines)"
+                " VALUES (?, (SELECT save_id FROM saves), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT (encounter_id) DO NOTHING",
                 row,
             ).rowcount
             if added:
                 db.execute("UPDATE saves SET updated_at = ?", (now,))
+            if added and visit.mode != "offline":
+                db.execute(
+                    "INSERT INTO summary_jobs (encounter_id, character_id, status, updated_at)"
+                    " VALUES (?, ?, 'pending', ?)",
+                    (visit.encounter_id, visit.character_id, now),
+                )
             return added == 1
     except (OSError, sqlite3.Error) as exc:
         raise SaveError("failed", path, exc) from exc
@@ -162,8 +208,8 @@ def load_visits(path: Path) -> list[VisitRecord]:
         with _transaction(path) as db:
             _upgrade(db, path)
             rows = db.execute(
-                "SELECT encounter_id, shift, character_id, recipe_id, outcome, lines, facts, told"
-                " FROM visits ORDER BY rowid"
+                "SELECT encounter_id, shift, character_id, recipe_id, outcome, lines, facts, told,"
+                " mode, fact_lines FROM visits ORDER BY rowid"
             ).fetchall()
         return [
             VisitRecord(
@@ -175,11 +221,138 @@ def load_visits(path: Path) -> list[VisitRecord]:
                 tuple(_line(*pair) for pair in json.loads(lines)),
                 tuple(str(f) for f in json.loads(facts)),
                 Preferences.model_validate_json(told),
+                mode,
+                tuple((str(f), int(i)) for f, i in json.loads(fact_lines).items()),
             )
-            for eid, shift, cid, rid, outcome, lines, facts, told in rows
+            for eid, shift, cid, rid, outcome, lines, facts, told, mode, fact_lines in rows
         ]
     except (OSError, sqlite3.Error, ValueError, TypeError) as exc:  # a value that won't parse
         raise SaveError("unreadable", path, exc) from exc
+
+
+def load_memory(path: Path) -> tuple[dict[str, str], list[MemoryItem]]:
+    """Each guest's summary, and the items summaries added, oldest first (T027)."""
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            summaries = dict(db.execute("SELECT character_id, summary FROM memories"))
+            rows = db.execute(
+                "SELECT item_id, character_id, encounter_id, kind, speaker, text, evidence,"
+                " confirmed, supersedes FROM memory_items ORDER BY rowid"
+            ).fetchall()
+        items = [
+            MemoryItem(
+                iid, cid, eid, kind, speaker, text, tuple(json.loads(evidence)),
+                "confirmed" if confirmed else "inference", supersedes,
+            )
+            for iid, cid, eid, kind, speaker, text, evidence, confirmed, supersedes in rows
+        ]  # fmt: skip
+        return summaries, items
+    except (OSError, sqlite3.Error, ValueError, TypeError) as exc:
+        raise SaveError("unreadable", path, exc) from exc
+
+
+def pending_summaries(path: Path) -> list[tuple[str, str]]:
+    """The summaries to make: (encounter ID, guest), the oldest of each guest only, since each
+    builds on the one before."""
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            rows = db.execute(
+                "SELECT encounter_id, j.character_id FROM summary_jobs j JOIN visits"
+                " USING (encounter_id) WHERE status = 'pending' ORDER BY visits.rowid"
+            ).fetchall()
+    except (OSError, sqlite3.Error) as exc:
+        raise SaveError("unreadable", path, exc) from exc
+    first: dict[str, str] = {}
+    for eid, cid in rows:
+        first.setdefault(cid, eid)
+    return [(eid, cid) for cid, eid in first.items()]
+
+
+def summary_sent(path: Path, encounter_id: str, request_id: str, payload_hash: str) -> None:
+    """Note the request a summary went out as; only its answer may be applied."""
+    _job(path, "UPDATE summary_jobs SET request_id = ?, payload_hash = ?, updated_at = ?"
+         " WHERE encounter_id = ?", (request_id, payload_hash, _now(), encounter_id))  # fmt: skip
+
+
+def summary_failed(path: Path, encounter_id: str, counted: bool) -> None:
+    """A summary came back unusable: it stays to make, until MAX_ATTEMPTS `counted` failures
+    (a refused reply or request; not a busy, unreachable or spent service) give it up."""
+    _job(
+        path,
+        "UPDATE summary_jobs SET attempts = attempts + ?, status = CASE WHEN attempts + ? >= ?"
+        " THEN 'failed' ELSE status END, updated_at = ? WHERE encounter_id = ?"
+        " AND status = 'pending'",
+        (int(counted), int(counted), MAX_ATTEMPTS, _now(), encounter_id),
+    )
+
+
+def apply_summary(
+    path: Path, encounter_id: str, request_id: str, summary: str, items: list[MemoryItem]
+) -> bool:
+    """Apply a checked summary once, with its items, if it answers the request this visit's
+    summary last went out as; False (nothing changed) for a late, repeated or stale one, or
+    one from another save."""
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            job = db.execute(
+                "SELECT character_id FROM summary_jobs WHERE encounter_id = ?"
+                " AND status = 'pending' AND request_id = ?",
+                (encounter_id, request_id),
+            ).fetchone()
+            if job is None:
+                return False
+            (character_id,) = job
+            now = _now()
+            covers = db.execute(
+                "SELECT covers FROM memories WHERE character_id = ?", (character_id,)
+            ).fetchone()
+            covered = [*json.loads(covers[0]), encounter_id] if covers else [encounter_id]
+            db.execute(
+                "INSERT INTO memories VALUES (?, ?, ?, ?) ON CONFLICT (character_id) DO UPDATE"
+                " SET summary = excluded.summary, covers = excluded.covers,"
+                " updated_at = excluded.updated_at",
+                (character_id, summary, json.dumps(covered), now),
+            )
+            db.executemany(
+                "INSERT INTO memory_items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [
+                    (i.item_id, character_id, encounter_id, i.kind, i.speaker, i.text,
+                     json.dumps(i.evidence), int(i.status == "confirmed"), i.supersedes)
+                    for i in items
+                ],
+            )  # fmt: skip
+            db.execute(
+                "UPDATE summary_jobs SET status = 'done', updated_at = ? WHERE encounter_id = ?",
+                (now, encounter_id),
+            )
+            return True
+    except (OSError, sqlite3.Error) as exc:
+        raise SaveError("failed", path, exc) from exc
+
+
+def delete_save(path: Path) -> None:
+    """Delete a save file, its guests' memories with it."""
+    try:
+        path.unlink()
+        Path(f"{path}-journal").unlink(missing_ok=True)
+    except OSError as exc:
+        raise SaveError("failed", path, exc) from exc
+
+
+def _job(path: Path, sql: str, values: tuple) -> None:
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            db.execute(sql, values)
+    except (OSError, sqlite3.Error) as exc:
+        raise SaveError("failed", path, exc) from exc
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _line(speaker: str, text: str) -> Line:

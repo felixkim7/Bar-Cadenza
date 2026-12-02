@@ -4,6 +4,7 @@ Run: uv run python -m bar_cadenza [--seconds S]
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import os
@@ -17,8 +18,20 @@ from pathlib import Path
 import pygame
 from dotenv import load_dotenv
 
-from bar_cadenza.ai.client import LIVE_TIMEOUT_S, live_url, provider_for
-from bar_cadenza.ai.jobs import JobRunner
+from bar_cadenza.ai.client import (
+    LIVE_TIMEOUT_S,
+    accept_summary,
+    build_summary,
+    live_url,
+    provider_for,
+    reason,
+    summary_items,
+    summary_post,
+    transport,
+)
+from bar_cadenza.ai.dialogue import AIError
+from bar_cadenza.ai.jobs import JobResult, JobRunner
+from bar_cadenza.ai.memory import SummaryRequest
 from bar_cadenza.app.assets import AssetError, AssetStore, Manifest, load_manifest
 from bar_cadenza.app.clock import NS_PER_S, SimClock
 from bar_cadenza.app.paths import CONTENT_DIRS, content_files, resource_root, user_data_dir
@@ -27,12 +40,18 @@ from bar_cadenza.domain.encounter import VisitRecord
 from bar_cadenza.domain.session import LANGUAGES, Language, Session
 from bar_cadenza.persistence.saves import (
     SaveError,
+    apply_summary,
     create_save,
+    delete_save,
     latest_save,
+    load_memory,
     load_save,
     load_visits,
+    pending_summaries,
     read_save_id,
     record_visit,
+    summary_failed,
+    summary_sent,
     write_save,
 )
 from bar_cadenza.scenes.shell import MainMenu
@@ -56,6 +75,9 @@ WINDOW_SHARE = 0.8  # opening window: 80% of the desktop, keeping 16:9
 # SDL2 on Windows freezes the loop while the window is dragged or resized; these events
 # arrive in the first frame after, whose gap is then dropped (D022).
 STALL_EVENTS = {pygame.WINDOWMOVED, pygame.WINDOWSIZECHANGED}
+# A summary the service refused (the reply or the request): counted toward giving it up
+# (saves.MAX_ATTEMPTS). A busy, unreachable or spent service only leaves it for later.
+REFUSED = {"INVALID_RESPONSE", "INVALID_CONTEXT"}
 
 
 class StartupError(Exception):
@@ -147,6 +169,8 @@ class App:
         self.ai_state: str | None = None  # the AI service: connecting, ready or unreachable
         self.ai_url: str | None = None  # live dialogue asked for: the backend (T026)
         self.code_wanted = False  # live dialogue asked for without the developer's token
+        self.memory: JobRunner | None = None  # summaries (T027), beside dialogue
+        self.sent: dict[str, SummaryRequest] = {}  # summaries in flight, by encounter
         self.running = True
         self.scene = MainMenu(self)
 
@@ -154,6 +178,7 @@ class App:
     # starts, when a visit ends and when a shift ends. Each returns the notice's locale key.
     def new_game(self, language: Language) -> str:
         self.session, self.save_path, self.visits = Session(language=language), None, []
+        self.sent.clear()
         return self.save_game(self.session)
 
     def continue_game(self) -> str | None:
@@ -166,15 +191,100 @@ class App:
             log.warning("cannot load save: %s", exc)
             return f"save.{exc.reason}"
         self.save_path = path
+        self.sent.clear()
+        self.summarize()  # what an earlier session left to make
         return None
+
+    def has_save(self) -> bool:
+        return latest_save(self.saves) is not None
+
+    def delete_save(self) -> str:
+        """Delete the save Continue would load, its guests' memories with it (T027)."""
+        if (path := latest_save(self.saves)) is None:
+            return "menu.no_save"
+        try:
+            delete_save(path)
+        except SaveError as exc:
+            log.warning("cannot delete save: %s", exc)
+            return "menu.delete_failed"
+        if path == self.save_path:
+            self.session, self.save_path, self.visits = None, None, []
+            self.sent.clear()
+        return "menu.deleted"
 
     def finish_visit(self, visit: VisitRecord) -> str:
         """A finished visit is saved once, keyed by its encounter, so a reload never replays
-        it. Leaving mid-visit saves nothing: the visit starts over."""
+        it. Leaving mid-visit saves nothing: the visit starts over. Its summary goes after."""
         if visit.encounter_id not in self.session.visited:
             self.visits.append(visit)
         self.session.visited.add(visit.encounter_id)
-        return self.save_game(self.session, visit)
+        notice = self.save_game(self.session, visit)
+        self.summarize()
+        return notice
+
+    def summarize(self) -> None:
+        """Send the summaries the save has to make (T027), each guest's oldest, in the
+        background; nothing without the AI service, or while one is in flight."""
+        if self.memory is None or self.save_path is None or self.session is None:
+            return
+        try:
+            todo = [(e, c) for e, c in pending_summaries(self.save_path) if e not in self.sent]
+            summaries, items = load_memory(self.save_path) if todo else ({}, [])
+        except SaveError as exc:
+            log.warning("cannot read the memory: %s", exc)
+            return
+        for eid, _ in todo:
+            if (visit := next((v for v in self.visits if v.encounter_id == eid), None)) is None:
+                continue
+            try:
+                request = build_summary(
+                    visit, self.visits, summaries, items, self.catalogue,
+                    self.session.language, self.save_id(),
+                )  # fmt: skip
+                body = request.model_dump_json().encode()
+                summary_sent(
+                    self.save_path, eid, request.request_id, hashlib.sha256(body).hexdigest()
+                )
+            except ValueError as exc:  # a visit the contract cannot carry: given up on
+                log.warning("cannot build a summary (%s)", type(exc).__name__)
+                self._summary_failed(eid, "INVALID_CONTEXT")
+                continue
+            except SaveError as exc:
+                log.warning("cannot note a summary: %s", exc)
+                return
+            if self.memory.submit(eid, 0, "summary", request):
+                self.sent[eid] = request
+
+    def _summarized(self, result: JobResult) -> None:
+        """Apply a summary once if it checks out; otherwise it stays to make, until refused
+        MAX_ATTEMPTS times. Only the error's code is logged."""
+        request: SummaryRequest = result.request.payload
+        eid = request.encounter_id
+        if self.sent.get(eid) is not request or self.save_path is None:
+            return  # from another save, or one deleted
+        del self.sent[eid]
+        why = None if result.ok else reason(result.error)
+        if why is None:
+            try:
+                reply = accept_summary(result.value, request)
+                items = summary_items(reply, request)
+                apply_summary(self.save_path, eid, request.request_id, reply.summary, items)
+            except AIError as error:
+                why = error.code.name
+            except SaveError as exc:
+                log.warning("cannot save the memory: %s", exc)
+                return
+            else:
+                self.summarize()  # the guest's next one, if any
+                return
+        self._summary_failed(eid, why)
+
+    def _summary_failed(self, eid: str, why: str) -> None:
+        log.info("no summary for a visit (%s)", why)
+        try:
+            summary_failed(self.save_path, eid, why in REFUSED)
+        except SaveError as exc:
+            log.warning("cannot note a summary: %s", exc)
 
     def save_game(self, snapshot: Session, visit: VisitRecord | None = None) -> str:
         """On failure the game goes on with its progress in memory; it never claims a save."""
@@ -213,8 +323,7 @@ class App:
     def connect(self, env: Mapping[str, str] = os.environ) -> None:
         """Start dialogue as the settings ask (again once a playtest code is pasted, T026):
         the runner, and the AI service's state. A runner from before is stopped."""
-        if self.runner is not None:
-            self.runner.shutdown()
+        self._stop()
         self.ai_url = live_url(env)
         token = env.get("BAR_CADENZA_AI_TOKEN", "").strip()
         self.code_wanted = self.ai_url is not None and not token
@@ -222,13 +331,22 @@ class App:
         report = partial(setattr, self, "ai_state")
         provider, self.ai_notice = provider_for(env, self.catalogue, report)
         self.runner = JobRunner(provider, timeout_s=LIVE_TIMEOUT_S) if provider else None
+        post = summary_post(env, self.catalogue) if provider else None
+        self.memory = JobRunner(transport(post), 1, timeout_s=LIVE_TIMEOUT_S) if post else None
+        self.summarize()
+
+    def _stop(self) -> None:
+        for runner in (self.runner, self.memory):
+            if runner is not None:
+                runner.shutdown()
+        self.runner = self.memory = None
+        self.sent.clear()
 
     def go_offline(self, notice: str = "ai.offline") -> None:
         """Live dialogue off for the rest of the session (T026): the guests speak from their
-        scripts, and the runner's workers stop."""
-        if self.runner is not None:
-            self.runner.shutdown()
-        self.runner, self.ai_notice, self.ai_state = None, notice, None
+        scripts, the runners' workers stop and summaries wait in the save for a later session."""
+        self._stop()
+        self.ai_notice, self.ai_state = notice, None
 
     def go(self, scene) -> None:
         self.scene = scene
@@ -245,6 +363,9 @@ class App:
                 self.scene.handle(event)
         if not (stalled or getattr(self.scene, "paused", False)):
             self.sim.advance(dt_ns)
+        if self.memory is not None:
+            for result in self.memory.poll(lambda encounter_id: 0):
+                self._summarized(result)
         if update := getattr(self.scene, "update", None):
             update()
         self.scene.draw(self.screen)
@@ -297,8 +418,8 @@ def run(max_seconds: float | None = None) -> int:
             pygame.display.flip()
             limiter.tick(60)
     finally:
-        if app is not None and app.runner is not None:
-            app.runner.shutdown()
+        if app is not None:
+            app._stop()
         pygame.quit()
     return 0
 

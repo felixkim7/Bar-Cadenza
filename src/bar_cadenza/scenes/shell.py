@@ -440,20 +440,28 @@ class MainMenu:
     """Shown before any language is chosen, so labels are bilingual. With live dialogue asked
     for and no developer token, Paste code checks the playtest code on the clipboard with the
     AI service in the background (T026); once taken, it is kept on this computer (Windows
-    Credential Manager) and live dialogue starts."""
+    Credential Manager) and live dialogue starts. Delete save, pressed twice, deletes the save
+    Continue would load, with its guests' memories (T027)."""
 
     def __init__(self, app: App) -> None:
         self.app = app
         self.notice: str | None = None
         self._checked: list[tuple[str, str]] | None = None  # filled by the code check's thread
-        actions = ["new_game", "continue", "settings", "quit"]
+        actions = ["new_game", "continue", "delete_save", "settings", "quit"]
         if app.code_wanted:
             actions.insert(2, "playtest_code")
-        self.buttons = ButtonList([(a, app.bilingual(f"menu.{a}")) for a in actions], CENTER_X, 250)
+        self.buttons = ButtonList([(a, app.bilingual(f"menu.{a}")) for a in actions], CENTER_X, 190)
 
     def handle(self, event) -> None:
         action = self.buttons.handle(event)
-        if action == "new_game":
+        if action and action != "delete_save" and self.notice == "menu.delete_confirm":
+            self.notice = None  # another choice: the deletion is not confirmed
+        if action == "delete_save":
+            if self.notice == "menu.delete_confirm":
+                self.notice = self.app.delete_save()
+            else:
+                self.notice = "menu.delete_confirm" if self.app.has_save() else "menu.no_save"
+        elif action == "new_game":
             self.app.go(LanguageSelect(self.app))
         elif action == "continue":
             if (notice := self.app.continue_game()) is None:
@@ -1405,6 +1413,7 @@ class Bar:
                 why = error.code
             else:
                 self.app.ai_state = "ready"
+                self.visit.mode = "live" if self.app.ai_url else "mock"  # its summary (T027)
                 self.visit.answer(revision, now, reply)
                 return
         self._failed(result.request.payload, revision, now, why)

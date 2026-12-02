@@ -1,0 +1,441 @@
+"""The Render backend (T025): routes, auth, the allowance, the knowledge artifact, vector
+retrieval and the OpenAI adapter, with a deterministic fake embedder and a fake OpenAI client:
+no network, no key, no paid call. The paid checks at the end run only when asked
+(BAR_CADENZA_LIVE_TESTS=1 with OPENAI_API_KEY set)."""
+
+import dataclasses
+import hashlib
+import json
+import logging
+import math
+import os
+import uuid
+from datetime import date
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import load_catalogue
+from app.knowledge import ARTIFACT, DIMENSIONS, ArtifactError, Knowledge, build, check, read
+from app.main import Allowance, create_app
+from app.provider import embedder, generator, reply_schema
+from bar_cadenza.ai.client import accept, build_request
+from bar_cadenza.ai.dialogue import DialogueReply, ErrorCode, GuestFact
+from bar_cadenza.ai.server import assemble, eligible_facts, render
+from bar_cadenza.domain.catalogue import Fact, Localized
+from bar_cadenza.systems.recipe_book import fold
+from bar_cadenza.systems.visit import Visit, script_for_shift
+
+MODEL = "text-embedding-3-small"
+TOKEN = "test-token"
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+
+
+@pytest.fixture(scope="module")
+def catalogue():
+    return load_catalogue()
+
+
+def fake_vector(text: str) -> list[float]:
+    """Letter trigrams hashed into DIMENSIONS, unit length: texts sharing words are near."""
+    folded = fold(text)
+    vector = [0.0] * DIMENSIONS
+    for i in range(len(folded) - 2):
+        vector[int(hashlib.md5(folded[i : i + 3].encode()).hexdigest(), 16) % DIMENSIONS] += 1
+    norm = math.sqrt(sum(x * x for x in vector)) or 1.0
+    return [x / norm for x in vector]
+
+
+class Counted:
+    def __init__(self):
+        self.texts: list[str] = []
+
+    def __call__(self, texts: list[str]) -> list[list[float]]:
+        self.texts += texts
+        return [fake_vector(t) for t in texts]
+
+
+class FakeOpenAI:
+    """The two calls the backend makes, recorded; `reply(kwargs)` gives the model's text."""
+
+    def __init__(self, reply=None, status="completed", refuse=False):
+        self.calls: list[dict] = []
+        self.embedded: list[str] = []
+        self.reply = reply or self.say_hello
+        self.status, self.refuse = status, refuse
+        self.responses = SimpleNamespace(create=self._respond)
+        self.embeddings = SimpleNamespace(create=self._embed)
+
+    @staticmethod
+    def say_hello(kwargs) -> str:
+        korean = json.loads(kwargs["input"])["language"] == "ko"
+        return json.dumps(
+            {
+                "utterance": "안녕하세요." if korean else "Hello there.",
+                "expression_id": "neutral",
+                "intent": "chat",
+                "order_proposal": None,
+                "new_revelations": [],
+            }
+        )
+
+    def _respond(self, **kwargs):
+        self.calls.append(kwargs)
+        kind = "refusal" if self.refuse else "output_text"
+        return SimpleNamespace(
+            status=self.status,
+            output=[SimpleNamespace(content=[SimpleNamespace(type=kind)])],
+            output_text=self.reply(kwargs),
+            usage=SimpleNamespace(input_tokens=100, output_tokens=20),
+        )
+
+    def _embed(self, model, input, dimensions):
+        assert model == MODEL and dimensions == DIMENSIONS
+        self.embedded += input
+        data = [SimpleNamespace(index=i, embedding=fake_vector(t)) for i, t in enumerate(input)]
+        return SimpleNamespace(data=data[::-1], usage=SimpleNamespace(total_tokens=len(input)))
+
+
+@pytest.fixture(scope="module")
+def artifact(catalogue, tmp_path_factory):
+    built, embedded = build(catalogue, Counted(), MODEL)
+    assert embedded == built["count"]
+    path = tmp_path_factory.mktemp("knowledge") / "index.json"
+    path.write_text(json.dumps(built), encoding="utf-8")
+    return path
+
+
+def visit_request(catalogue, *said: str, lang="en"):
+    """The request the game builds for Margot after the player says `said` (shift 1)."""
+    visit = Visit(catalogue, script_for_shift(catalogue, 1), 1, lang)
+    for i, text in enumerate(said):
+        revision = visit.say(text, i, scripted=False)
+        if i < len(said) - 1:
+            visit.answer(revision, i)  # the script answers the earlier ones
+    return build_request(visit, len(said), uuid.uuid4().hex)
+
+
+def post(client, request, headers=AUTH):
+    return client.post("/v1/dialogue", content=request.model_dump_json(), headers=headers)
+
+
+def live_env(**more):
+    return {"DEV_TOKEN": TOKEN, "LIVE_AI_ENABLED": "true", "DAILY_REQUEST_CAP": "5", **more}
+
+
+# --- routes, auth, mock mode ---
+def test_mock_mode_answers_with_the_authored_lines_and_no_paid_call(catalogue, tmp_path):
+    api = TestClient(create_app({"DEV_TOKEN": TOKEN}, artifact=tmp_path / "none.json"))
+    assert api.get("/healthz").json() == {"status": "ok"}
+    ready = api.get("/readyz")
+    assert ready.status_code == 200 and ready.json()["mode"] == "mock"
+    assert ready.json()["knowledge"].startswith("cannot read")  # reported, not needed by mock
+    request = visit_request(catalogue, "Did you make that dress yourself?")
+    answer = post(api, request)
+    assert answer.status_code == 200 and answer.json()["mode"] == "mock"
+    reply = accept((answer.status_code, answer.content), request, catalogue)
+    assert reply.utterance in {
+        line.en for line in catalogue.visits["margot_hale_first_visit"].before_serving
+    }
+
+
+@pytest.mark.parametrize(
+    "headers", [{}, {"Authorization": "Bearer wrong"}, {"Authorization": TOKEN}]
+)
+def test_dialogue_needs_the_developer_token(catalogue, tmp_path, headers):
+    api = TestClient(create_app({"DEV_TOKEN": TOKEN}, artifact=tmp_path / "none.json"))
+    answer = post(api, visit_request(catalogue, "Hi"), headers)
+    assert answer.status_code == 401 and answer.json()["error"] == "UNAUTHORIZED"
+
+
+def test_no_token_configured_refuses_everyone(catalogue, tmp_path):
+    api = TestClient(create_app({}, artifact=tmp_path / "none.json"))
+    assert (
+        post(api, visit_request(catalogue, "Hi"), {"Authorization": "Bearer "}).status_code == 401
+    )
+
+
+def test_an_oversized_body_is_refused_before_parsing(tmp_path):
+    api = TestClient(create_app({"DEV_TOKEN": TOKEN}, artifact=tmp_path / "none.json"))
+    answer = api.post("/v1/dialogue", content=b"x" * 70_000, headers=AUTH)
+    assert answer.status_code == 400 and answer.json() == {
+        "error": "INVALID_CONTEXT",
+        "request_id": None,
+    }
+
+
+# --- live mode ---
+def test_live_mode_is_not_ready_without_a_matching_artifact(catalogue, tmp_path, artifact):
+    fake = FakeOpenAI()
+    missing = TestClient(create_app(live_env(), client=fake, artifact=tmp_path / "none.json"))
+    assert missing.get("/readyz").status_code == 503
+    answer = post(missing, visit_request(catalogue, "Hi"))
+    assert answer.status_code == 503 and answer.json()["error"] == "PROVIDER_UNAVAILABLE"
+    other = TestClient(
+        create_app(live_env(EMBEDDING_MODEL="another"), client=fake, artifact=artifact)
+    )
+    assert other.get("/readyz").json()["knowledge"] == "made for another model"
+    assert fake.calls == [] and fake.embedded == []  # never ungrounded, never paid
+
+
+def test_live_dialogue_calls_the_model_with_strict_output_and_no_storage(catalogue, artifact):
+    fake = FakeOpenAI()
+    api = TestClient(create_app(live_env(), client=fake, artifact=artifact))
+    assert api.get("/readyz").json()["ready"] is True
+    assert fake.embedded == []  # loading the artifact costs nothing
+    for lang, said in (
+        ("en", "Did you make that dress yourself?"),
+        ("ko", "그 드레스 직접 만드셨어요?"),
+    ):
+        request = visit_request(catalogue, said, lang=lang)
+        answer = post(api, request)
+        assert answer.status_code == 200 and answer.json()["mode"] == "live"
+        assert accept((200, answer.content), request, catalogue).utterance
+        call = fake.calls[-1]
+        assert call["model"] == "gpt-6.1-terra" and call["store"] is False
+        assert call["max_output_tokens"] == 1000 and call["reasoning"] == {"effort": "low"}
+        assert call["text"]["format"]["strict"] is True
+        context = json.loads(call["input"])
+        assert said in {t["text"] for t in context["recent_turns"]}  # the player's words: data
+        assert said not in call["instructions"]
+        assert "margot_studio" not in call["input"]  # not eligible before serving
+        assert fake.embedded[-1] == said  # one query embedding for facts and recipes
+    assert len(fake.embedded) == 2
+
+
+def test_the_daily_cap_stops_paid_calls(catalogue, artifact):
+    fake = FakeOpenAI()
+    api = TestClient(create_app(live_env(DAILY_REQUEST_CAP="1"), client=fake, artifact=artifact))
+    assert post(api, visit_request(catalogue, "Hi")).status_code == 200
+    answer = post(api, visit_request(catalogue, "Hi again"))
+    assert answer.status_code == 402 and answer.json()["error"] == "BUDGET_EXHAUSTED"
+    assert len(fake.calls) == 1
+    closed = TestClient(create_app(live_env(DAILY_REQUEST_CAP="0"), client=fake, artifact=artifact))
+    assert post(closed, visit_request(catalogue, "Hi")).status_code == 402
+    assert len(fake.calls) == 1
+
+
+def test_the_allowance_limits_a_day_and_requests_at_once():
+    day = [date(2026, 12, 2)]
+    allowance = Allowance(daily=2, at_once=1, today=lambda: day[0])
+    assert allowance.take() is None
+    assert allowance.take() is ErrorCode.RATE_LIMITED  # one at a time
+    allowance.release()
+    assert allowance.take() is None
+    allowance.release()
+    assert allowance.take() is ErrorCode.BUDGET_EXHAUSTED
+    day[0] = date(2026, 12, 3)
+    assert allowance.take() is None  # a new day
+
+
+@pytest.mark.parametrize(
+    ("fake", "code"),
+    [
+        (FakeOpenAI(status="incomplete"), "PROVIDER_UNAVAILABLE"),  # cut off at the token limit
+        (FakeOpenAI(refuse=True), "PROVIDER_UNAVAILABLE"),
+        (FakeOpenAI(reply=lambda kwargs: "not json"), "INVALID_RESPONSE"),
+        (
+            FakeOpenAI(reply=lambda kwargs: FakeOpenAI.say_hello({"input": '{"language": "ko"}'})),
+            "INVALID_RESPONSE",
+        ),
+    ],
+)
+def test_an_unusable_model_reply_is_a_code(catalogue, artifact, fake, code):
+    api = TestClient(create_app(live_env(), client=fake, artifact=artifact))
+    answer = post(api, visit_request(catalogue, "Hi"))  # English save; the last fake says Korean
+    assert answer.json() == {"error": code, "request_id": answer.json()["request_id"]}
+
+
+def test_logs_hold_no_dialogue(catalogue, artifact, caplog):
+    secret = "my sister's wedding is a secret"
+    fake = FakeOpenAI()
+    api = TestClient(create_app(live_env(), client=fake, artifact=artifact))
+    with caplog.at_level(logging.DEBUG):
+        assert post(api, visit_request(catalogue, secret)).status_code == 200
+    assert "tokens" in caplog.text
+    assert secret not in caplog.text and "Hello there" not in caplog.text
+
+
+# --- the reply schema ---
+def test_the_reply_schema_allows_only_this_turns_choices(catalogue):
+    request = visit_request(catalogue, "A Gin Rickey, perhaps?")
+    context = assemble(request, catalogue)
+    schema = reply_schema(context)
+    fields = schema["properties"]
+    assert schema["additionalProperties"] is False and schema["required"] == list(fields)
+    candidates = [c.recipe_id for c in context.candidate_recipes]
+    assert fields["order_proposal"]["anyOf"][1]["properties"]["recipe_id"]["enum"] == candidates
+    assert set(fields["new_revelations"]["items"]["enum"]) == {
+        f.fact_id for f in context.facts if not f.told
+    }
+    assert fields["expression_id"]["enum"] == list(context.allowed_expression_ids)
+    bare = context.model_copy(update={"candidate_recipes": (), "facts": ()})
+    fields = reply_schema(bare)["properties"]
+    assert fields["order_proposal"] == {"type": "null"} and "order" not in fields["intent"]["enum"]
+    assert fields["new_revelations"]["maxItems"] == 0
+    reply = DialogueReply(utterance="Hi.", expression_id="neutral", intent="chat")
+    assert set(reply.model_dump()) == set(fields)  # the schema and the contract agree
+
+
+def test_the_generator_sends_the_versioned_instructions(catalogue):
+    fake = FakeOpenAI()
+    context = assemble(visit_request(catalogue, "Hi"), catalogue)
+    generator(fake, "gpt-6.1-terra", "none", 300)(context)
+    instructions, data = render(context)
+    assert fake.calls[0]["instructions"] == instructions and fake.calls[0]["input"] == data
+
+
+def test_the_embedder_keeps_input_order():
+    fake = FakeOpenAI()
+    vectors = embedder(fake, MODEL)(["gin", "rum", "tea"])
+    assert vectors == [fake_vector(t) for t in ("gin", "rum", "tea")]  # the API's order is shuffled
+
+
+# --- the artifact ---
+def test_loading_checks_the_artifact(catalogue, artifact):
+    good = read(artifact, catalogue, MODEL)
+    check(good, catalogue, MODEL)
+
+    def broken(**change):
+        bad = json.loads(json.dumps(good)) | change
+        with pytest.raises(ArtifactError):
+            check(bad, catalogue, MODEL)
+
+    broken(model="another")
+    broken(dimensions=1536)
+    broken(content_version=0)
+    broken(count=good["count"] + 1)
+    tampered = json.loads(json.dumps(good["records"]))
+    tampered[0]["text"] = "Margot secretly hates gin."
+    broken(records=tampered)  # the checksum no longer matches
+
+
+def test_an_artifact_for_older_content_is_stale(catalogue, artifact):
+    good = read(artifact, catalogue, MODEL)
+    margot = catalogue.characters["margot_hale"]
+    sews = Fact(fact_id="margot_sews", text=Localized(en="Knits scarves.", ko="목도리를 뜬다."))
+    edited = margot.model_copy(
+        update={
+            "stable_facts": tuple(
+                sews if f.fact_id == "margot_sews" else f for f in margot.stable_facts
+            )
+        }
+    )
+    changed = dataclasses.replace(
+        catalogue, characters=catalogue.characters | {"margot_hale": edited}
+    )
+    with pytest.raises(ArtifactError, match="stale"):
+        check(good, changed, MODEL)
+    embed = Counted()
+    rebuilt, embedded = build(changed, embed, MODEL, good)
+    assert embedded == 2 and embed.texts == [
+        "Knits scarves.",
+        "목도리를 뜬다.",
+    ]  # only what changed
+    check(rebuilt, changed, MODEL)
+    assert build(changed, Counted(), "another-model", rebuilt)[1] == rebuilt["count"]  # all again
+
+
+def test_the_shipped_artifact_matches_the_content_if_present(catalogue):
+    if not ARTIFACT.exists():
+        pytest.skip("knowledge/index.json is not built yet (python -m app.knowledge)")
+    read(ARTIFACT, catalogue, os.environ.get("EMBEDDING_MODEL", MODEL))
+
+
+# --- vector retrieval ---
+@pytest.fixture(scope="module")
+def knowledge(artifact, catalogue):
+    embed = Counted()
+    return Knowledge(read(artifact, catalogue, MODEL), embed), embed
+
+
+def facts_for(catalogue, character_id, lang, served=False):
+    return [
+        GuestFact(fact_id=f.fact_id, text=getattr(f.text, lang), told=False)
+        for f in eligible_facts(catalogue, character_id, served)
+    ]
+
+
+def test_retrieval_ranks_eligible_facts_in_both_languages(catalogue, knowledge):
+    index, _ = knowledge
+    for lang, ask in (
+        ("en", "Did you make that dress yourself?"),
+        ("ko", "그 드레스를 직접 만드셨어요?"),
+    ):
+        hits = index.retrieve(ask, lang, facts_for(catalogue, "margot_hale", lang), 4)
+        assert hits[0].fact_id == "margot_sews"
+
+
+def test_an_ineligible_fact_is_never_found_even_when_asked_for(catalogue, knowledge):
+    index, _ = knowledge
+    studio = catalogue.characters["margot_hale"].facts["margot_studio"].text.en
+    eligible = facts_for(catalogue, "margot_hale", "en")
+    assert "margot_studio" not in {f.fact_id for f in eligible}
+    hits = index.retrieve(studio, "en", eligible, 4)  # the query is the secret's own words
+    assert "margot_studio" not in {f.fact_id for f in hits}
+
+
+def test_recipe_matching_stays_within_the_available_recipes(catalogue, knowledge):
+    index, _ = knowledge
+    unlocked = [r for r, d in catalogue.recipes.items() if d.unlock_level == 1]
+    assert index.match("A gin rickey with lime", "en", unlocked) == "gin_rickey"
+    negroni = catalogue.recipes["negroni"]
+    assert negroni.unlock_level > 1
+    assert index.match(negroni.name.en, "en", unlocked) in unlocked  # never the locked one
+    assert index.match("A gin rickey", "en", []) is None
+
+
+def test_nothing_said_costs_no_embedding(catalogue, knowledge):
+    index, embed = knowledge
+    before = len(embed.texts)
+    facts = facts_for(catalogue, "margot_hale", "en")
+    assert index.retrieve("", "en", facts, 4) == facts[:4]
+    assert index.match("  ", "en", ["gin_rickey"]) is None
+    assert len(embed.texts) == before
+
+
+def test_assembled_context_uses_the_vector_search(catalogue, knowledge):
+    index, _ = knowledge
+    request = visit_request(catalogue, "Something with gin and lime, maybe a rickey?")
+    context = assemble(request, catalogue, index.retrieve, index.match)
+    assert "gin_rickey" in {c.recipe_id for c in context.candidate_recipes}
+
+
+# --- paid checks, only when asked ---
+paid = pytest.mark.skipif(
+    not (os.environ.get("BAR_CADENZA_LIVE_TESTS") == "1" and os.environ.get("OPENAI_API_KEY")),
+    reason="paid: set BAR_CADENZA_LIVE_TESTS=1 and OPENAI_API_KEY",
+)
+
+
+@paid
+def test_live_bilingual_retrieval_with_real_embeddings(catalogue):
+    from openai import OpenAI
+
+    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], timeout=30, max_retries=0)
+    index = Knowledge(read(ARTIFACT, catalogue, MODEL), embedder(client, MODEL))
+    for lang, ask in (
+        ("en", "Did you make that dress yourself?"),
+        ("ko", "그 드레스 직접 만드셨어요?"),
+    ):
+        assert (
+            index.retrieve(ask, lang, facts_for(catalogue, "margot_hale", lang), 1)[0].fact_id
+            == "margot_sews"
+        )
+
+
+@paid
+def test_live_dialogue_in_korean_and_english(catalogue):
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_REQUEST_CAP="2")
+    env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
+    api = TestClient(create_app(env))
+    for lang, said in (
+        ("en", "Did you make that dress yourself?"),
+        ("ko", "그 드레스 직접 만드셨어요?"),
+    ):
+        request = visit_request(catalogue, said, lang=lang)
+        answer = post(api, request)
+        assert answer.status_code == 200, answer.json()
+        reply = accept((200, answer.content), request, catalogue)
+        print(lang, reply.model_dump_json())

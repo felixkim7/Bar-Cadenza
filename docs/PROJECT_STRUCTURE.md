@@ -26,7 +26,7 @@
 Folders contain README markers where implementation is intentionally absent. Do not mistake these markers for completed components. Avoid creating a universal ECS, plugin platform, or generic workflow engine without a concrete need.
 
 ## Baseline stack
-Python 3.14 (D019); pygame-ce for rendering/input/audio; Pydantic v2 for data boundaries; SQLite via the standard library; platformdirs for writable locations; python-dotenv for local development configuration; pytest and Ruff for quality checks. A provider SDK is added only after O002. pyproject.toml uses bounded dependency ranges; T001 generates uv.lock and verifies actual compatibility.
+Python 3.14 (D019); pygame-ce for rendering/input/audio; Pydantic v2 for data boundaries; SQLite via the standard library; platformdirs for writable locations; python-dotenv for local development configuration; pytest and Ruff for quality checks. The provider SDK (OpenAI, D037) lives only in the backend's own project, backend/pyproject.toml, with FastAPI and ChromaDB (T025); the game has none. pyproject.toml uses bounded dependency ranges; T001 generates uv.lock and verifies actual compatibility.
 
 ## Skills the developer will exercise
 Event loops and delta-time simulation; state machines; coordinate transforms and hit-testing; text editing/IME; 2D asset composition; structured data validation; request concurrency and queues; prompt/context management; SQL transactions/migrations; test fixtures; Windows builds; iterative playtesting.

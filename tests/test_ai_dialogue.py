@@ -219,14 +219,14 @@ def test_retrieval_ranks_the_relevant_fact_first_in_both_languages(catalogue):
             GuestFact(fact_id=f.fact_id, text=getattr(f.text, lang), told=False)
             for f in eligible_facts(catalogue, "margot_hale", False)
         ]
-        assert keyword_retrieve(ask, facts, 1)[0].fact_id == "margot_sews"
-        assert len(keyword_retrieve("", facts, 4)) == len(facts)  # nothing relevant: in order
+        assert keyword_retrieve(ask, lang, facts, 1)[0].fact_id == "margot_sews"
+        assert len(keyword_retrieve("", lang, facts, 4)) == len(facts)  # nothing relevant: in order
 
 
 def test_every_retrieved_fact_is_checked_again(catalogue):
     rogue = GuestFact(fact_id="margot_studio", text="Has saved a year's rent.", told=False)
 
-    def leaky(query, facts, k):
+    def leaky(query, language, facts, k):
         return [rogue, *facts]
 
     context = assemble(request_for(catalogue, "Hi"), catalogue, retrieve=leaky)

@@ -1,7 +1,7 @@
 """What the backend does with one dialogue request (T024; D036, docs/RENDER_RAG_HANDOFF.md
-sections 4, 5 and 7), runnable in-process so the mock exercises the whole path. T025 puts it
-behind the Render API (backend/app/) with the live generator and the vector retriever. Nothing
-here calls a network or a provider; no pygame.
+sections 4, 5 and 7), runnable in-process so the mock exercises the whole path; the Render API
+(backend/app/, T025) runs it with the live generator and the vector retriever. Nothing here
+calls a network or a provider; no pygame.
 
 1. The request is player-supplied data: parsed strictly, then checked against canonical
    content (IDs, content version, bounds).
@@ -32,6 +32,7 @@ from bar_cadenza.ai.dialogue import (
 )
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Catalogue, Expression, Fact, Preferences, RecipeDefinition
+from bar_cadenza.domain.session import Language
 from bar_cadenza.systems.recipe_book import fold
 
 PROMPT_VERSION = "customer_dialogue_v1"  # prompts/<version>.txt; a change is a new version
@@ -49,8 +50,11 @@ STATUS = {
     ErrorCode.RESULT_UNAVAILABLE: 410,
 }
 
-# Ranks the eligible facts for a query, best first; the vector retriever (T025) is another.
-Retriever = Callable[[str, Sequence[GuestFact], int], list[GuestFact]]
+# Ranks the eligible facts (texts in the language) for a query, best first: `keyword_retrieve`
+# here, the vector retriever on the backend (backend/app/knowledge.py).
+Retriever = Callable[[str, Language, Sequence[GuestFact], int], list[GuestFact]]
+# The recipe among these IDs most like the query, or None (the backend's vector search).
+Matcher = Callable[[str, Language, Sequence[str]], str | None]
 Generate = Callable[[DialogueContext], str]  # the model's reply as JSON text
 
 
@@ -74,7 +78,9 @@ def _trigrams(text: str) -> set[str]:
     return {folded[i : i + 3] for i in range(len(folded) - 2)}
 
 
-def keyword_retrieve(query: str, facts: Sequence[GuestFact], k: int) -> list[GuestFact]:
+def keyword_retrieve(
+    query: str, language: Language, facts: Sequence[GuestFact], k: int
+) -> list[GuestFact]:
     """The baseline retriever: shared letter trigrams with the query (Hangul by its letters,
     so 드레스를 finds 드레스), ties in authored order. No embeddings, no network."""
     wanted = _trigrams(query)
@@ -93,10 +99,12 @@ def candidate_recipes(
     tastes: Preferences,
     said: str = "",
     named: str | None = None,
+    similar: str | None = None,
     k: int = MAX_CANDIDATES,
 ) -> list[RecipeDefinition]:
     """Up to `k` of the `available` recipes (locked ones never leave code), best first: the
     one the guest named, those the bartender's last message names exactly (either language),
+    the one most like that message (`similar`, from vector search: exact names come first),
     then by the guest's tastes. A recipe with something the guest avoids is left out."""
     avoid = set(tastes.avoid)
 
@@ -111,16 +119,20 @@ def candidate_recipes(
             - 3 * len(flavors & set(tastes.dislikes))
         )
         said_it = any(mentions(said, n) for n in (r.name.en, r.name.ko))
-        return (r.recipe_id != named, not said_it, -taste, r.recipe_id)
+        return (r.recipe_id != named, not said_it, r.recipe_id != similar, -taste, r.recipe_id)
 
     pool = [catalogue.recipes[rid] for rid in available]
     return sorted((r for r in pool if not used(r) & avoid), key=rank)[:k]
 
 
 def assemble(
-    request: DialogueRequest, catalogue: Catalogue, retrieve: Retriever = keyword_retrieve
+    request: DialogueRequest,
+    catalogue: Catalogue,
+    retrieve: Retriever = keyword_retrieve,
+    match: Matcher | None = None,
 ) -> DialogueContext:
-    """The model's context for `request`, after checking its IDs against canonical content."""
+    """The model's context for `request`, after checking its IDs against canonical content.
+    `match` (vector search) adds the recipe most like the bartender's last message."""
     guest = catalogue.characters.get(request.character_id)
     problems = []
     if guest is None:
@@ -147,9 +159,10 @@ def assemble(
         for f in eligible
     ]
     allowed = {f.fact_id for f in eligible}
-    facts = {f.fact_id: f for f in retrieve(said, pool, MAX_FACTS) if f.fact_id in allowed}
+    facts = {f.fact_id: f for f in retrieve(said, lang, pool, MAX_FACTS) if f.fact_id in allowed}
     order = request.order_recipe_id
-    recipes = candidate_recipes(catalogue, recipes, guest.preferences, said, order)
+    similar = match(said, lang, recipes) if match and said.strip() else None
+    recipes = candidate_recipes(catalogue, recipes, guest.preferences, said, order, similar)
     return DialogueContext(
         language=lang,
         guest=Profile(
@@ -207,9 +220,11 @@ def handle(
     content_version: int,
     generate: Generate,
     mode: Literal["live", "mock"],
+    retrieve: Retriever = keyword_retrieve,
+    match: Matcher | None = None,
 ) -> tuple[int, bytes]:
     """POST /v1/dialogue: (HTTP status, JSON body). Errors carry a code only, never the
-    request's text."""
+    request's text. A failing retriever or model is PROVIDER_UNAVAILABLE."""
     request_id = None
     try:
         if len(body) > MAX_BODY:
@@ -218,9 +233,11 @@ def handle(
         request_id = request.request_id
         if request.content_version != content_version:
             raise AIError(ErrorCode.CONTENT_VERSION_MISMATCH)
-        context = assemble(request, catalogue)
         try:
+            context = assemble(request, catalogue, retrieve, match)
             raw = generate(context)
+        except AIError:
+            raise
         except Exception as exc:  # a provider failure is an error code, never dialogue (T026)
             raise AIError(ErrorCode.PROVIDER_UNAVAILABLE, type(exc).__name__) from None
         reply = parse_reply(raw, context)

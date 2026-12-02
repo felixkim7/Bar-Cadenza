@@ -9,13 +9,17 @@ import logging
 import os
 import sys
 import time
+import uuid
 from pathlib import Path
 
 import pygame
+from dotenv import load_dotenv
 
+from bar_cadenza.ai.client import LIVE_TIMEOUT_S, provider_for
+from bar_cadenza.ai.jobs import JobRunner
 from bar_cadenza.app.assets import AssetError, AssetStore, Manifest, load_manifest
 from bar_cadenza.app.clock import NS_PER_S, SimClock
-from bar_cadenza.app.paths import resource_root, user_data_dir
+from bar_cadenza.app.paths import CONTENT_DIRS, content_files, resource_root, user_data_dir
 from bar_cadenza.domain.catalogue import Catalogue, ContentError, build_catalogue
 from bar_cadenza.domain.encounter import VisitRecord
 from bar_cadenza.domain.session import LANGUAGES, Language, Session
@@ -25,6 +29,7 @@ from bar_cadenza.persistence.saves import (
     latest_save,
     load_save,
     load_visits,
+    read_save_id,
     record_visit,
     write_save,
 )
@@ -36,7 +41,6 @@ log = logging.getLogger(__name__)
 LOGICAL_SIZE = (1280, 720)  # B007: every scene draws in these logical pixels
 FONT = KOREAN  # required; ui/fonts.py adds a Latin one
 MANIFEST = "assets/manifest.json"
-CONTENT_DIRS = ("content/catalog", "content/characters")  # every *.json file is content
 # O007 (T009): SDL settings read at pygame.init()/set_mode(), measured by window capture.
 DISPLAY_HINTS = {
     "SDL_IME_SHOW_UI": "1",  # native candidate list (e.g. Hanja)
@@ -75,10 +79,8 @@ def load_strings(root: Path) -> dict[str, dict[str, str]]:
 def load_catalogue(root: Path) -> Catalogue:
     """Validate all authored content before any shift starts (ARCHITECTURE). A new file is
     picked up without code changes."""
-    paths = [p for folder in CONTENT_DIRS for p in sorted((root / folder).glob("*.json"))]
     try:
-        files = {p.relative_to(root).as_posix(): p.read_bytes() for p in paths}
-        catalogue = build_catalogue(files)
+        catalogue = build_catalogue(content_files(root))
     except OSError as exc:
         raise StartupError(f"Cannot read content: {exc}") from exc
     except ContentError as exc:
@@ -138,6 +140,8 @@ class App:
         self.session: Session | None = None
         self.visits: list[VisitRecord] = []  # the save's finished visits, for the journal (T023)
         self.saves, self.save_path = saves, None
+        self.runner: JobRunner | None = None  # dialogue from the AI service; None: the scripts
+        self.ai_notice: str | None = None  # why live dialogue is off although asked for
         self.running = True
         self.scene = MainMenu(self)
 
@@ -180,6 +184,16 @@ class App:
             log.warning("cannot save: %s", exc)
             return f"save.{exc.reason}"
         return "save.done"
+
+    def save_id(self) -> str:
+        """The save's ID for AI requests (a correlation field, not authentication; T027 keys
+        memories by it); a new one if the game could not be saved."""
+        if self.save_path is not None:
+            try:
+                return read_save_id(self.save_path)
+            except SaveError as exc:
+                log.warning("cannot read the save's ID: %s", exc)
+        return uuid.uuid4().hex
 
     def t(self, key: str, **values) -> str:
         """String in the session's language."""
@@ -237,10 +251,15 @@ def run(max_seconds: float | None = None) -> int:
     for name, value in DISPLAY_HINTS.items():
         os.environ.setdefault(name, value)
     pygame.init()
+    app = None
     try:
         screen = open_window(strings["en"]["app.title"])
         pygame.key.set_repeat(500, 33)  # held keys repeat like Windows (D021)
         app = App(screen, strings, root, manifest, catalogue, user_data_dir() / "saves")
+        load_dotenv(root / ".env")  # the developer's settings; never bundled (.gitignore)
+        provider, app.ai_notice = provider_for(os.environ, catalogue)
+        if provider is not None:
+            app.runner = JobRunner(provider, timeout_s=LIVE_TIMEOUT_S)
         for asset in manifest.assets:  # load and scale once, before the clock starts
             app.assets.image(asset.asset_id)
             app.assets.image(asset.asset_id, 2)  # the zoomed pour view (T014)
@@ -255,6 +274,8 @@ def run(max_seconds: float | None = None) -> int:
             pygame.display.flip()
             limiter.tick(60)
     finally:
+        if app is not None and app.runner is not None:
+            app.runner.shutdown()
         pygame.quit()
     return 0
 

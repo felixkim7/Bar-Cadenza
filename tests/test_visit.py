@@ -125,7 +125,17 @@ def test_a_full_visit_plays_in_each_language(catalogue, lang):
     finished = v.served_ns + script.drink_ms * MS
     assert talk(v, finished) == say(script.farewell) and v.gone  # then she says goodbye
     assert v.encounter.talk is Talk.CLOSED
-    assert v.record == VisitRecord(MARGOT, 1, "margot_hale", "bees_knees", Outcome.PLEASED)
+    assert v.record == VisitRecord(
+        MARGOT,
+        1,
+        "margot_hale",
+        "bees_knees",
+        Outcome.PLEASED,
+        tuple(v.lines),
+        tuple(v.facts),
+        script.revealed,
+    )  # T023: both sides of the talk, in her language, and what she told
+    assert v.record.lines[0].text == say(v.guest.opening) and v.record.facts[-1] == "margot_studio"
 
     authored = {say(line) for line in (*script.before_serving, *script.after_serving)}
     authored |= {say(script.farewell), say(script.reactions.pleased), say(v.guest.opening)}
@@ -218,7 +228,16 @@ def test_she_waits_for_her_drink_and_a_reply_after_she_left_is_dropped(catalogue
     record = v.leave()  # closing the bar before her reply
     v.update(200 * S)
     assert v.lines[-1].text == v.script.farewell.en and v.gone
-    assert record == VisitRecord(MARGOT, 1, "margot_hale", None, Outcome.NOT_SERVED)
+    assert record == VisitRecord(
+        MARGOT,
+        1,
+        "margot_hale",
+        None,
+        Outcome.NOT_SERVED,
+        tuple(v.lines),
+        ("margot_team_lead", "margot_sews"),
+        v.script.revealed,
+    )  # T023: her private savings are told only after serving
 
 
 # --- in the game ---

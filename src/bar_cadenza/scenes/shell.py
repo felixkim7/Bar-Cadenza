@@ -473,13 +473,94 @@ class LanguageSelect:
 
 
 class PreShift:
+    """Before opening: Open the bar, or the Guest journal (T023): the recipe book over this
+    screen at its Guests tab (or Ctrl+J; Ctrl+F at its recipes, typing in their search).
+    Esc or a click outside it closes it; nothing can be pinned until the bar is open."""
+
     def __init__(self, app: App, notice: str | None = None) -> None:
         self.app, self.notice = app, notice
-        self.buttons = ButtonList([("open", app.t("preshift.open"))], CENTER_X, 330)
+        items = [("open", app.t("preshift.open")), ("journal", app.t("preshift.journal"))]
+        self.buttons = ButtonList(items, CENTER_X, 330)
+        self.book = BookView(app, RecipeBook(app.catalogue, app.session.language))
+        self.book_open = self.searching = False
+        self.pointer = (0, 0)
+        self._ime_rect: pygame.Rect | None = None
+
+    def open_book(self, tab: str) -> None:
+        self.book_open, self.book.tab = True, tab
+        self._search(tab == "recipes")
+
+    def close_book(self) -> None:
+        self.book_open, self.book.menu = False, None
+        self._search(False)
+
+    def _search(self, on: bool) -> None:
+        """Typing goes to the book's search, or nowhere; a composition stays as typed."""
+        field = self.book.field
+        if not on and field.composition:
+            field.insert(field.composition)
+            field.composition = ""
+        self.searching, self._ime_rect = on, None
+        (pygame.key.start_text_input if on else pygame.key.stop_text_input)()
+
+    def why_not(self, rid: str) -> str:
+        level = self.book.book.locked(rid)
+        return (
+            self.app.t("book.locked_level", level=level) if level else self.app.t("book.no_shift")
+        )
 
     def handle(self, event) -> None:
-        if self.buttons.handle(event) == "open":
-            self.app.go(Bar(self.app))
+        if event.type == pygame.MOUSEMOTION or (
+            event.type == pygame.MOUSEBUTTONDOWN and event.button <= 3
+        ):
+            self.pointer = event.pos
+        key = event.key if event.type == pygame.KEYDOWN else None
+        book = self.book
+        if key in (pygame.K_f, pygame.K_j) and event.mod & pygame.KMOD_CTRL:
+            self.open_book("recipes" if key == pygame.K_f else "guests")
+        elif not self.book_open:
+            action = self.buttons.handle(event)
+            if action == "open":
+                self.app.go(Bar(self.app))
+            elif action == "journal":
+                self.open_book("guests")
+        elif key == pygame.K_ESCAPE and book.menu:
+            book.menu = None
+        elif key == pygame.K_ESCAPE:
+            self.close_book()
+        elif key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
+            book.page(1 if key == pygame.K_PAGEDOWN else -1)
+        elif key in (pygame.K_UP, pygame.K_DOWN) and not book.field.composition:
+            book.move(1 if key == pygame.K_DOWN else -1)
+        elif event.type == pygame.MOUSEWHEEL and BOOK.collidepoint(self.pointer):
+            book.scroll(self.pointer, event.y)
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self._click(event.pos)
+        elif self.searching and event.type in (
+            pygame.KEYDOWN,
+            pygame.TEXTINPUT,
+            pygame.TEXTEDITING,
+        ):
+            book.field.handle(event)  # Enter keeps the search: nothing to pin to yet
+
+    def _click(self, pos) -> None:
+        """The book's first control under the pointer (an open menu's before the rest); on
+        nothing, a menu closes, and outside the book the book."""
+        hit = next((k for k, rect in self.book.holds().items() if rect.collidepoint(pos)), None)
+        if hit is None:
+            self.book.menu = None
+            if not BOOK.collidepoint(pos):
+                self.close_book()
+            return
+        what = hit.removeprefix("book:")
+        self.book.press(what)
+        if what == "close":
+            self.close_book()
+        elif what in ("search", "tab:recipes", "tab:guests"):
+            self._search(what != "tab:guests")
+
+    def update(self) -> None:
+        self.book.field.end_frame()
 
     def draw(self, screen) -> None:
         app = self.app
@@ -487,6 +568,11 @@ class PreShift:
         _draw_frame(app, screen, app.t("preshift.title"), subtitle, placeholder=True)
         self.buttons.draw(screen, app.font)
         _draw_notice(app, screen, self.notice)
+        if self.book_open:
+            caret = self.book.draw(screen, self.searching, self.why_not, None)
+            if self.searching and caret != self._ime_rect:  # the IME's window at the caret
+                pygame.key.set_text_input_rect(caret)
+                self._ime_rect = caret
 
 
 class Bar:
@@ -528,7 +614,10 @@ class Bar:
     the stage, typing in its search; the guest talks on and time goes on. A click on the chat
     field types there again, on the search back there, each keeping its draft. Pin to card
     (or Enter in the search) puts an unlocked recipe on the card before the drink is started
-    and closes it; so do the button again, Esc and a click outside it."""
+    and closes it; so do the button again, Esc and a click outside it.
+
+    The guest journal (T023, ui/journal.py) is the book's Guests tab, or Ctrl+J: typing stays
+    in the chat field, and the facts the guest at the bar reveals show as they are said."""
 
     def __init__(self, app: App) -> None:
         self.app = app
@@ -585,7 +674,7 @@ class Bar:
         pause_items = [("resume", t("bar.resume")), ("menu", t("results.main_menu"))]
         self.pause_buttons = ButtonList(pause_items, CENTER_X, 300)
         self.router = InputRouter(self.field, FIELD_RECT, self.buttons, {})
-        self.book = BookView(app, RecipeBook(app.catalogue, session.language))
+        self.book = BookView(app, RecipeBook(app.catalogue, session.language), self._live)
         self.book_open = False
         self.notice: str | None = None if self.visit else "bar.no_guest"
         self.save_notice: str | None = None
@@ -721,13 +810,14 @@ class Bar:
             self._apply(self.router.handle(event))
 
     def _book_key(self, event) -> bool:
-        """Ctrl+F opens the recipe book at its search (T018). While it is open, Esc closes
+        """Ctrl+F opens the recipe book at its search (T018), Ctrl+J at the guest journal
+        (T023). While it is open, Esc closes
         a filter's menu, else the book; ↑/↓ choose a recipe while typing, Enter in its search pins that one, Page Up/Down
         and the wheel over it scroll it, and the view stays (no turning). True if used."""
         key = event.key if event.type == pygame.KEYDOWN else None
         ctrl = key is not None and event.mod & pygame.KMOD_CTRL
-        if key == pygame.K_f and ctrl:
-            self.open_book()
+        if key in (pygame.K_f, pygame.K_j) and ctrl:
+            self.open_book("recipes" if key == pygame.K_f else "guests")
             return True
         if not self.book_open:
             return False
@@ -749,12 +839,16 @@ class Bar:
             return False
         return True
 
-    def open_book(self) -> None:
-        """Open the recipe book, the card's recipe chosen if nothing is, typing in its
-        search."""
-        self.book_open = True
+    def open_book(self, tab: str = "recipes") -> None:
+        """Open the recipe book at `tab`: the recipes, the card's recipe chosen if nothing is,
+        typing in its search; or the guests, typing in the chat."""
+        self.book_open, self.book.tab = True, tab
         self.book.show(self.visit.recipe_id if self.visit else None)
-        self._type_in(self.book.field)
+        self._type_in(self.book.field if tab == "recipes" else self.field)
+
+    def _live(self):
+        """The visit under way as recorded so far, for the journal (T023)."""
+        return self.visit.record if self.here else None
 
     def close_book(self) -> None:
         """Typing goes back to the chat field, its draft as it was."""
@@ -778,8 +872,8 @@ class Bar:
             self.close_book()
         elif what == "pin":
             self._pin(self.book.selected)
-        elif what in ("search", "chat"):
-            self._type_in(self.book.field if what == "search" else self.field)
+        elif what in ("search", "chat", "tab:recipes", "tab:guests"):
+            self._type_in(self.book.field if what in ("search", "tab:recipes") else self.field)
 
     def _pin(self, rid: str | None) -> None:
         """Pin to card: the card shows it, from the top, and the book closes."""
@@ -1208,7 +1302,7 @@ class Bar:
             self.app.go(Results(self.app))
             return
         if action == "recipe":  # the recipe book (T018)
-            if self.book_open:
+            if self.book_open and self.book.tab == "recipes":
                 self.close_book()
             else:
                 self.open_book()

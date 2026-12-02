@@ -39,8 +39,6 @@ in hand skewers garnishes (up to ON_A_PICK) and goes into the glass with them; e
 recorded as a garnish on that pick. A rim's coating goes only on the glass's rim.
 """
 
-from dataclasses import dataclass
-
 from bar_cadenza.domain.catalogue import (
     Catalogue,
     Localized,
@@ -54,6 +52,7 @@ from bar_cadenza.domain.encounter import (
     Encounter,
     GuestTurn,
     InvalidTransition,
+    Line,
     Order,
     Outcome,
     Phase,
@@ -100,12 +99,6 @@ def encounter_id(shift: int, character_id: str) -> str:
     return f"shift{shift}-{character_id}"
 
 
-@dataclass
-class Line:
-    speaker: str  # "you" or "guest"
-    text: str
-
-
 class Visit:
     """The visit's state; the bar scene draws it and forwards the player's actions. Times are
     simulation nanoseconds. A visit has one drink: after serving, the talk goes on."""
@@ -135,6 +128,7 @@ class Visit:
         self.order.check(catalogue, self.available)
         self.recipe_id = script.recipe_id or self.available[0]
         self.lines: list[Line] = []
+        self.facts: list[str] = []  # the guest's fact IDs told so far (T023)
         self.seen = 0  # lines shown to the player so far (T021)
         self._now = now_ns  # the last update
         self._active_ns = now_ns  # the talk's last line or keystroke, for a pause (T022)
@@ -256,6 +250,9 @@ class Visit:
             self.guest.character_id,
             self.recipe_id if self.served else None,
             self.outcome or Outcome.NOT_SERVED,
+            tuple(self.lines),
+            tuple(self.facts),
+            self.order.revealed,
         )
 
     # --- conversation ---
@@ -975,6 +972,7 @@ class Visit:
         from it, if not waiting already (T021)."""
         now_ns = self._now if now_ns is None else now_ns
         self.lines.append(Line("guest", getattr(line, self.language)))
+        self.facts += [f for f in getattr(line, "reveals", ()) if f not in self.facts]
         self._active_ns = now_ns
         if wait and self.open_turn is None:
             self.encounter.turns.append(GuestTurn(now_ns))

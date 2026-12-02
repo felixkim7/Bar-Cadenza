@@ -1,5 +1,5 @@
 """Save files (T011): SQLite schema and migrations, metadata/language and a minimal snapshot;
-finished visits since T013.
+finished visits since T013, with their conversations and what was learned since T023.
 
 Each new game is its own file in the per-user saves folder, so a damaged or newer-version
 save is never overwritten by another game. Every operation is one transaction: a failure
@@ -8,6 +8,7 @@ game cannot use is reported and left byte-for-byte unchanged. Only the explicit 
 are stored; no objects, threads, futures or keys.
 """
 
+import json
 import sqlite3
 import uuid
 from collections.abc import Iterator
@@ -16,7 +17,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from bar_cadenza.domain.encounter import VisitRecord
+from bar_cadenza.domain.catalogue import Preferences
+from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
 from bar_cadenza.domain.session import Session
 
 SUFFIX = ".sqlite3"
@@ -47,6 +49,12 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
             outcome TEXT NOT NULL,
             finished_at TEXT NOT NULL
         ) STRICT""",
+    ),
+    (  # T023: the conversation, both sides, as [[speaker, text], ...]; the fact IDs told; the
+        # tastes told (Preferences). A visit saved before has none of them.
+        "ALTER TABLE visits ADD COLUMN lines TEXT NOT NULL DEFAULT '[]'",
+        "ALTER TABLE visits ADD COLUMN facts TEXT NOT NULL DEFAULT '[]'",
+        "ALTER TABLE visits ADD COLUMN told TEXT NOT NULL DEFAULT '{}'",
     ),
 )
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -122,9 +130,14 @@ def record_visit(path: Path, visit: VisitRecord) -> bool:
                 visit.recipe_id,
                 visit.outcome.value,
                 now,
+                json.dumps([[line.speaker, line.text] for line in visit.lines], ensure_ascii=False),
+                json.dumps(visit.facts),
+                visit.told.model_dump_json(exclude_defaults=True),
             )
             added = db.execute(
-                "INSERT INTO visits VALUES (?, (SELECT save_id FROM saves), ?, ?, ?, ?, ?)"
+                "INSERT INTO visits (encounter_id, save_id, shift, character_id, recipe_id,"
+                " outcome, finished_at, lines, facts, told)"
+                " VALUES (?, (SELECT save_id FROM saves), ?, ?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT (encounter_id) DO NOTHING",
                 row,
             ).rowcount
@@ -133,6 +146,38 @@ def record_visit(path: Path, visit: VisitRecord) -> bool:
             return added == 1
     except (OSError, sqlite3.Error) as exc:
         raise SaveError("failed", path, exc) from exc
+
+
+def load_visits(path: Path) -> list[VisitRecord]:
+    """The finished visits, oldest first, with their conversations (T023)."""
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            rows = db.execute(
+                "SELECT encounter_id, shift, character_id, recipe_id, outcome, lines, facts, told"
+                " FROM visits ORDER BY rowid"
+            ).fetchall()
+        return [
+            VisitRecord(
+                eid,
+                shift,
+                cid,
+                rid,
+                Outcome(outcome),
+                tuple(_line(*pair) for pair in json.loads(lines)),
+                tuple(str(f) for f in json.loads(facts)),
+                Preferences.model_validate_json(told),
+            )
+            for eid, shift, cid, rid, outcome, lines, facts, told in rows
+        ]
+    except (OSError, sqlite3.Error, ValueError, TypeError) as exc:  # a value that won't parse
+        raise SaveError("unreadable", path, exc) from exc
+
+
+def _line(speaker: str, text: str) -> Line:
+    if speaker not in ("you", "guest") or not isinstance(text, str):
+        raise ValueError(f"bad line {speaker!r}: {text!r}")
+    return Line(speaker, text)
 
 
 def write_save(path: Path, session: Session) -> None:

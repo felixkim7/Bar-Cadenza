@@ -17,13 +17,10 @@
       ],
       "voice": "Concise opening; thoughtful when invited.",
       "stable_facts": [
-        "Plays violin professionally."
+        {"fact_id": "violinist_professional", "text": {"en": "Plays violin professionally.", "ko": "직업 바이올리니스트다."}}
       ],
       "private_facts": [
-        "Unsure about accepting a touring engagement."
-      ],
-      "initial_revealed_facts": [
-        "Has just finished a performance."
+        {"fact_id": "violinist_tour", "text": {"en": "Unsure about accepting a touring engagement.", "ko": "투어 공연 제안을 받아들일지 망설이고 있다."}}
       ],
       "preferences": {
         "favorite_spirits": [

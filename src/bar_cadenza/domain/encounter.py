@@ -297,14 +297,24 @@ class Outcome(StrEnum):
 
 
 @dataclass(frozen=True)
+class Line:
+    speaker: Literal["you", "guest"]
+    text: str
+
+
+@dataclass(frozen=True)
 class VisitRecord:
-    """A finished visit as it is saved (T013), keyed by its encounter."""
+    """A finished visit as it is saved (T013), keyed by its encounter; since T023 with its
+    conversation in the save's language and what the player learned (the journal)."""
 
     encounter_id: str
     shift: int
     character_id: str
     recipe_id: str | None  # what was served; None if nothing was
     outcome: Outcome
+    lines: tuple[Line, ...] = ()
+    facts: tuple[str, ...] = ()  # the guest's fact IDs told, in order
+    told: Preferences = Preferences()  # the tastes the guest told
 
 
 @dataclass

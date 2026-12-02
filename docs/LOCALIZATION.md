@@ -8,6 +8,8 @@ Confirmed: choose Korean or English when creating a new game. Persist `selected_
 - AI dialogue: request selected locale directly; validate obvious locale failures and retry/fallback under policy.
 - Memory: stable facts independent of display strings; summaries retain their locale or are explicitly translated when required.
 - Logs: stable event codes; user-facing errors localized.
+- Audit (T023): tests/test_journal.py checks that every locale key named in the code, and every key built from the rules' values (flavors, ice, methods, expressions, outcomes, save errors), is in both files.
+- Saved conversations (T023, D034) keep the language they were said in; the journal shows them as saved. Facts and tastes are stored by ID and shown in the save's language.
 
 ## Input
 Use TEXTEDITING for the composition preview and TEXTINPUT for committed text. Handle cursor movement, selection if supported, deletion, multiline wrapping, clipboard and scrollback. Enter sends at once, including a syllable still being composed, and Shift+Enter inserts a line break (D021); the sent text must include the composed syllable exactly once. Validate that behavior on a real Korean Windows IME, not only simulated events.

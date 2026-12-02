@@ -1,7 +1,7 @@
 # AI design
 
 ## Initial provider policy
-One real provider first, behind an interface. Provider/model/budget are open (O002). The starter has no SDK dependency, key, API call, or paid usage. Implement a deterministic mock before integrating the selected official SDK. A Claude Code subscription is separate from game inference access.
+One real provider first, behind an interface. Provider/model/budget are open (O002). Since D036 live AI runs on a free Render backend that holds the keys, prompts, shared retrieval and validation; players' memories stay in their local saves; see docs/RENDER_RAG_HANDOFF.md. The starter has no SDK dependency, key, API call, or paid usage. Implement a deterministic mock before integrating the selected official SDK. A Claude Code subscription is separate from game inference access.
 
 ## Logical roles
 | Role | Responsibility | Scheduling |
@@ -15,9 +15,9 @@ One real provider first, behind an interface. Provider/model/budget are open (O0
 These are functions/prompts, not a requirement for a multi-agent framework. All can use one provider. Never continuously poll a model for idle animation, pouring, or timer updates.
 
 ## Context assembly
-Send selected language, world rules, profile, stable facts, known boundaries, recent history, a compact memory summary, selected recipe candidates, and current drink/action snapshot. Select candidates in code from validated available recipes. Do not send the whole catalogue each turn. Use a simple filter/search baseline before introducing embeddings. Expand retrieval only when measured quality requires it.
+Since D036 (B022): the game sends a bounded local snapshot (language, recent lines, memory summary, what has been told, the recipes it can make, the drink and action state); the backend checks it against canonical content and assembles the model's context. Recipe candidates are chosen in code from the available recipes; never the whole catalogue. Facts a guest may tell are decided by rule first (B023), then ranked by retrieval: a keyword baseline in T024, vector RAG (embeddings, ChromaDB, a bundled immutable artifact) from T025 for the shared authored knowledge. Exact recipe names and aliases are matched deterministically before any semantic search.
 
-Summaries retain unresolved topics and promises; confirmed facts include evidence pointers. Distinguish an AI inference from a fact the player actually said. Hidden profile facts remain hidden until revealed. Customer cannot know other private conversations unless the game world explicitly supplies that knowledge.
+Summaries retain unresolved topics and promises; confirmed facts include evidence pointers. Distinguish an AI inference from a fact the player actually said. Facts a guest may not tell yet are never in the prompt at all, rather than supplied with an instruction to keep them secret. Customer cannot know other private conversations unless the game world explicitly supplies that knowledge.
 
 ## Customer behavior
 Short replies when appropriate, longer thoughtful replies when invited, natural closure, varied voices, no forced confession. Customer can wait while the bartender is busy. Do not automatically treat disagreement, silence during shaking, or concise replies as poor service. Do not prescribe a single correct life choice. Guests are present-day people with present-day stories (D027); each guest's own story stays consistent.

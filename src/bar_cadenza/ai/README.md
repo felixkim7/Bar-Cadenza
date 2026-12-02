@@ -1,3 +1,3 @@
 # ai
 
-Planned responsibility: mock/provider adapter and background jobs. No implementation yet. Create modules only as their tasks require them; follow docs/ARCHITECTURE.md.
+Background jobs (T004, `jobs.py`) and the dialogue contract (T024, D036): `dialogue.py` (the request, the model's context, the reply and the answer, shared by the game and the backend), `client.py` (the game's side: the request built from a visit, the transport, the check of the answer), `server.py` (the backend's side: request checks, eligible facts, retrieval, recipe candidates, the prompt; T025 moves it behind the Render API) and `mock.py` (the deterministic guest and the in-process mock backend). No pygame and no network here; follow docs/ARCHITECTURE.md, docs/AI_DESIGN.md and docs/RENDER_RAG_HANDOFF.md.

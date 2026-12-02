@@ -13,7 +13,8 @@
         {"fact_id": "theo_first_dish", "text": {"en": "His first dish, a short rib with a gochujang glaze, has just gone on the menu.", "ko": "그의 이름이 붙은 첫 요리, 고추장 글레이즈 소갈비가 막 메뉴에 올랐다."}}
       ],
       "private_facts": [
-        {"fact_id": "theo_business_school", "text": {"en": "Left business school to cook and has not told his parents yet.", "ko": "요리를 하려고 경영대를 그만뒀고, 부모님께는 아직 말하지 않았다."}}
+        {"fact_id": "theo_business_school", "text": {"en": "Left business school to cook and has not told his parents yet.", "ko": "요리를 하려고 경영대를 그만뒀고, 부모님께는 아직 말하지 않았다."}},
+        {"fact_id": "theo_review", "text": {"en": "A food blogger reviewed his short rib and called the glaze \"reckless, in the best way.\"", "ko": "푸드 블로거가 그의 소갈비를 리뷰하며 글레이즈를 \"좋은 의미로 무모하다\"고 했다."}}
       ],
       "preferences": {
         "likes": ["sour", "citrus"],
@@ -97,6 +98,85 @@
         "ko": "이제 버스 타러 가야겠어요. 잘 마셨어요. 언제 갈비 먹으러 한번 오세요."
       },
       "provenance": "Provisional offline script (T022, B021): the short visit, a named order, his drink lasting 90 s of game time. For the user to review. Replies follow in order, whatever the player types; live dialogue comes with T024-T026."
+    },
+    {
+      "visit_id": "theo_park_return",
+      "character_id": "theo_park",
+      "visit": 2,
+      "greeting": {
+        "pleased": {
+          "en": "Same as last time! Tart, classic, and tonight I've got a whole twenty minutes.",
+          "ko": "지난번이랑 같은 걸로요! 새콤하게, 클래식으로요. 오늘은 무려 이십 분이나 있어요."
+        },
+        "otherwise": {
+          "en": "A daiquiri again, please. Let's nail it this time: tart, classic, nothing frozen.",
+          "ko": "다이키리 한 번 더요. 이번엔 제대로 가 봐요. 새콤하게, 클래식으로, 프로즌 말고요."
+        }
+      },
+      "recipe_id": "daiquiri",
+      "revealed": {
+        "likes": [
+          "sour"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "The short rib got its first review. A food blogger called the glaze \"reckless, in the best way.\"",
+          "ko": "그 소갈비가 첫 리뷰를 받았어요. 푸드 블로거가 글레이즈를 두고 \"좋은 의미로 무모하다\"고 했어요.",
+          "reveals": [
+            "theo_review"
+          ]
+        }
+      ],
+      "waiting": {
+        "en": "No rush. Okay, a little rush. Same bus as always.",
+        "ko": "천천히 하세요. 아니, 조금만 서둘러 주세요. 늘 타는 그 버스예요."
+      },
+      "discarded": {
+        "en": "A remake? Respect. Plate it right.",
+        "ko": "다시요? 좋아요. 제대로 내야죠."
+      },
+      "nudge": {
+        "en": "…Long night back there too?",
+        "ko": "…그쪽도 긴 밤인가 봐요?"
+      },
+      "reactions": {
+        "pleased": {
+          "en": "Sharp and clean. Exactly right.",
+          "ko": "깔끔하고 새콤해요. 딱 맞아요."
+        },
+        "poor_fit": {
+          "en": "Huh. It's good, but that's not a daiquiri.",
+          "ko": "어. 맛있긴 한데 다이키리는 아니네요."
+        },
+        "poorly_made": {
+          "en": "Close. The balance is off a touch.",
+          "ko": "거의 다 왔어요. 밸런스가 살짝 어긋났네요."
+        },
+        "unfinished": {
+          "en": "Tastes like it needed another minute.",
+          "ko": "조금 덜 된 맛이네요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "My mom sent me the link. She still thinks I'm in business school. I left a year ago to cook, and I haven't told her.",
+          "ko": "엄마가 그 링크를 보내 주셨어요. 아직도 제가 경영대 다니는 줄 아세요. 요리하려고 일 년 전에 그만뒀는데, 아직 말씀 못 드렸어요.",
+          "reveals": [
+            "theo_business_school"
+          ]
+        }
+      ],
+      "lingering": {
+        "en": "A couple more sips and I'm gone.",
+        "ko": "몇 모금만 더 하고 갈게요."
+      },
+      "drink_ms": 90000,
+      "farewell": {
+        "en": "That's my bus. Thanks again. The short rib's still on, come by.",
+        "ko": "버스 시간이에요. 또 고마워요. 갈비 아직 메뉴에 있으니까 한번 들러요."
+      },
+      "provenance": "Provisional return-visit script (T028), for the user to review: played from the guest's second visit on, and again once it is their last. The greeting follows how the last visit went; if its drink pleased the guest, they order it again by name. The short visit: his drink lasts 90 s; it tells the secret no first-visit line tells."
     }
   ]
 }

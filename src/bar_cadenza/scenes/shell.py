@@ -672,14 +672,20 @@ class Bar:
         self.app = app
         t, session = app.t, app.session
         self.opened_ns = self._last_ns = app.sim.sim_ns
-        script = script_for_shift(app.catalogue, session.shift)
-        done = encounter_id(session.shift, script.character_id) in session.visited
+        script = script_for_shift(app.catalogue, session.shift, app.visits)  # returns (T028)
+        cid = script.character_id
+        done = encounter_id(session.shift, cid) in session.visited
+        earlier = [v for v in app.visits if v.character_id == cid and v.shift < session.shift]
         self.visit = (
             None
             if done
-            else Visit(app.catalogue, script, session.shift, session.language, app.sim.sim_ns)
+            else Visit(
+                app.catalogue, script, session.shift, session.language, app.sim.sim_ns, earlier
+            )
         )
-        self.save_id = app.save_id() if app.runner and self.visit else None  # for AI requests
+        live = app.runner and self.visit
+        self.save_id = app.save_id() if live else None  # for AI requests
+        self.memory = app.memory_of(cid) if live else ("", ())  # the guest's, for AI requests
         self.failed: tuple[DialogueRequest, int, str] | None = None  # a reply that failed (T026)
         if app.runner and self.visit:  # a reply to an earlier, abandoned visit never lands here
             app.runner.cancel_encounter(self.visit.encounter.encounter_id)
@@ -1392,7 +1398,7 @@ class Bar:
     def _ask(self, revision: int, now: int, request: DialogueRequest | None = None) -> None:
         """Send the player's message to the AI service in the background (T025); a Retry
         sends the same `request` again (T026)."""
-        request = request or build_request(self.visit, now, self.save_id)
+        request = request or build_request(self.visit, now, self.save_id, memory=self.memory)
         eid = self.visit.encounter.encounter_id
         if self.app.runner.submit(eid, revision, "dialogue", request) is None:
             self._failed(request, revision, now, "busy")

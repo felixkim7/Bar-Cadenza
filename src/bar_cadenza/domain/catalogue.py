@@ -238,9 +238,18 @@ class Adjustment(Record):
     volume_ul: int = Field(ge=0)
 
 
+class Greeting(Record):
+    """A returning guest's opening line (T028), by how their last visit went."""
+
+    pleased: Localized  # the last drink pleased them: they order it again by name
+    otherwise: Localized  # anything else: they order as the script says
+
+
 class VisitScript(Record):
     """An offline visit (T013): the guest's lines in order, so a visit plays with no network.
-    The guest opens with the profile's `opening`; `revealed` is what that line tells the
+    A guest's scripts are numbered by `visit` (T028): the first meeting plays visit 1, each
+    return the next one, and the last one again once they run out. A first visit opens with
+    the profile's `opening`, a return with `greeting`; `revealed` is what that line tells the
     player, and `adjustments` the changes to a named recipe it asks for (T019). Each player
     message gets the guest's next line. Served, the guest drinks it over `drink_ms` of game
     time and leaves only once it is finished (T022, B021): at a pause in the talk, as the
@@ -249,6 +258,8 @@ class VisitScript(Record):
 
     visit_id: ID
     character_id: ID
+    visit: int = Field(default=1, ge=1)  # the guest's nth visit this is for (T028)
+    greeting: Greeting | None = None  # a return's opening; required from visit 2
     recipe_id: ID | None = None  # a named order; None asks the player for a recommendation
     revealed: Preferences = Preferences()
     adjustments: tuple[Adjustment, ...] = ()
@@ -267,6 +278,8 @@ class VisitScript(Record):
     def _adjusts_a_named_order(self) -> "VisitScript":
         if self.adjustments and self.recipe_id is None:
             raise ValueError("adjustments change a named order; set recipe_id")
+        if (self.visit > 1) != (self.greeting is not None):
+            raise ValueError("a return (visit 2 on) has a greeting, a first visit none")
         return self
 
 
@@ -468,8 +481,13 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
             yield "bottles", bid, f"bottle {bid!r}: {problem}"
     for cid, character in c.characters.items():
         yield from preferences("characters", cid, f"character {cid!r}: ", character.preferences)
+    numbers: dict[str, list[int]] = {}
+    for visit in c.visits.values():
+        numbers.setdefault(visit.character_id, []).append(visit.visit)
     for vid, visit in c.visits.items():
         where = f"visit {vid!r}: "
+        if sorted(seen := numbers[visit.character_id]) != list(range(1, len(seen) + 1)):
+            yield "visits", vid, where + "the guest's visits must be numbered 1, 2, … once each"
         if (guest := c.characters.get(visit.character_id)) is None:
             yield "visits", vid, where + f"unknown character {visit.character_id!r}"
         for line in () if guest is None else (*visit.before_serving, *visit.after_serving):

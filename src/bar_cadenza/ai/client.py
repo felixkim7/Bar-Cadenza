@@ -29,9 +29,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 
 from bar_cadenza.ai.dialogue import (
+    MAX_MEMORIES,
+    MAX_MEMORY,
+    MAX_SUMMARY,
     MAX_TURN,
     RECENT_TURNS,
     AIError,
@@ -41,6 +44,7 @@ from bar_cadenza.ai.dialogue import (
     DrinkSnapshot,
     ErrorCode,
     ErrorResponse,
+    Remembered,
     Turn,
     check_reply,
     parse,
@@ -88,11 +92,26 @@ log = logging.getLogger(__name__)
 
 
 def build_request(
-    visit: Visit, now_ns: int, save_id: str, content_version: int = CONTENT_VERSION
+    visit: Visit,
+    now_ns: int,
+    save_id: str,
+    content_version: int = CONTENT_VERSION,
+    memory: tuple[str, Sequence[MemoryItem]] = ("", ()),
 ) -> DialogueRequest:
     """The visit as the backend may see it, bounded: the last RECENT_TURNS lines, each cut to
-    MAX_TURN characters; what has been told; the recipes that can be made; the drink. It reads
-    the visit and changes nothing. Scores and money are never in it."""
+    MAX_TURN characters; what has been told, in earlier visits too; the guest's `memory` of
+    them (T028: the summary and the newest MAX_MEMORIES current items, told facts aside, since
+    those go as facts); the recipes that can be made; the drink. It reads the visit and
+    changes nothing. Scores and money are never in it."""
+    summary, items = memory
+    remembered = [
+        Remembered(
+            kind=i.kind, speaker=i.speaker, text=i.text[:MAX_MEMORY],
+            confirmed=i.status == "confirmed",
+        )
+        for i in items
+        if i.status != "superseded" and i.kind != "fact"
+    ][-MAX_MEMORIES:]  # fmt: skip
     drink = visit.drink
     if visit.served:
         stage = "served"
@@ -113,7 +132,10 @@ def build_request(
             )
             for line in visit.lines[-RECENT_TURNS:]
         ),
-        told_facts=tuple(visit.facts),
+        memory_summary=summary[:MAX_SUMMARY],
+        memories=tuple(remembered),
+        visit_id=visit.script.visit_id,
+        told_facts=(*visit.known, *visit.facts),
         told_tastes=visit.order.revealed,
         order_recipe_id=visit.order.recipe_id,
         available_recipe_ids=tuple(visit.available),

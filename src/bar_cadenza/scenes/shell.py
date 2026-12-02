@@ -8,6 +8,7 @@ A scene has handle(event) and draw(screen); it switches scenes with app.go(...).
 
 from __future__ import annotations
 
+import logging
 import math
 import random
 from collections import Counter
@@ -17,6 +18,9 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import pygame
 
+from bar_cadenza.ai.client import accept, build_request
+from bar_cadenza.ai.dialogue import AIError
+from bar_cadenza.ai.jobs import JobResult
 from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import (
@@ -71,6 +75,7 @@ if TYPE_CHECKING:
     from bar_cadenza.app.assets import Asset
     from bar_cadenza.app.main import App
 
+log = logging.getLogger(__name__)
 CENTER_X = 640
 PAUSE_EVENTS = {pygame.WINDOWFOCUSLOST, pygame.WINDOWMINIMIZED}  # D022: unseen → paused
 
@@ -630,6 +635,9 @@ class Bar:
             if done
             else Visit(app.catalogue, script, session.shift, session.language, app.sim.sim_ns)
         )
+        self.save_id = app.save_id() if app.runner and self.visit else None  # for AI requests
+        if app.runner and self.visit:  # a reply to an earlier, abandoned visit never lands here
+            app.runner.cancel_encounter(self.visit.encounter.encounter_id)
         self.field = TextField()
         placed = app.assets.placed(SCENE)
         self.homes = {a.asset_id: r for a, r in placed}
@@ -676,7 +684,7 @@ class Bar:
         self.router = InputRouter(self.field, FIELD_RECT, self.buttons, {})
         self.book = BookView(app, RecipeBook(app.catalogue, session.language), self._live)
         self.book_open = False
-        self.notice: str | None = None if self.visit else "bar.no_guest"
+        self.notice: str | None = app.ai_notice if self.visit else "bar.no_guest"
         self.save_notice: str | None = None
         self.spilled_ul = 0  # the last pour's overflow, for its notice
         self.shaken = ("", "")  # the last shake's seconds and style, for its notice
@@ -905,7 +913,9 @@ class Bar:
         if kind in ("hold", "miss") and not value.startswith("book:"):
             self.book.menu = None  # a click anywhere else closes a filter's menu (T018)
         if kind == "send":  # the field sends only while the guest can answer
-            visit.say(value, now)
+            revision = visit.say(value, now, scripted=self.app.runner is None)
+            if self.app.runner:
+                self._ask(revision, now)
             self._sync_field()
         elif kind == "miss" and self.book_open:  # outside it and the panels: closes the book
             panels = (self.transcript_rect(), self.recipe_rect(), BOOK)
@@ -1332,9 +1342,39 @@ class Bar:
             self.tip = self.swing = self._shaker_back = self._blend_press = None  # all still
             self._overflow.clear()
 
+    def _ask(self, revision: int, now: int) -> None:
+        """Send the player's message to the AI service in the background (T025); if the
+        runner cannot take it, the script answers."""
+        request = build_request(self.visit, now, self.save_id)
+        eid = self.visit.encounter.encounter_id
+        if self.app.runner.submit(eid, revision, "dialogue", request) is None:
+            self._answered(JobResult(None, None, "busy"), revision, now)
+
+    def _revision(self, encounter_id: str) -> int | None:
+        """The live revision of the guest at the bar, for the runner's stale check."""
+        here = self.here and encounter_id == self.visit.encounter.encounter_id
+        return self.visit.encounter.revision if here else None
+
+    def _answered(self, result: JobResult, revision: int, now: int) -> None:
+        """Apply the AI's reply if it answers this message and keeps to the contract; else a
+        notice, and the script's next line. Only the error's code or type is logged, never
+        the conversation."""
+        reply, why = None, (result.error or "").split(":")[0]
+        if result.ok:
+            try:
+                reply = accept(result.value, result.request.payload, self.app.catalogue)
+            except AIError as error:
+                why = error.code
+        if reply is None:
+            log.warning("no AI reply (%s); the script answers", why)
+            self.notice = "bar.ai_failed"
+        self.visit.answer(revision, now, reply)
+
     def update(self) -> None:
         now = self.app.sim.sim_ns
         if self.here:  # the guest's wait: a draft in the field is an answer coming (T021)
+            for result in self.app.runner.poll(self._revision) if self.app.runner else ():
+                self._answered(result, result.request.revision, now)  # the AI's (T025)
             seeing = "transcript" not in self.shrunk and not self.chat_scroll
             self.visit.update(now, bool(self.field.text or self.field.composition), seeing)
             if self.visit.gone:  # goodbye said: the visit is a safe checkpoint
@@ -2967,6 +3007,8 @@ class Bar:
             lines.append(
                 app.t("bar.state", phase=enc.phase, drink=drink, talk=enc.talk, input=context)
             )
+        if self.here and self.app.runner and visit.encounter.talk is Talk.REQUEST_PENDING:
+            lines.append(app.t("bar.thinking", name=name))  # the AI service's reply on its way
         # An expression without a portrait is said in words.
         if self.here and visit.expression not in ("neutral", *visit.guest.expressions):
             lines.append(app.t(f"bar.mood.{visit.expression}", name=name))

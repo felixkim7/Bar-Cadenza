@@ -116,6 +116,14 @@ def load_save(path: Path) -> Session:
         raise SaveError("unreadable", path, exc) from exc
 
 
+def read_save_id(path: Path) -> str:
+    try:
+        with _transaction(path) as db:
+            return db.execute("SELECT save_id FROM saves").fetchone()[0]
+    except (OSError, sqlite3.Error, TypeError) as exc:  # TypeError: no save record
+        raise SaveError("unreadable", path, exc) from exc
+
+
 def record_visit(path: Path, visit: VisitRecord) -> bool:
     """Store a finished visit once (DATA_MODELS: idempotent, keyed by encounter_id). Returns
     False if it was already stored, which changes nothing."""

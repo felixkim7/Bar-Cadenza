@@ -1,7 +1,7 @@
 # AI design
 
 ## Initial provider policy
-One real provider first, behind an interface. Provider/model/budget are open (O002). Since D036 live AI runs on a free Render backend that holds the keys, prompts, shared retrieval and validation; players' memories stay in their local saves; see docs/RENDER_RAG_HANDOFF.md. The starter has no SDK dependency, key, API call, or paid usage. Implement a deterministic mock before integrating the selected official SDK. A Claude Code subscription is separate from game inference access.
+One real provider first, behind an interface: OpenAI since T025 (D037: gpt-6.1-terra for dialogue, text-embedding-3-small for retrieval; the spending cap is still open, O002). Since D036 live AI runs on a free Render backend that holds the keys, prompts, shared retrieval and validation; players' memories stay in their local saves; see docs/RENDER_RAG_HANDOFF.md. The starter has no SDK dependency, key, API call, or paid usage. Implement a deterministic mock before integrating the selected official SDK. A Claude Code subscription is separate from game inference access.
 
 ## Logical roles
 | Role | Responsibility | Scheduling |

@@ -30,6 +30,7 @@ pythonpath = ["src"]
 
 [tool.ruff]
 target-version = "py314"
+src = ["src", "backend"]
 line-length = 100
 
 [tool.ruff.lint]

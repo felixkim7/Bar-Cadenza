@@ -22,7 +22,7 @@ Expected now: the entry point opens the game shell window (main menu → languag
 The archive intentionally omits uv.lock because dependency resolution was not claimed. Generate it in T001, commit it after successful resolution, and use `uv sync --locked` thereafter. Initial bounded ranges are compatibility proposals, not a tested release environment. Update a range only for an observed issue and record the reason.
 
 ## Local configuration
-Copy .env.example to .env when configuration loading is implemented. The example names describe the planned config contract; the diagnostic entry point does not consume them. Keep mock mode until a provider/model/budget is chosen. Never commit .env or keys. Do not put credentials in settings shown in screenshots.
+Copy .env.example to .env to choose how guests answer (BAR_CADENZA_AI_MODE: offline by default, mock, or live through the Render backend; docs/RENDER_SETUP.md). The game reads it at startup; the diagnostic entry point does not. Never commit .env or keys. Do not put credentials in settings shown in screenshots.
 
 ## Git
 If this is a new folder, initialize Git after checking no repository already exists. Review `.gitignore`, then stage intended files. Local commits are useful checkpoints; creating a remote or pushing is a separate user action. Do not commit saves, logs, caches, generated transcripts, .venv, or build outputs. No license grant is assumed for project distribution.

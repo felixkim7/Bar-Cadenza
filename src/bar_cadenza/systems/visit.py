@@ -37,8 +37,17 @@ the shaker; holding its switch blends, its ice turning to slush over the hold, a
 poured into the glass like a strained drink, its unblended ice left behind. A cocktail pick
 in hand skewers garnishes (up to ON_A_PICK) and goes into the glass with them; each is
 recorded as a garnish on that pick. A rim's coating goes only on the glass's rim.
+
+Replies from the AI service (T025, D036): with live dialogue on, the bar sends the player's
+message to the backend instead of waiting for the script, and the validated reply comes back
+through `answer`: the guest's line, expression and revealed facts; on a recommendation, a
+recipe the guest settles on is pinned to the card if no drink is started (the order stays a
+recommendation for scoring); and they leave only once the drink is finished (B021). The
+greeting, the reaction to the drink, nudges, discard remarks and the farewell stay scripted;
+a reply that fails is answered by the script's next line.
 """
 
+from bar_cadenza.ai.dialogue import DialogueReply
 from bar_cadenza.domain.catalogue import (
     Catalogue,
     Localized,
@@ -256,16 +265,39 @@ class Visit:
         )
 
     # --- conversation ---
-    def say(self, text: str, now_ns: int) -> None:
-        """The player's message; the guest's reply comes after REPLY_DELAY_NS of game time."""
+    def say(self, text: str, now_ns: int, scripted: bool = True) -> int:
+        """The player's message; returns its revision. The script's reply comes after
+        REPLY_DELAY_NS of game time; with `scripted` False the AI service's comes through
+        `answer` instead (T025)."""
         revision = self.encounter.send_player_turn()
         self.lines.append(Line("you", text))
         if turn := self.open_turn:  # answered: the guest's wait is over
             turn.answered_ns = now_ns
             turn.started_ns = now_ns if turn.started_ns is None else turn.started_ns
-        self._reply_due = (now_ns + REPLY_DELAY_NS, revision)
+        self._reply_due = (now_ns + REPLY_DELAY_NS, revision) if scripted else None
         self._active_ns = now_ns
         self._after += self.finished(now_ns)
+        return revision
+
+    def answer(self, revision: int, now_ns: int, reply: DialogueReply | None = None) -> bool:
+        """The guest's reply to the player's message `revision`: the AI service's, already
+        validated (T025), or with None the script's next line. False if it is stale (another
+        message, or the guest has gone). Once the drink is finished the guest leaves instead,
+        when the AI says they would or after `closing_exchanges` messages (B021, T022)."""
+        if not self.encounter.receive_reply(revision):
+            return False
+        enough = self._after >= self.catalogue.balance.closing_exchanges
+        if reply is None:
+            self._reply(now_ns)
+        elif self.finished(now_ns) and (enough or reply.intent == "finish_visit"):
+            self.leave()
+        else:
+            proposal = reply.order_proposal
+            if proposal and self.order.kind == "recommendation" and self.drink is None:
+                self.choose_recipe(proposal.recipe_id)  # on the card; scored as a recommendation
+            self.expression = reply.expression_id
+            self._speak(reply.utterance, reply.new_revelations, now_ns)
+        return True
 
     def update(self, now_ns: int, typing: bool = False, seeing: bool = True) -> None:
         """Advance to `now_ns`: the pour, the guest's wait for a reply while the player's
@@ -282,8 +314,7 @@ class Visit:
         due = self._reply_due
         if due is not None and now_ns >= due[0]:
             self._reply_due = None
-            if self.encounter.receive_reply(due[1]):  # else stale: the guest has left
-                self._reply(now_ns)
+            self.answer(due[1], now_ns)  # stale if the guest has left
         if seeing:
             self._see(now_ns)
         if self._paused(now_ns):
@@ -308,7 +339,7 @@ class Visit:
         """The drink is finished and the talk has paused for `closing_pause_ms`: no message,
         no reply on its way and nothing typed since it was finished or since the last line
         (T022)."""
-        if self.gone or self._reply_due is not None or not self.finished(now_ns):
+        if self.gone or self.encounter.talk is Talk.REQUEST_PENDING or not self.finished(now_ns):
             return False
         since = max(self._active_ns, self.served_ns + self.script.drink_ms * NS_PER_MS)
         return now_ns - since >= self.catalogue.balance.closing_pause_ms * NS_PER_MS
@@ -968,11 +999,15 @@ class Visit:
         )
 
     def _guest_says(self, line: Localized, now_ns: int | None = None, wait=True) -> None:
-        """The guest's line; unless they are leaving (`wait` False), they wait for a reply
-        from it, if not waiting already (T021)."""
+        """The guest's scripted line, in the save's language."""
+        self._speak(getattr(line, self.language), getattr(line, "reveals", ()), now_ns, wait)
+
+    def _speak(self, text: str, reveals, now_ns: int | None = None, wait=True) -> None:
+        """The guest says `text`, telling the facts `reveals`; unless they are leaving (`wait`
+        False), they wait for a reply from it, if not waiting already (T021)."""
         now_ns = self._now if now_ns is None else now_ns
-        self.lines.append(Line("guest", getattr(line, self.language)))
-        self.facts += [f for f in getattr(line, "reveals", ()) if f not in self.facts]
+        self.lines.append(Line("guest", text))
+        self.facts += [f for f in reveals if f not in self.facts]
         self._active_ns = now_ns
         if wait and self.open_turn is None:
             self.encounter.turns.append(GuestTurn(now_ns))

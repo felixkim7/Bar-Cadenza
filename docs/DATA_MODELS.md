@@ -62,6 +62,9 @@ T017C additions (D033):
 - **`PreparationEvent.presses`** (≥ 0, a `muddle` needs it) and **`.pick`** (`ball` or `ring`: the garnish went in on that pick). `drop`, `garnish`, `muddle` and `blend` need a vessel; `drop` and `garnish` an ingredient. **`Drink.dropped`**: the pieces dropped in, in order; consumed like garnishes.
 - `Vessel.pieces` and `.pressed` (systems/pouring.py): the pieces in a vessel and the presses on them; the blender is a vessel (2 L). `dilute(vessel, how, active_ms)` takes the technique.
 
+T039 additions (D041):
+- **`RecipeIngredient.top`** (default false) and **`Technique.top`**: an ingredient poured last, into the glass; a recipe has a `top` step exactly when it has a top ingredient, and not only tops. A second `add_ice` step is the glass's own ice. `top` is a recipe step only, never a recorded event.
+
 T023 additions (D034):
 - **`Fact`** (`fact_id`, `text`: ko/en): `CharacterProfile.stable_facts` and `.private_facts` are lists of facts, their IDs unique per guest (`CharacterProfile.facts` maps them); `initial_revealed_facts` is gone. **`ScriptLine`**: a `VisitScript.before_serving` / `after_serving` line (ko/en) with `reveals`, the IDs of the guest's facts it tells; checked at startup against the guest's facts.
 - **`Line`** (speaker `you` or `guest`, text) moved to domain/encounter.py. **`VisitRecord.lines`** (the conversation, both sides, in the save's language), **`.facts`** (fact IDs told, in order) and **`.told`** (the `Preferences` the order told). `Visit.facts`: the fact IDs told so far.
@@ -98,4 +101,4 @@ T011 baseline (B013):
 Save at shift boundaries and safe encounter checkpoints. Do not serialize threads, sockets, pending futures or API keys. Persist an interrupted request marker and restart safely without double charging game currency or replaying actions. Completing a visit and paying rewards must be one atomic, idempotent transaction keyed by encounter_id.
 
 ## Catalogue import
-Normalize units, retain source/variant, validate duplicates, missing ingredients and supported methods. Emit an import report; no silent acceptance of broken rows. Keep the input source outside production content until reviewed. One supported recipe can have multiple authored variants; choose the house version explicitly.
+Normalize units, retain source/variant, validate duplicates, missing ingredients and supported methods. Emit an import report; no silent acceptance of broken rows. Keep the input source outside production content until reviewed. One supported recipe can have multiple authored variants; choose the house version explicitly. The importer is tools/import_catalogue.py (its docstring lists the columns): tools/import/recipes.csv in, tools/import/report.md out, and with `--write` content/catalog/recipes_imported.json.

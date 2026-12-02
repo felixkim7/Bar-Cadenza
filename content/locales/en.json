@@ -297,6 +297,7 @@
   "book.step.muddle": "Muddle {muddled} in the {vessel}.",
   "book.step.blend": "Blend with the ice until smooth.",
   "book.step.pour_out": "Pour into the {glass}.",
+  "book.step.top": "Top with {topped} in the {glass}.",
   "book.muddled_row": "{n} · muddled",
   "eval.blended_instead": "Blended, but this drink isn't blended",
   "eval.not_blended": "Not blended with ice",

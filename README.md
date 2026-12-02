@@ -23,7 +23,7 @@ Version 1.0 / 2026-11-26. A development handoff for the complete narrative barte
 Windows; pygame-ce; Korean/English chosen for a new game; free typing; continuous time; a large data-driven cocktail catalogue; a broad cast; conversations before/during/after preparation; conversation-sensitive results; progression and unlocks; one AI provider initially; personal/course use first.
 
 ## What remains open
-Submission requirements (deadline is 2026-12-01, D020), first AI provider/model/budget, final content counts, detailed score/economy tuning, runtime portrait generation commitment, and final asset dimensions/colors. See [DECISIONS.md](docs/DECISIONS.md). These do not block offline foundational work.
+Submission requirements (deadline is 2026-12-02, D041), first AI provider/model/budget, detailed score/economy tuning, runtime portrait generation commitment, and final asset dimensions/colors. See [DECISIONS.md](docs/DECISIONS.md). These do not block offline foundational work.
 
 ## Map
 | Area | Location |

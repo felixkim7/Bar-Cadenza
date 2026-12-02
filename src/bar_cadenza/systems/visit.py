@@ -93,7 +93,7 @@ from bar_cadenza.systems.stirring import Stir
 
 NS_PER_MS = 1_000_000
 REPLY_DELAY_NS = 1_500 * NS_PER_MS
-LEVEL = 1  # ponytail: fixed until levels exist (T032); recipes above it stay locked
+LEVEL = 99  # ponytail: every recipe unlocked until levels exist (T032, deferred: D041)
 STIRRED_IN = ("mixing_glass", "glass")  # the spoon goes into these
 STRAINED_FROM = ("shaker", "mixing_glass", "blender")  # poured into the glass (D031, T017C)
 MUDDLED_IN = ("shaker", "mixing_glass", "glass")  # the muddler goes into these (T017C)

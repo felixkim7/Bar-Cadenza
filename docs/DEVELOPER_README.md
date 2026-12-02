@@ -1,6 +1,6 @@
 # Developer information
 
-Moved from the repository's README.md on 2026-12-02, when that became the guide to playing and sharing the game. Paths in the text are from the repository root.
+Moved from the repository's README.md on 2026-12-02, when that became the guide to playing the game. Paths in the text are from the repository root.
 
 ## Run from source
 Windows, Python 3.14 and [uv](https://docs.astral.sh/uv/) (docs/SETUP_WINDOWS.md):

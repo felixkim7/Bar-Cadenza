@@ -45,7 +45,13 @@ recipe the guest settles on is pinned to the card if no drink is started (the or
 recommendation for scoring); and they leave only once the drink is finished (B021). The
 greeting, the reaction to the drink, nudges, discard remarks and the farewell stay scripted;
 a reply that fails is answered by the script's next line.
+
+Returning guests (T028): a guest met before plays their next script (`script_for_shift`),
+greets by how the last visit went and, if its drink pleased them, orders it again by name.
+What they told before counts as told (`known`), so it is not told again.
 """
+
+from collections.abc import Sequence
 
 from bar_cadenza.ai.dialogue import DialogueReply
 from bar_cadenza.domain.catalogue import (
@@ -98,10 +104,19 @@ ON_A_PICK = 3  # garnishes skewered on one pick, at most
 SIPS = 8  # the served glass empties a sip at a time (T022)
 
 
-def script_for_shift(catalogue: Catalogue, shift: int) -> VisitScript:
-    """Guests take turns by shift. With one script, that guest comes every night."""
-    scripts = sorted(catalogue.visits.values(), key=lambda v: v.visit_id)
-    return scripts[(shift - 1) % len(scripts)]
+def script_for_shift(
+    catalogue: Catalogue, shift: int, visits: Sequence[VisitRecord] = ()
+) -> VisitScript:
+    """Guests take turns by shift, in the order of their first visits' IDs (with one guest,
+    they come every night). A guest met before in `visits` (the save's) plays their next
+    script, and the last one again once those run out (T028)."""
+    firsts = sorted(
+        (v for v in catalogue.visits.values() if v.visit == 1), key=lambda v: v.visit_id
+    )
+    guest = firsts[(shift - 1) % len(firsts)].character_id
+    met = sum(v.character_id == guest and v.shift < shift for v in visits)
+    own = [v for v in catalogue.visits.values() if v.character_id == guest and v.visit <= met + 1]
+    return max(own, key=lambda v: v.visit)
 
 
 def encounter_id(shift: int, character_id: str) -> str:
@@ -119,25 +134,32 @@ class Visit:
         shift: int,
         language: Language,
         now_ns: int = 0,
+        earlier: Sequence[VisitRecord] = (),
     ) -> None:
+        """`earlier`: this guest's finished visits in the save, oldest first (T028)."""
         self.catalogue, self.script, self.shift, self.language = catalogue, script, shift, language
         self.guest = catalogue.characters[script.character_id]
         self.encounter = Encounter(encounter_id(shift, self.guest.character_id))
         self.available = [r for r, d in catalogue.recipes.items() if d.unlock_level <= LEVEL]
         eid = self.encounter.encounter_id
-        kind = "recommendation" if script.recipe_id is None else "named"
+        last = earlier[-1] if earlier else None
+        pleased = last is not None and last.outcome is Outcome.PLEASED
+        again = last.recipe_id if pleased and last.recipe_id in self.available else None
+        recipe_id = again if script.greeting and again else script.recipe_id
         self.order = Order(
             order_id=f"{eid}-o1",
             encounter_id=eid,
-            kind=kind,
-            recipe_id=script.recipe_id,
+            kind="recommendation" if recipe_id is None else "named",
+            recipe_id=recipe_id,
             revealed=script.revealed,
-            adjustments=script.adjustments,
+            adjustments=script.adjustments if recipe_id == script.recipe_id else (),
         )
         self.order.check(catalogue, self.available)
-        self.recipe_id = script.recipe_id or self.available[0]
+        self.recipe_id = recipe_id or self.available[0]
         self.lines: list[Line] = []
-        self.facts: list[str] = []  # the guest's fact IDs told so far (T023)
+        # what the guest told in earlier visits (T028): known, never told again
+        self.known = tuple(dict.fromkeys(f for v in earlier for f in v.facts))
+        self.facts: list[str] = []  # the guest's fact IDs told so far in this visit (T023)
         self.fact_lines: dict[str, int] = {}  # each told fact's line, its evidence (T027)
         self.mode = "offline"  # who answered: "live" or "mock" once an AI reply is applied
         self.seen = 0  # lines shown to the player so far (T021)
@@ -170,8 +192,10 @@ class Visit:
         self.target: str | None = None  # the vessel poured into: the pour view is open
         self.pour: Pour | Strain | None = None
         self._clear_counter()
-        # The guest arrives, sits down and orders.
-        self._guest_says(self.guest.opening)
+        # The guest arrives, sits down and orders: a return greets by how the last visit went.
+        greeting = script.greeting
+        opening = (greeting.pleased if pleased else greeting.otherwise) if greeting else None
+        self._guest_says(opening or self.guest.opening)
         self.encounter.read_reply()  # the guest's line is on screen; the player's turn
         self.encounter.move(Phase.ORDERING)
 
@@ -1012,7 +1036,7 @@ class Visit:
         now_ns = self._now if now_ns is None else now_ns
         self.lines.append(Line("guest", text))
         for fact in reveals:
-            if fact not in self.facts:
+            if fact not in self.facts and fact not in self.known:
                 self.facts.append(fact)
                 self.fact_lines[fact] = len(self.lines) - 1
         self._active_ns = now_ns

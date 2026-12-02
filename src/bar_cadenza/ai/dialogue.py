@@ -29,6 +29,8 @@ CONTRACT_VERSION = 1
 RECENT_TURNS = 12  # lines of this visit sent; earlier visits come as the memory summary (T027)
 MAX_TURN = 500  # characters of one line
 MAX_SUMMARY = 2_000  # characters
+MAX_MEMORIES = 12  # remembered items sent with a dialogue request (T028), the newest
+MAX_MEMORY = 200  # characters of one
 MAX_LISTED = 2_000  # recipe or fact IDs in one request
 MAX_UTTERANCE = 600  # characters in one reply
 MAX_REVELATIONS = 2  # facts one reply may tell
@@ -62,6 +64,16 @@ class Turn(Record):
     text: Text = Field(max_length=MAX_TURN)
 
 
+class Remembered(Record):
+    """Something the guest remembers from an earlier visit (T027, T028): what was said (and by
+    whom), a preference, a promise, an open topic, the tastes told or what was served."""
+
+    kind: Text = Field(max_length=20)
+    speaker: Literal["guest", "bartender", "game"]
+    text: Text = Field(max_length=MAX_MEMORY)
+    confirmed: bool  # False: the summary's reading of the talk, an impression
+
+
 class DrinkSnapshot(Record):
     stage: Literal["not_started", "in_progress", "served"]
     poured_ml: dict[ID, int] = {}  # ingredient ID -> ml that went into the drink
@@ -82,7 +94,9 @@ class DialogueRequest(Record):
     content_version: int = Field(ge=1)
     recent_turns: tuple[Turn, ...] = Field(max_length=RECENT_TURNS)
     memory_summary: str = Field(default="", max_length=MAX_SUMMARY)  # earlier visits (T027)
-    told_facts: tuple[ID, ...] = Field(default=(), max_length=MAX_LISTED)
+    memories: tuple[Remembered, ...] = Field(default=(), max_length=MAX_MEMORIES)  # T028
+    visit_id: ID | None = None  # the script this visit plays (T028); None: the first visit
+    told_facts: tuple[ID, ...] = Field(default=(), max_length=MAX_LISTED)  # earlier visits too
     told_tastes: Preferences = Preferences()  # what the bartender has learned
     order_recipe_id: ID | None = None  # the recipe the guest named; None: a recommendation
     available_recipe_ids: tuple[ID, ...] = Field(max_length=MAX_LISTED)  # unlocked, in stock
@@ -124,7 +138,9 @@ class DialogueContext(Record):
     facts: tuple[GuestFact, ...]  # only those the guest may tell now, most relevant first
     told_tastes: Preferences
     order: str | None  # the recipe the guest named; None: they asked for a recommendation
+    visit_number: int  # the guest's nth visit, this one included (T028)
     memory_summary: str
+    memories: tuple[Remembered, ...]
     recent_turns: tuple[Turn, ...]
     candidate_recipes: tuple[Candidate, ...]
     drink: DrinkSnapshot

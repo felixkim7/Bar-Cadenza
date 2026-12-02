@@ -28,6 +28,7 @@ from bar_cadenza.ai.dialogue import DialogueReply, ErrorCode, GuestFact
 from bar_cadenza.ai.server import assemble, eligible_facts, render
 from bar_cadenza.domain.catalogue import Fact, Localized
 from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
+from bar_cadenza.domain.memory import MemoryItem
 from bar_cadenza.systems.recipe_book import fold
 from bar_cadenza.systems.visit import Visit, script_for_shift
 
@@ -677,3 +678,48 @@ def test_live_summary_in_korean_and_english(catalogue):
         answer = post(api, request, path="/v1/memory/summarize")
         assert answer.status_code == 200, answer.json()
         print(lang, accept_summary((200, answer.content), request).model_dump_json())
+
+
+# --- returning guests (T028) ---
+RETURN = {  # what Margot remembers of her first visit, and the bartender's welcome
+    "en": (
+        "Margot, a call-center team lead who sews her own dresses, came in after a double shift"
+        " and wondered aloud about opening a small dress studio.",
+        "The bartender promised to make her something new next time.",
+        "Welcome back! How did the studio idea go?",
+    ),
+    "ko": (
+        "콜센터 팀장이자 드레스를 직접 짓는 마고가 연장 근무 후 들러, 작은 드레스 작업실을 열까"
+        " 고민 중이라고 이야기했다.",
+        "바텐더가 다음에는 새로운 걸 만들어 주겠다고 약속했다.",
+        "다시 오셨네요! 작업실 생각은 어떻게 됐어요?",
+    ),
+}
+
+
+def return_request(catalogue, lang):
+    summary, promise, said = RETURN[lang]
+    told = ("margot_team_lead", "margot_sews", "margot_studio")
+    earlier = VisitRecord(
+        "shift1-margot_hale", 1, "margot_hale", "bees_knees", Outcome.PLEASED, (), told
+    )
+    visit = Visit(catalogue, catalogue.visits["margot_hale_return"], 3, lang, earlier=[earlier])
+    visit.say(said, 0, scripted=False)
+    eid = earlier.encounter_id
+    item = MemoryItem(
+        f"{eid}:ai:0", "margot_hale", eid, "promise", "bartender", promise, (f"{eid}#5",)
+    )
+    return build_request(visit, 0, uuid.uuid4().hex, memory=(summary, [item]))
+
+
+@paid
+def test_live_return_visit_in_korean_and_english(catalogue):
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_BUDGET_USD="0.2")
+    env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
+    api = TestClient(create_app(env))
+    for lang in ("en", "ko"):
+        request = return_request(catalogue, lang)
+        answer = post(api, request)
+        assert answer.status_code == 200, answer.json()
+        assert answer.json()["prompt_version"] == "customer_dialogue_v2"
+        print(lang, accept((200, answer.content), request, catalogue).model_dump_json())

@@ -35,7 +35,7 @@ from bar_cadenza.domain.catalogue import Catalogue, Expression, Fact, Preference
 from bar_cadenza.domain.session import Language
 from bar_cadenza.systems.recipe_book import fold
 
-PROMPT_VERSION = "customer_dialogue_v1"  # prompts/<version>.txt; a change is a new version
+PROMPT_VERSION = "customer_dialogue_v2"  # prompts/<version>.txt; a change is a new version
 MAX_BODY = 64 * 1024  # bytes of one request
 MAX_FACTS = 4  # character records per turn (handoff section 5; tune with fixtures)
 MAX_CANDIDATES = 3  # recipe candidates per turn
@@ -59,16 +59,23 @@ Generate = Callable[[DialogueContext], str]  # the model's reply as JSON text
 
 
 def eligible_facts(
-    catalogue: Catalogue, character_id: str, served: bool, told: Collection[str] = ()
+    catalogue: Catalogue,
+    character_id: str,
+    served: bool,
+    told: Collection[str] = (),
+    visit: int = 1,
 ) -> list[Fact]:
-    """The facts the guest may tell now: stable facts always; a private fact once it is told,
-    or once a line of the guest's scripts at a stage the visit has reached reveals it (before
-    serving from the start, after serving once served).
-    ponytail: derived from the authored scripts; an explicit condition per fact when generated
-    guests (T034) or returning visits (T028) need one."""
+    """The facts the guest may tell now, on their `visit`th visit: stable facts always; a
+    private fact once it is told, or once a line of the guest's scripts reveals it: an
+    earlier visit's (T028), or this visit's at a stage it has reached (before serving from
+    the start, after serving once served). A later visit's secret never comes up early.
+    ponytail: derived from the authored scripts; an explicit condition per fact when
+    generated guests (T034) need one."""
     guest = catalogue.characters[character_id]
-    scripts = [v for v in catalogue.visits.values() if v.character_id == character_id]
-    stages = [s.before_serving for s in scripts] + [s.after_serving for s in scripts if served]
+    own = [v for v in catalogue.visits.values() if v.character_id == character_id]
+    now = max((s.visit for s in own if s.visit <= visit), default=1)
+    stages = [s.before_serving for s in own if s.visit <= now]
+    stages += [s.after_serving for s in own if s.visit < now or s.visit == now and served]
     opened = {f for lines in stages for line in lines for f in line.reveals} | set(told)
     return [*guest.stable_facts, *(f for f in guest.private_facts if f.fact_id in opened)]
 
@@ -146,6 +153,9 @@ def assemble(
     problems += [f"unknown ingredient {i!r}" for i in named if i not in catalogue.ingredients]
     if guest:
         problems += [f"unknown fact {f!r}" for f in request.told_facts if f not in guest.facts]
+    script = catalogue.visits.get(request.visit_id) if request.visit_id else None
+    if request.visit_id and (script is None or script.character_id != request.character_id):
+        problems.append(f"visit {request.visit_id!r} is not the guest's")
     if problems:
         raise AIError(ErrorCode.INVALID_CONTEXT, "; ".join(problems))
 
@@ -153,7 +163,8 @@ def assemble(
     said = next((t.text for t in reversed(request.recent_turns) if t.speaker == "bartender"), "")
     told = set(request.told_facts)
     served = request.drink.stage == "served"
-    eligible = eligible_facts(catalogue, guest.character_id, served, told)
+    visit = script.visit if script else 1
+    eligible = eligible_facts(catalogue, guest.character_id, served, told, visit)
     pool = [
         GuestFact(fact_id=f.fact_id, text=getattr(f.text, lang), told=f.fact_id in told)
         for f in eligible
@@ -177,7 +188,9 @@ def assemble(
         facts=tuple(facts.values()),
         told_tastes=tastes,
         order=getattr(catalogue.recipes[order].name, lang) if order else None,
+        visit_number=visit,
         memory_summary=request.memory_summary,
+        memories=request.memories,
         recent_turns=request.recent_turns,
         candidate_recipes=tuple(
             Candidate(

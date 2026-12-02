@@ -61,7 +61,7 @@ def test_a_fact_is_known_only_once_a_line_has_told_it(catalogue):
 
 def test_a_fact_no_line_tells_never_shows(catalogue):
     """Even with every line of every visit said, each guest's journal holds exactly what
-    those lines reveal: Theo's private story is never told."""
+    those lines reveal (since T028 Theo's private story is told on his return)."""
     records = []
     for script in catalogue.visits.values():
         lines = (*script.before_serving, *script.after_serving)
@@ -77,7 +77,7 @@ def test_a_fact_no_line_tells_never_shows(catalogue):
             )
         )
     shown = {g.character_id: {f.fact_id for f in g.facts} for g in journal(catalogue, records)}
-    assert "theo_business_school" not in shown["theo_park"]
+    assert "theo_business_school" in shown["theo_park"]  # his return's line tells it
     assert "margot_studio" in shown["margot_hale"]  # private, but told after serving
     for cid, profile in catalogue.characters.items():
         assert shown[cid] <= set(profile.facts)

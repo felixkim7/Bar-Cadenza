@@ -37,6 +37,7 @@ from bar_cadenza.app.clock import NS_PER_S, SimClock
 from bar_cadenza.app.paths import CONTENT_DIRS, content_files, resource_root, user_data_dir
 from bar_cadenza.domain.catalogue import Catalogue, ContentError, build_catalogue
 from bar_cadenza.domain.encounter import VisitRecord
+from bar_cadenza.domain.memory import MemoryItem, remember
 from bar_cadenza.domain.session import LANGUAGES, Language, Session
 from bar_cadenza.persistence.saves import (
     SaveError,
@@ -221,6 +222,19 @@ class App:
         notice = self.save_game(self.session, visit)
         self.summarize()
         return notice
+
+    def memory_of(self, character_id: str) -> tuple[str, list[MemoryItem]]:
+        """The guest's memory in the save (T027, T028): their summary and their items, the
+        game's own included; only the game's own if the save's cannot be read."""
+        summaries, stored = {}, []
+        if self.save_path is not None:
+            try:
+                summaries, stored = load_memory(self.save_path)
+            except SaveError as exc:
+                log.warning("cannot read the memory: %s", exc)
+        language = self.session.language
+        items = remember(character_id, self.visits, stored, self.catalogue, language)
+        return summaries.get(character_id, ""), items
 
     def summarize(self) -> None:
         """Send the summaries the save has to make (T027), each guest's oldest, in the

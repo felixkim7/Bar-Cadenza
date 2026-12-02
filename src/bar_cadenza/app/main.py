@@ -82,6 +82,14 @@ STALL_EVENTS = {pygame.WINDOWMOVED, pygame.WINDOWSIZECHANGED}
 REFUSED = {"INVALID_RESPONSE", "INVALID_CONTEXT"}
 
 
+# The packaged game has no .env: it plays live at this public address once a playtest code is
+# pasted, and by the guests' scripts until then (T046). Never a token here.
+RELEASE_SETTINGS = {
+    "BAR_CADENZA_AI_MODE": "live",
+    "BAR_CADENZA_AI_URL": "https://bar-cadenza-ai.onrender.com",
+}
+
+
 class StartupError(Exception):
     """A required resource is missing or unreadable; the message names it."""
 
@@ -401,6 +409,15 @@ def _report_startup_error(message: str) -> None:
         pass
 
 
+def load_settings(root: Path) -> None:
+    """The developer's .env (never bundled), and in the packaged game RELEASE_SETTINGS; a
+    variable already set wins."""
+    load_dotenv(root / ".env")
+    if getattr(sys, "frozen", False):
+        for name, value in RELEASE_SETTINGS.items():
+            os.environ.setdefault(name, value)
+
+
 def run(max_seconds: float | None = None) -> int:
     root = resource_root()
     try:
@@ -419,7 +436,7 @@ def run(max_seconds: float | None = None) -> int:
         screen = open_window(strings["en"]["app.title"])
         pygame.key.set_repeat(500, 33)  # held keys repeat like Windows (D021)
         app = App(screen, strings, root, manifest, catalogue, user_data_dir() / "saves")
-        load_dotenv(root / ".env")  # the developer's settings; never bundled (.gitignore)
+        load_settings(root)
         app.connect()
         for asset in manifest.assets:  # load and scale once, before the clock starts
             app.assets.image(asset.asset_id)

@@ -43,11 +43,10 @@ Test 100/125/150% DPI where available, resize/fullscreen if supported, Korean IM
 Tool: PyInstaller 6.22.3 (dev dependency, `pyinstaller>=6.16,<7` in pyproject.toml, locked in uv.lock). One-folder build, windowed (no console). pygame-ce ships its own PyInstaller hook for the SDL DLLs.
 ```powershell
 uv sync --locked
-uv run pyinstaller --noconfirm --clean tools/package_probe.spec
-.\dist\BarCadenzaProbe\BarCadenzaProbe.exe --seconds 4
-Get-Content "$env:LOCALAPPDATA\BarCadenza\package_probe.txt"
+uv run pyinstaller --noconfirm --clean tools/bar_cadenza.spec
+.\dist\BarCadenza\BarCadenza.exe --seconds 4
 ```
-- Output: `dist/BarCadenzaProbe/` (≈39 MB; `build/` and `dist/` are gitignored). Ship the whole folder, not just the .exe.
+- Output: `dist/BarCadenza/` (273 MB; `build/` and `dist/` are gitignored). Ship the whole folder, not just the .exe.
 - Resources: code finds bundled files with `bar_cadenza.app.paths.resource_root()` (the bundle's `_internal/` when frozen, else the repo root; never the cwd). Only folders listed in the spec's `datas` are bundled; add new asset/content folders there.
 - User data: `bar_cadenza.app.paths.user_data_dir()` → `%LOCALAPPDATA%\BarCadenza` (via platformdirs).
-- The probe is a feasibility build (the T003 text window), not the game. The final game spec replaces it in T046.
+- T046's game spec replaced T005's probe (B029). Copying `.env` beside the bundled files is never needed: the packaged game has its own defaults.

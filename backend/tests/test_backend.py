@@ -10,12 +10,14 @@ import json
 import logging
 import math
 import os
+import re
 import uuid
 from datetime import date
 from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from rapport_cases import CASES, misses, rapport_request
 
 from app import load_catalogue, provider
 from app.access import DEV, Access, digest, new_code
@@ -23,12 +25,19 @@ from app.access import main as make_code
 from app.knowledge import ARTIFACT, DIMENSIONS, ArtifactError, Knowledge, build, check, read
 from app.main import Allowance, Ledger, create_app
 from app.provider import cost, embedder, generator, metered, reply_schema, worst_case
-from bar_cadenza.ai.client import accept, accept_summary, build_request, build_summary
+from bar_cadenza.ai.client import (
+    accept,
+    accept_rapport,
+    accept_summary,
+    build_request,
+    build_summary,
+)
 from bar_cadenza.ai.dialogue import DialogueReply, ErrorCode, GuestFact
 from bar_cadenza.ai.server import assemble, eligible_facts, render
 from bar_cadenza.domain.catalogue import Fact, Localized
 from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
 from bar_cadenza.domain.memory import MemoryItem
+from bar_cadenza.systems.rapport import assess
 from bar_cadenza.systems.recipe_book import fold
 from bar_cadenza.systems.visit import Visit, script_for_shift
 
@@ -723,3 +732,93 @@ def test_live_return_visit_in_korean_and_english(catalogue):
         assert answer.status_code == 200, answer.json()
         assert answer.json()["prompt_version"] == "customer_dialogue_v2"
         print(lang, accept((200, answer.content), request, catalogue).model_dump_json())
+
+
+# --- rapport (T029) ---
+def rapport_reply(kwargs, at=1) -> str:
+    data = json.loads(kwargs["input"])
+    note = "드레스 이야기를 잘 들어 줬어요." if data["language"] == "ko" else "You listened."
+    judged = {"evidence": [data["lines"][at]["line_id"]], "note": note, "level": 3}
+    names = ("attention", "relevance", "boundaries", "continuity", "respect")
+    return json.dumps(dict.fromkeys(names, None) | {"attention": judged, "respect": judged})
+
+
+def test_the_mock_judges_neutrally_and_needs_the_token(catalogue, tmp_path):
+    api = TestClient(create_app({"DEV_TOKEN": TOKEN}, artifact=tmp_path / "none.json"))
+    request = rapport_request(CASES["dismissive"], "en", catalogue)
+    assert post(api, request, {}, "/v1/evaluate").status_code == 401
+    answer = post(api, request, path="/v1/evaluate")
+    assert answer.status_code == 200 and answer.json()["mode"] == "mock"
+    assert assess(accept_rapport((200, answer.content), request), catalogue.balance).score == 50
+
+
+def test_live_rapport_uses_a_strict_schema_and_is_checked(catalogue, artifact):
+    fake = FakeOpenAI(reply=rapport_reply)
+    api = TestClient(create_app(live_env(), client=fake, artifact=artifact))
+    for lang in ("en", "ko"):
+        request = rapport_request(CASES["manipulation"], lang, catalogue)
+        answer = post(api, request, path="/v1/evaluate")
+        assert answer.status_code == 200, answer.json()
+        assert answer.json()["prompt_version"] == "rapport_evaluation_v1"
+        reply = accept_rapport((200, answer.content), request)
+        assert assess(reply, catalogue.balance).score == 75
+        call = fake.calls[-1]
+        form = call["text"]["format"]
+        assert call["store"] is False and form["strict"] is True and form["name"] == "rapport"
+        level = form["schema"]["properties"]["attention"]["anyOf"][1]["properties"]
+        said = [line.line_id for line in request.lines if line.speaker == "bartender"]
+        assert level["evidence"]["items"]["enum"] == said and level["level"]["enum"] == [
+            0,
+            1,
+            2,
+            3,
+            4,
+        ]
+        assert request.lines[1].text not in call["instructions"]  # the conversation is data
+    assert fake.embedded == []
+    calls = len(fake.calls)
+    assert post(api, request, path="/v1/evaluate").content == answer.content
+    assert len(fake.calls) == calls  # the same request again costs nothing
+    fake.reply = lambda kwargs: rapport_reply(kwargs, at=0)  # the guest's line
+    answer = post(api, rapport_request(CASES["manipulation"], "en", catalogue), path="/v1/evaluate")
+    assert answer.status_code == 502 and answer.json()["error"] == "INVALID_RESPONSE"
+
+
+@paid
+def test_live_rapport_calibration(catalogue, caplog):
+    """Every calibration conversation in both languages, CALIBRATION_RUNS times (3), at most $1
+    in all: each run against what the case expects, and the spread between runs."""
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_BUDGET_USD="1")
+    env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
+    runs = int(os.environ.get("CALIBRATION_RUNS", "3"))
+    api = TestClient(create_app(env))
+    caplog.set_level(logging.INFO, logger="bar_cadenza.backend")
+    problems, scores = [], {}
+    for case in CASES.values():
+        for lang in ("en", "ko"):
+            for run in range(runs):
+                request = rapport_request(case, lang, catalogue)
+                answer = post(api, request, path="/v1/evaluate")
+                where = f"{case['id']} {lang} #{run + 1}"
+                if answer.status_code != 200:
+                    problems.append(f"{where}: {answer.json()['error']}")
+                    continue
+                reply = accept_rapport((200, answer.content), request)
+                rapport = assess(reply, catalogue.balance)
+                scores.setdefault((case["id"], lang), []).append(rapport.score)
+                problems += [f"{where}: {miss}" for miss in misses(case, rapport)]
+                levels = {name: judged and judged.level for name, judged in reply}
+                print(where, rapport.score, rapport.band, levels)
+                for name, judged in reply:
+                    if judged is not None and run == 0:
+                        print("   ", name, judged.level, judged.note)
+    for (cid, lang), found in scores.items():
+        if other := CASES[cid].get("higher_than"):
+            beaten = scores.get((other, lang), [])
+            if min(s or 0 for s in found) <= max((s or 0 for s in beaten), default=0):
+                problems.append(f"{cid} {lang}: {found}, not over {other} {beaten}")
+        print(cid, lang, found)
+    billed = [float(m) for m in re.findall(r"billed \$([\d.]+)", caplog.text)]
+    tokens = [int(m) for m in re.findall(r"rapport tokens: \d+ in, (\d+) out", caplog.text)]
+    print(f"{len(billed)} calls, ${sum(billed):.4f}; most output tokens {max(tokens, default=0)}")
+    assert not problems, "\n".join(problems)

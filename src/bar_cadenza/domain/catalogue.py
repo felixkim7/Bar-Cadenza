@@ -291,7 +291,8 @@ class VisitScript(Record):
 
 class Balance(Record):
     """Tolerances and point costs of the drink evaluation (T019, systems/evaluation.py),
-    how long a guest waits for a reply (T021) and when they leave (T022). Provisional until calibrated (O009).
+    how long a guest waits for a reply (T021), when they leave (T022) and how the rapport is
+    scored (T029). Provisional until calibrated (O009).
     Volumes in µl; costs in points off 100; a cost "per" something is capped at its
     `_max`."""
 
@@ -342,7 +343,24 @@ class Balance(Record):
     closing_pause_ms: int = Field(ge=0)
     closing_exchanges: int = Field(ge=1)
     max_unprompted: int = Field(ge=0)  # nudges and discard remarks in one visit
+    # rapport (T029, systems/rapport.py): each dimension's weight; fewer dimensions judged than
+    # `rapport_min_judged` is not judged; under `rapport_low` a low tip, from `rapport_high` a
+    # high one, between them a neutral one
+    rapport_attention: int = Field(gt=0)
+    rapport_relevance: int = Field(gt=0)
+    rapport_boundaries: int = Field(gt=0)
+    rapport_continuity: int = Field(gt=0)
+    rapport_respect: int = Field(gt=0)
+    rapport_min_judged: int = Field(ge=1, le=5)
+    rapport_low: int = Field(ge=0, le=100)
+    rapport_high: int = Field(ge=0, le=100)
     provenance: Text
+
+    @model_validator(mode="after")
+    def _bands(self) -> "Balance":
+        if self.rapport_low > self.rapport_high:
+            raise ValueError("rapport_low is over rapport_high")
+        return self
 
 
 class ContentFile(Record):

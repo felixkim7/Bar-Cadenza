@@ -35,7 +35,7 @@ All implementation requirements initially **not_verified**. R032/R033 include ex
 | R029 | Settings/readability | Window scaling, text readability, keyboard focus and feedback work at tested Windows DPI. | T007, T009, T043 | not_verified |
 | R030 | Credential/usage boundary | No keys in repository/build; bounded request usage with explicit budget before live calls. | T024, T025, T026, T045 | not_verified |
 | R031 | Windows release | Build runs outside source cwd with resources and an offline demonstration. | T005, T046 | not_verified |
-| R032 | Generated profiles — planned, decision-gated | If O005 accepted: validate, persist and schedule a new profile without blocking current play. | T034, T036 | not_verified |
+| R032 | Generated profiles — planned, decision-gated | O005 accepted (D043): validate, persist and schedule a new profile without blocking current play. | T034, T036 | not_verified |
 | R033 | Portrait strategy — decision-gated | Select prepared/modular/runtime strategy; never require synchronous generation on arrival. | T035, T036 | not_verified |
 | R034 | Suggested replies — later phase | Optional localized suggestions preserve free typing and remain player-editable/selectable. | T038 | not_verified |
 | R035 | Content provenance | Import reports record sources/variants and reject invalid references; asset licenses tracked. | T008, T010, T012, T039, T040, T041, T042 | not_verified |

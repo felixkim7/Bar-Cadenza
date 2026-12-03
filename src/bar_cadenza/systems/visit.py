@@ -161,6 +161,7 @@ class Visit:
         self.known = tuple(dict.fromkeys(f for v in earlier for f in v.facts))
         self.facts: list[str] = []  # the guest's fact IDs told so far in this visit (T023)
         self.fact_lines: dict[str, int] = {}  # each told fact's line, its evidence (T027)
+        self.busy_lines: list[int] = []  # the player's, said while making the drink (T029)
         self.mode = "offline"  # who answered: "live" or "mock" once an AI reply is applied
         self.seen = 0  # lines shown to the player so far (T021)
         self._now = now_ns  # the last update
@@ -299,7 +300,10 @@ class Visit:
         `answer` instead (T025)."""
         revision = self.encounter.send_player_turn()
         self.lines.append(Line("you", text))
-        if turn := self.open_turn:  # answered: the guest's wait is over
+        turn = self.open_turn
+        if self.busy or self.drink and not self.served or turn and turn.busy_ns:
+            self.busy_lines.append(len(self.lines) - 1)
+        if turn:  # answered: the guest's wait is over
             turn.answered_ns = now_ns
             turn.started_ns = now_ns if turn.started_ns is None else turn.started_ns
         self._reply_due = (now_ns + REPLY_DELAY_NS, revision) if scripted else None

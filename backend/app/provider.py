@@ -23,6 +23,16 @@ from bar_cadenza.ai.memory import (
     SummaryRequest,
     render_summary,
 )
+from bar_cadenza.ai.rapport import (
+    DIMENSIONS as RUBRIC,
+)
+from bar_cadenza.ai.rapport import (
+    MAX_LEVEL,
+    RapportContext,
+    RapportRequest,
+    bartender_lines,
+    render_rapport,
+)
 from bar_cadenza.ai.server import Generate, render
 
 log = logging.getLogger("bar_cadenza.backend")
@@ -137,6 +147,33 @@ def summary_schema(request: SummaryRequest) -> dict:
     }
 
 
+def rapport_schema(request: RapportRequest) -> dict:
+    """The judgement's JSON schema (T029): each dimension null or a level from 0 to MAX_LEVEL
+    with its evidence, only the bartender's lines."""
+    judged = {
+        "evidence": {
+            "type": "array",
+            "items": {"type": "string", "enum": bartender_lines(request)},
+            "minItems": 1,
+            "maxItems": MAX_EVIDENCE,
+        },
+        "note": {"type": "string"},
+        "level": {"type": "integer", "enum": list(range(MAX_LEVEL + 1))},
+    }
+    level = {
+        "type": "object",
+        "properties": judged,
+        "required": list(judged),
+        "additionalProperties": False,
+    }
+    return {
+        "type": "object",
+        "properties": {name: {"anyOf": [{"type": "null"}, level]} for name in RUBRIC},
+        "required": list(RUBRIC),
+        "additionalProperties": False,
+    }
+
+
 def _ask(client, model, effort, max_output_tokens, what, rendered, schema) -> str:
     """One strict structured call; its cost is billed to this thread's meter."""
     instructions, data = rendered
@@ -182,6 +219,16 @@ def summarizer(client, model: str, effort: str, max_output_tokens: int):
         return _ask(client, model, effort, max_output_tokens, "memory_update", rendered, schema)
 
     return summarize
+
+
+def judge(client, model: str, effort: str, max_output_tokens: int):
+    """The rapport's `generate(request, context)` for `ai.rapport.handle_rapport` (T029)."""
+
+    def evaluate(request: RapportRequest, context: RapportContext) -> str:
+        rendered, schema = render_rapport(context), rapport_schema(request)
+        return _ask(client, model, effort, max_output_tokens, "rapport", rendered, schema)
+
+    return evaluate
 
 
 def embedder(client, model: str) -> Embed:

@@ -11,7 +11,9 @@ only reads into the talk is marked unconfirmed (an inference). Both sides check 
 (`check_summary`); the backend stores nothing.
 """
 
-from typing import Literal
+from collections.abc import Callable
+from functools import partial
+from typing import Literal, NamedTuple
 
 from pydantic import Field
 
@@ -160,42 +162,61 @@ def render_summary(context: SummaryContext) -> tuple[str, str]:
     return instructions, context.model_dump_json()
 
 
-def handle_summary(
-    body: bytes, catalogue: Catalogue, content_version: int, generate, mode: str
+class Call(NamedTuple):
+    """A call about a finished visit: the summary here, the rapport in ai/rapport.py."""
+
+    request: type[Record]
+    assemble: Callable  # (request, catalogue) -> what the model gets; AIError if it may not
+    reply: type[Record]
+    check: Callable  # (reply, request); AIError if it may not be used
+    response: type[Record]
+    prompt_version: str
+
+
+SUMMARY = Call(
+    SummaryRequest, assemble_summary, SummaryReply, check_summary, SummaryResponse, PROMPT_VERSION
+)
+
+
+def handle_call(
+    call: Call, body: bytes, catalogue: Catalogue, content_version: int, generate, mode: str
 ) -> tuple[int, bytes]:
-    """POST /v1/memory/summarize: (HTTP status, JSON body). `generate(request, context)`
+    """The backend's answer to `call`: (HTTP status, JSON body). `generate(request, context)`
     gives the model's reply as JSON text. Errors carry a code only."""
     request_id = None
     try:
         if len(body) > MAX_BODY:
             raise AIError(ErrorCode.INVALID_CONTEXT, f"over {MAX_BODY} bytes")
-        request = parse(SummaryRequest, body, ErrorCode.INVALID_CONTEXT)
+        request = parse(call.request, body, ErrorCode.INVALID_CONTEXT)
         request_id = request.request_id
         if request.content_version != content_version:
             raise AIError(ErrorCode.CONTENT_VERSION_MISMATCH)
-        context = assemble_summary(request, catalogue)
+        context = call.assemble(request, catalogue)
         try:
             raw = generate(request, context)
         except AIError:
             raise
-        except Exception as exc:  # a provider failure is a code, never a summary
+        except Exception as exc:  # a provider failure is a code, never a result
             raise AIError(ErrorCode.PROVIDER_UNAVAILABLE, type(exc).__name__) from None
-        reply = parse(SummaryReply, raw, ErrorCode.INVALID_RESPONSE)
-        check_summary(reply, request)
+        reply = parse(call.reply, raw, ErrorCode.INVALID_RESPONSE)
+        call.check(reply, request)
     except AIError as error:
         answer = ErrorResponse(error=error.code, request_id=request_id)
         return STATUS[error.code], answer.model_dump_json().encode()
-    response = SummaryResponse(
+    response = call.response(
         request_id=request.request_id,
         save_id=request.save_id,
         character_id=request.character_id,
         encounter_id=request.encounter_id,
         content_version=request.content_version,
-        prompt_version=PROMPT_VERSION,
+        prompt_version=call.prompt_version,
         mode=mode,
         reply=reply,
     )
     return 200, response.model_dump_json().encode()
+
+
+handle_summary = partial(handle_call, SUMMARY)  # POST /v1/memory/summarize
 
 
 def mock_summary(request: SummaryRequest, context: SummaryContext) -> SummaryReply:
@@ -224,16 +245,18 @@ def mock_summary(request: SummaryRequest, context: SummaryContext) -> SummaryRep
     return SummaryReply(summary=summary[:MAX_SUMMARY_TEXT], memories=memories)
 
 
-def mock_summaries(catalogue: Catalogue, content_version: int = CONTENT_VERSION):
-    """A `client.Post`: the backend's summary route, in-process, with `mock_summary`."""
+def mock_call(call: Call, mock: Callable, catalogue: Catalogue, content_version: int):
+    """A `client.Post`: `call`'s route, in-process, answered by `mock(request, context)`."""
+
+    def generate(request, context) -> str:
+        return mock(request, context).model_dump_json()
 
     def post(body: bytes) -> tuple[int, bytes]:
-        return handle_summary(
-            body,
-            catalogue,
-            content_version,
-            lambda request, context: mock_summary(request, context).model_dump_json(),
-            "mock",
-        )
+        return handle_call(call, body, catalogue, content_version, generate, "mock")
 
     return post
+
+
+def mock_summaries(catalogue: Catalogue, content_version: int = CONTENT_VERSION):
+    """A `client.Post`: the backend's summary route, in-process, with `mock_summary`."""
+    return mock_call(SUMMARY, mock_summary, catalogue, content_version)

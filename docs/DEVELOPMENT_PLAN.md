@@ -1,6 +1,6 @@
 # Phased development plan
 
-Goal: complete the game by the deadline, 2026-12-02 (D041; was 2026-12-01, D020). P8 comes before P6 and P7, which are deferred to later development (D041). Go as far as possible in dependency order; do not reduce the plan. The sequence is based on dependencies and risk, not a fixed two-week estimate. Development is accelerated with Claude Code but still needs Windows and playtest evidence.
+Goal: complete the game by the deadline, 2026-12-07 (D043; was 2026-12-02, D041). P8 came before P6 and P7, which come next (D043). Go as far as possible in dependency order; do not reduce the plan. The sequence is based on dependencies and risk, not a fixed two-week estimate. Development is accelerated with Claude Code but still needs Windows and playtest evidence.
 
 | Phase | Tasks | Outcome |
 |---|---|---|

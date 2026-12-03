@@ -76,6 +76,13 @@ T024 additions (B022, B023, D035, D036):
 - **`DialogueReply`**, **`DialogueResponse`**, **`ErrorResponse`** and **`ErrorCode`**: the answer. `check_reply` runs on both sides; `client.accept` also checks the echoed IDs. `AIError` carries the code.
 - **`MockGuest`** and **`mock_backend(catalogue)`** (`ai/mock.py`): the deterministic guest and the in-process backend; `client.transport(post)` is the `jobs.Provider`.
 
+T029 additions (B029, D044):
+- **`RapportRequest`** (`ai/rapport.py`; built by `ai/client.py` `build_rapport`): the summary's request with `busy` on each line. **`RapportReply`**: for each dimension a `Judged` (`evidence` line IDs of the player's, `note`, `level` 0-4) or null; checked by `check_rapport` on both sides (`accept_rapport`). **`RapportResponse`** echoes the request's IDs with the prompt (rubric) version and `live` or `mock`.
+- **`Rapport`** (`systems/rapport.py`, not saved yet: T030): `score` (0-100, None when not judged), `band` (low, neutral, high), `why` not judged, and the reply.
+- **`Visit.busy_lines`**: the indexes of the player's lines said while making the drink (not saved).
+- **`Balance.rapport_attention`, `_relevance`, `_boundaries`, `_continuity`, `_respect`** (weights), **`rapport_min_judged`**, **`rapport_low`** and **`rapport_high`** (provisional).
+- `ai/memory.py` `Call` and `handle_call`: the backend's handling shared by the summary and the rapport.
+
 ## AI request envelope
 `request_id`, `encounter_id`, `conversation_revision`, `kind`, `language`, `context`, `output_contract_version` (since T024: `DialogueRequest`, B022, carried by a `jobs.JobRequest`). The model's context includes stable identity, only the facts the guest may tell now (B023), relevant memory, recent turns, and a bounded game snapshot. Server/provider errors never masquerade as dialogue text.
 

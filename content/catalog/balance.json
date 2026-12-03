@@ -41,6 +41,14 @@
     "closing_pause_ms": 10000,
     "closing_exchanges": 3,
     "max_unprompted": 3,
-    "provenance": "Provisional defaults (T019, accepted by the user 2026-12-02), not calibrated (O009). missing_spirit is 50 and disliked 45, not the proposed 30 and 40, so a drink without the spirit the guest asked for, or with a flavour they said they dislike, fails fit on its own (pass_mark 60), as before T019. reply_grace_ms (T021, B020): a provisional 30 s of free hands and an empty chat field before the guest's one nudge, for playtests. closing_pause_ms, closing_exchanges and max_unprompted (T022, B021): once the drink is finished, the guest leaves after a provisional 10 s pause in the talk, or with the reply to the 3rd message after it; at most 3 nudges and discard remarks a visit. min_dilution_blended, min_muddle_presses, max_muddle_presses, over_muddled and piece_off (T017C): a provisional half as much slush as liquid; 4 to 20 presses on muddled pieces; 3 points a piece more or fewer than the recipe's, or not in it."
+    "rapport_attention": 25,
+    "rapport_relevance": 20,
+    "rapport_boundaries": 20,
+    "rapport_continuity": 15,
+    "rapport_respect": 20,
+    "rapport_min_judged": 2,
+    "rapport_low": 40,
+    "rapport_high": 70,
+    "provenance": "Provisional defaults (T019, accepted by the user 2026-12-02), not calibrated (O009). missing_spirit is 50 and disliked 45, not the proposed 30 and 40, so a drink without the spirit the guest asked for, or with a flavour they said they dislike, fails fit on its own (pass_mark 60), as before T019. reply_grace_ms (T021, B020): a provisional 30 s of free hands and an empty chat field before the guest's one nudge, for playtests. closing_pause_ms, closing_exchanges and max_unprompted (T022, B021): once the drink is finished, the guest leaves after a provisional 10 s pause in the talk, or with the reply to the 3rd message after it; at most 3 nudges and discard remarks a visit. min_dilution_blended, min_muddle_presses, max_muddle_presses, over_muddled and piece_off (T017C): a provisional half as much slush as liquid; 4 to 20 presses on muddled pieces; 3 points a piece more or fewer than the recipe's, or not in it. rapport_* (T029, D044): the weights and bands accepted by the user 2026-12-03, provisional; silence costs nothing for now."
   }
 }

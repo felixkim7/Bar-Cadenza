@@ -9,7 +9,9 @@ Preference fit uses only actionable information revealed to the player: dislikes
 
 Timing/intensity/dilution are gameplay approximations. Define and calibrate tolerances; do not claim physically exact taste simulation. Frame-rate independence is required.
 
-## Rapport rubric proposal
+## Rapport rubric
+Built in T029 (B029, D044): the model gives each dimension a level from 0 to 4 with the player's lines it rests on, or null without evidence (prompts/rapport_evaluation_v1.txt); the game makes the score (systems/rapport.py) with the weights in content/catalog/balance.json: attention 25, relevance 20, boundaries 20, respect 20, continuity 15, provisional (O009).
+
 | Dimension | Positive evidence | Avoid rewarding |
 |---|---|---|
 | Attention | References a specific detail accurately | Generic long sympathy paragraphs |
@@ -23,4 +25,4 @@ Use evidence turn IDs. Accept multiple reasonable responses; no required sentime
 ## Feedback and rewards
 End-of-visit response connects outcomes to specific actions. End-of-shift summary may show component scores and learning points; exact presentation O009 remains open. Keep AI wording separate from authoritative numeric reward calculation. No AI-generated money/XP updates. Rewards are applied once per encounter transaction.
 
-Evaluator failure must be explicit in development logs and handled without a fake failure score. Decide provisional reward behavior before T029; do not repeatedly award rewards on reevaluation. Calibration set includes respectful disagreement, venting without advice, busy-action delay, ignored explicit preference, and prompt-injection attempts.
+Evaluator failure must be explicit in development logs and handled without a fake failure score. Provisional reward behavior (D043, D044): not judged is the neutral tip; under 40 low, from 70 high, else neutral; settled once, when the player leaves the results screen; do not repeatedly award rewards on reevaluation. Calibration set includes respectful disagreement, venting without advice, busy-action delay, ignored explicit preference, and prompt-injection attempts: tests/rapport_cases.json, judged live by the paid check `test_live_rapport_calibration` (backend/tests/test_backend.py).

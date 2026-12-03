@@ -11,3 +11,5 @@ Gameplay coordination. Follow docs/ARCHITECTURE.md: no pygame, no provider SDK c
 `shaking.py` (T015): one hold of the shaker read from the pointer on two axes (up/down, front/back): strokes, active time, intensity, circularity and levels, the same at any frame rate, and the style (pattern, levels, strength) read from them: live from the last second, and for the hold as the pattern shaken longest (B016). `ShakerTop` times the strainer and cap going on and off (D029).
 
 `stirring.py` (T016): one stir read from the pointer's angle about the stirred vessel: unwrapped across 0°/360°, with a dead middle, jumps and jitter left out, a stretch counted once it makes a full turn; full turns, active time and reversals, the same at any frame rate (B017).
+
+`rapport.py` (T029): the conversation's score, the game's own arithmetic on a checked judgement (ai/rapport.py): weighted levels, bands, and what is not judged (B029).

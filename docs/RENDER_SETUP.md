@@ -1,6 +1,6 @@
 # Render setup: the AI backend
 
-How to put the Bar Cadenza AI backend (T025, T026; D036, D038) on a free Render web service, keep it awake, give testers playtest codes, and point the game at it. The service runs `backend/` (FastAPI), holds the OpenAI key, and answers `POST /v1/dialogue`. Players' memories stay in their local saves; nothing about a conversation is stored on Render.
+How to put the Bar Cadenza AI backend (T025, T026; D036, D038) on a free Render web service, keep it awake, give testers playtest codes, and point the game at it. The service runs `backend/` (FastAPI), holds the OpenAI key, and answers `POST /v1/dialogue`, `POST /v1/memory/summarize` (T027) and `POST /v1/evaluate` (T029). Players' memories stay in their local saves; nothing about a conversation is stored on Render.
 
 Checked against Render's documentation on 2026-12-02. Dashboard labels may differ slightly from the ones here.
 

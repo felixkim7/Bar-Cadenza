@@ -19,6 +19,9 @@ reply it already made (backend/app/main.py `Ledger`). Nothing is ever sent again
 Memory (T027): after a visit the AI answered in, `build_summary` makes the guest's summary
 request from the saved visits and memory, `summary_post` sends it where dialogue goes, and
 `accept_summary` checks the answer before the save applies it.
+
+Rapport (T029): `build_rapport` makes the request judging a finished visit's conversation, and
+`accept_rapport` checks the answer; the game scores it (systems/rapport.py).
 """
 
 import http.client
@@ -29,7 +32,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 
 from bar_cadenza.ai.dialogue import (
     MAX_MEMORIES,
@@ -64,6 +67,13 @@ from bar_cadenza.ai.memory import (
     mock_summaries,
 )
 from bar_cadenza.ai.mock import mock_backend
+from bar_cadenza.ai.rapport import (
+    RapportLine,
+    RapportReply,
+    RapportRequest,
+    RapportResponse,
+    check_rapport,
+)
 from bar_cadenza.domain.catalogue import Catalogue
 from bar_cadenza.domain.encounter import VisitRecord
 from bar_cadenza.domain.memory import MemoryItem, line_id, remember
@@ -232,12 +242,40 @@ def build_summary(
 def accept_summary(answer: tuple[int, bytes], request: SummaryRequest) -> SummaryReply:
     """The summary in `answer`, if it answers `request` and keeps to the contract
     (`check_summary`); else AIError."""
-    response = parse(SummaryResponse, _body(answer), ErrorCode.INVALID_RESPONSE)
+    return _accept(SummaryResponse, check_summary, answer, request)
+
+
+def accept_rapport(answer: tuple[int, bytes], request: RapportRequest) -> RapportReply:
+    """The same for a judged conversation (`check_rapport`)."""
+    return _accept(RapportResponse, check_rapport, answer, request)
+
+
+def _accept(response_type, check, answer: tuple[int, bytes], request):
+    response = parse(response_type, _body(answer), ErrorCode.INVALID_RESPONSE)
     for name in SUMMARY_ECHOED:
         if getattr(response, name) != getattr(request, name):
             raise AIError(ErrorCode.INVALID_RESPONSE, f"{name} does not match the request")
-    check_summary(response.reply, request)
+    check(response.reply, request)
     return response.reply
+
+
+def build_rapport(
+    visit: VisitRecord,
+    busy_lines: Collection[int],
+    visits: list[VisitRecord],
+    summaries: dict[str, str],
+    stored: list[MemoryItem],
+    catalogue: Catalogue,
+    language: Language,
+    save_id: str,
+) -> RapportRequest:
+    """The request judging a finished visit's conversation: what its summary is made from
+    (`build_summary`), with the player's lines said while making the drink marked
+    (`Visit.busy_lines`). No time, score or money is in it."""
+    summary = build_summary(visit, visits, summaries, stored, catalogue, language, save_id)
+    busy = {line_id(visit.encounter_id, index) for index in busy_lines}
+    lines = tuple(RapportLine(**dict(i), busy=i.line_id in busy) for i in summary.lines)
+    return RapportRequest(**{**dict(summary), "lines": lines})
 
 
 def summary_items(reply: SummaryReply, request: SummaryRequest) -> list[MemoryItem]:

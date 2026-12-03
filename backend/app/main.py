@@ -11,6 +11,8 @@ sections 7-9).
   (DEV_TOKEN) or a playtest code (app/access.py).
 - POST /v1/memory/summarize (T027): the guest's memory after a visit
   (bar_cadenza.ai.memory.handle_summary): the same access, budget and Ledger; nothing stored.
+- POST /v1/evaluate (T029): how the player talked with the guest
+  (bar_cadenza.ai.rapport.handle_rapport), likewise.
 
 With LIVE_AI_ENABLED off (the default) the guests' authored lines answer through the mock: no
 paid call at all. On, the OpenAI model answers with vector retrieval, spending at most
@@ -45,10 +47,11 @@ from fastapi.concurrency import run_in_threadpool
 from app import load_catalogue
 from app.access import DEV, Access
 from app.knowledge import ARTIFACT, ArtifactError, Knowledge, read
-from app.provider import PRICES, embedder, generator, metered, summarizer, worst_case
+from app.provider import PRICES, embedder, generator, judge, metered, summarizer, worst_case
 from bar_cadenza.ai.dialogue import DialogueContext, ErrorCode, ErrorResponse
 from bar_cadenza.ai.memory import handle_summary, mock_summaries
 from bar_cadenza.ai.mock import MockGuest
+from bar_cadenza.ai.rapport import handle_rapport, mock_rapports
 from bar_cadenza.ai.server import MAX_BODY, PROMPT_VERSION, STATUS, handle
 from bar_cadenza.persistence.saves import CONTENT_VERSION
 
@@ -178,7 +181,7 @@ def create_app(
         checked, index = None, str(exc)
     if unpriced := [m for m in (llm, embedding) if m not in PRICES]:
         pricing = f"no price for {', '.join(unpriced)} (app/provider.py PRICES)"
-    knowledge = generate = summarize = allowance = None
+    knowledge = generate = summarize = evaluate = allowance = None
     if live and checked and not unpriced and (key or client):
         if client is None:
             from openai import OpenAI
@@ -188,7 +191,8 @@ def create_app(
         effort = env.get("LLM_REASONING_EFFORT", "low")
         generate = generator(client, llm, effort, max_output_tokens)
         summarize = summarizer(client, llm, effort, max_output_tokens)
-        # A summary's input has the same bound and no embedding: this covers it too.
+        evaluate = judge(client, llm, effort, max_output_tokens)
+        # A summary's or a rapport's input has the same bound and no embedding: this covers both.
         reserve = worst_case(llm, embedding, max_output_tokens)
         at_once, each = int(env.get("MAX_CONCURRENT", "2")), env.get("TESTER_DAILY_USD", "1")
         allowance = Allowance(budget, reserve, at_once, tester_usd=float(each))
@@ -209,9 +213,13 @@ def create_app(
     def live_memory(body: bytes) -> Answer:
         return handle_summary(body, catalogue, CONTENT_VERSION, summarize, "live")
 
+    def live_rapport(body: bytes) -> Answer:
+        return handle_rapport(body, catalogue, CONTENT_VERSION, evaluate, "live")
+
     routes = {  # what: (mock, live)
         "dialogue": (mock_dialogue, live_dialogue),
         "memory": (mock_summaries(catalogue, CONTENT_VERSION), live_memory),
+        "rapport": (mock_rapports(catalogue, CONTENT_VERSION), live_rapport),
     }
 
     async def reply(tester: str, body: bytes, what: str) -> Answer:
@@ -287,5 +295,9 @@ def create_app(
     @app.post("/v1/memory/summarize")
     async def memory(request: Request) -> Response:
         return await route(request, "memory")
+
+    @app.post("/v1/evaluate")
+    async def rapport(request: Request) -> Response:
+        return await route(request, "rapport")
 
     return app

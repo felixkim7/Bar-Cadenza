@@ -10,13 +10,13 @@ All implementation requirements initially **not_verified**. R032/R033 include ex
 | R004 | Continuous time | Reading, typing, busy actions and pending AI do not pause simulation. | T002, T007, T021 | verified |
 | R005 | Independent encounter states | Dialogue continues during preparation and after serving until departure. | T007, T013, T021, T022 | verified |
 | R006 | Data-driven catalogue | Recipes/ingredients load by IDs and validate without per-recipe screen code; no six-drink cap. | T010, T012, T039, T040 | verified |
-| R007 | Named and recommended orders | Both modes respect available recipes and revealed preferences; invalid IDs are rejected. | T010, T012, T013, T019, T024, T040 | not_verified |
+| R007 | Named and recommended orders | Both modes respect available recipes and revealed preferences; invalid IDs are rejected. | T010, T012, T013, T019, T024, T033B, T040 | not_verified |
 | R008 | Measured pouring | Actual quantity is recorded independently of target and consistently across frame rates. | T014, T020 | verified |
 | R009 | Shaking | Track duration and intensity with clear start/end feedback and comparable results across frame rates. | T015 | verified |
 | R010 | Stirring | Track rotations and duration, ignoring jitter/reverse artifacts according to documented rules. | T016 | verified |
 | R011 | Finishing | Ice, straining, vessel, glass and garnish states affect allowed steps and evaluation. | T017, T020 | verified |
 | R012 | Recipe book | Search/filter names, flavors and availability in both languages; explain locked recipes. | T018, T040 | not_verified |
-| R013 | Drink results | Use actual actions and explicit order adjustments; offer specific preparation feedback. | T019, T020, T030, T044 | not_verified |
+| R013 | Drink results | Use actual actions and explicit order adjustments; offer specific preparation feedback. | T019, T020, T030, T033B, T044 | not_verified |
 | R014 | Conversation results | Apply evidence-based rubric; no penalty merely for busy-action delay or respectful disagreement. | T029, T030, T044 | not_verified |
 | R015 | Broad character system | More than three customers supported through content, each with identity/story/preferences. | T012, T028, T032, T034, T036, T037, T040 | not_verified |
 | R016 | Variable stories | Short and long visits cover varied everyday themes, with natural closure and boundaries. | T022, T028, T034, T037, T044 | not_verified |

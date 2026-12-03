@@ -486,6 +486,19 @@
       "file": "docs/tasks/T033.md"
     },
     {
+      "id": "T033B",
+      "phase": "P6",
+      "title": "Guest-requested drink adjustments in live dialogue",
+      "dependencies": [
+        "T033"
+      ],
+      "requirements": [
+        "R007",
+        "R013"
+      ],
+      "file": "docs/tasks/T033B.md"
+    },
+    {
       "id": "T034",
       "phase": "P7",
       "title": "Character creation policy and profile generator",

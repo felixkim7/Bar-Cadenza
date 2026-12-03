@@ -1,4 +1,4 @@
-"""Vertical list of buttons, usable with mouse or keyboard."""
+"""A list of buttons, down or across, usable with mouse or keyboard."""
 
 from dataclasses import dataclass
 
@@ -21,16 +21,20 @@ class ButtonList:
     width: int = 520
     height: int = 56
     gap: int = 14
+    across: bool = False  # in a row centered on center_x (T030)
     focus: int = 0
     _pressed: int | None = None
 
     def rects(self) -> list[pygame.Rect]:
-        left = self.center_x - self.width // 2
-        step = self.height + self.gap
-        return [
-            pygame.Rect(left, self.top + i * step, self.width, self.height)
-            for i in range(len(self.items))
-        ]
+        n = len(self.items)
+        if self.across:
+            left, step = self.center_x - (n * self.width + (n - 1) * self.gap) // 2, self.width
+            return [
+                pygame.Rect(left + i * (step + self.gap), self.top, self.width, self.height)
+                for i in range(n)
+            ]
+        left, step = self.center_x - self.width // 2, self.height + self.gap
+        return [pygame.Rect(left, self.top + i * step, self.width, self.height) for i in range(n)]
 
     def handle(self, event: pygame.event.Event) -> str | None:
         """Return the action activated by this event, if any."""

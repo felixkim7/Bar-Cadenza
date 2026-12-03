@@ -135,7 +135,9 @@ def test_in_the_bar_his_glass_empties_and_the_visit_ends_once(new_app, monkeypat
     app.frame([], 0)
     bar, saved = app.scene, []
     v, finish = bar.visit, app.finish_visit
-    monkeypatch.setattr(app, "finish_visit", lambda record: saved.append(record) or finish(record))
+    monkeypatch.setattr(
+        app, "finish_visit", lambda record, *rest: saved.append(record) or finish(record, *rest)
+    )
     assert v.guest.character_id == "theo_park"
     glass_on(v)
     serve(v, app.sim.sim_ns)

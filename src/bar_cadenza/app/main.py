@@ -11,7 +11,8 @@ import os
 import sys
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -19,19 +20,26 @@ import pygame
 from dotenv import load_dotenv
 
 from bar_cadenza.ai.client import (
+    FINAL,
+    LASTING,
     LIVE_TIMEOUT_S,
+    RAPPORT_PATH,
+    SUMMARY_PATH,
+    accept_rapport,
     accept_summary,
+    backend_post,
+    build_rapport,
     build_summary,
     live_url,
     provider_for,
     reason,
     summary_items,
-    summary_post,
     transport,
 )
 from bar_cadenza.ai.dialogue import AIError
 from bar_cadenza.ai.jobs import JobResult, JobRunner
 from bar_cadenza.ai.memory import SummaryRequest
+from bar_cadenza.ai.rapport import RapportRequest
 from bar_cadenza.app.assets import AssetError, AssetStore, Manifest, load_manifest
 from bar_cadenza.app.audio import Audio
 from bar_cadenza.app.clock import NS_PER_S, SimClock
@@ -42,21 +50,28 @@ from bar_cadenza.domain.memory import MemoryItem, remember
 from bar_cadenza.domain.session import LANGUAGES, Language, Session
 from bar_cadenza.persistence.saves import (
     SaveError,
+    apply_judgement,
     apply_summary,
     create_save,
     delete_save,
+    judgement_failed,
     latest_save,
     load_memory,
+    load_results,
     load_save,
     load_visits,
     pending_summaries,
     read_save_id,
     record_visit,
+    settle_results,
     summary_failed,
     summary_sent,
     write_save,
 )
 from bar_cadenza.scenes.shell import MainMenu
+from bar_cadenza.systems.evaluation import Evaluation
+from bar_cadenza.systems.rapport import Rapport, assess, unjudgeable
+from bar_cadenza.systems.results import Result, from_row, settled, to_row
 from bar_cadenza.ui.fonts import KOREAN, load_font
 
 log = logging.getLogger(__name__)
@@ -80,6 +95,8 @@ STALL_EVENTS = {pygame.WINDOWMOVED, pygame.WINDOWSIZECHANGED}
 # A summary the service refused (the reply or the request): counted toward giving it up
 # (saves.MAX_ATTEMPTS). A busy, unreachable or spent service only leaves it for later.
 REFUSED = {"INVALID_RESPONSE", "INVALID_CONTEXT"}
+# A judgement that failed this way would fail again, or cannot be sent: no Retry (T030).
+NO_RETRY = {*LASTING, *FINAL, "offline"}
 
 
 # The packaged game has no .env: it plays live at this public address once a playtest code is
@@ -182,6 +199,9 @@ class App:
         self.code_wanted = False  # live dialogue asked for without the developer's token
         self.memory: JobRunner | None = None  # summaries (T027), beside dialogue
         self.sent: dict[str, SummaryRequest] = {}  # summaries in flight, by encounter
+        self.results: dict[str, Result] = {}  # the save's visits' results (T030)
+        self.judge: JobRunner | None = None  # judgements of conversations (T030)
+        self.judging: dict[str, RapportRequest] = {}  # results being judged, by encounter
         self.running = True
         self.scene = MainMenu(self)
 
@@ -189,7 +209,8 @@ class App:
     # starts, when a visit ends and when a shift ends. Each returns the notice's locale key.
     def new_game(self, language: Language) -> str:
         self.session, self.save_path, self.visits = Session(language=language), None, []
-        self.sent.clear()
+        self.results = {}
+        self._forget()
         return self.save_game(self.session)
 
     def continue_game(self) -> str | None:
@@ -197,12 +218,23 @@ class App:
         if (path := latest_save(self.saves)) is None:
             return "menu.no_save"
         try:
-            self.session, self.visits = load_save(path), load_visits(path)
+            session, visits, rows = load_save(path), load_visits(path), load_results(path)
+            outcomes = {v.encounter_id: v.outcome for v in visits}
+            # quitting before a judgement came: not judged (D044)
+            results = {r.encounter_id: settled(from_row(r, outcomes[r.encounter_id])) for r in rows}
         except SaveError as exc:
             log.warning("cannot load save: %s", exc)
             return f"save.{exc.reason}"
-        self.save_path = path
-        self.sent.clear()
+        except (ValueError, TypeError) as exc:  # a result that does not parse
+            log.warning("cannot load save: %s: a result (%s)", path, type(exc).__name__)
+            return "save.unreadable"
+        self.session, self.visits, self.results, self.save_path = session, visits, results, path
+        self._forget()
+        if any(row.pending for row in rows):
+            try:
+                settle_results(path)
+            except SaveError as exc:
+                log.warning("cannot settle the results: %s", exc)
         self.summarize()  # what an earlier session left to make
         return None
 
@@ -219,19 +251,124 @@ class App:
             log.warning("cannot delete save: %s", exc)
             return "menu.delete_failed"
         if path == self.save_path:
-            self.session, self.save_path, self.visits = None, None, []
-            self.sent.clear()
+            self.session, self.save_path, self.visits, self.results = None, None, [], {}
+            self._forget()
         return "menu.deleted"
 
-    def finish_visit(self, visit: VisitRecord) -> str:
+    def finish_visit(
+        self, visit: VisitRecord, drink: Evaluation | None = None, busy_lines: Collection[int] = ()
+    ) -> str:
         """A finished visit is saved once, keyed by its encounter, so a reload never replays
-        it. Leaving mid-visit saves nothing: the visit starts over. Its summary goes after."""
-        if visit.encounter_id not in self.session.visited:
+        it, with its result (T030): the drink's evaluation and the conversation's, sent to be
+        judged unless it cannot be (`unjudgeable`, or no AI service). Leaving mid-visit saves
+        nothing: the visit starts over. Its summary goes after."""
+        eid, result, request = visit.encounter_id, None, None
+        if eid not in self.session.visited:
+            why = unjudgeable(visit) or (None if self.judge else "offline")
+            if why is None:
+                try:
+                    request = self._rapport_request(visit, busy_lines)
+                except ValueError as exc:  # a visit the contract cannot carry
+                    log.warning("cannot build a judgement (%s)", type(exc).__name__)
+                    why = "INVALID_CONTEXT"
+            result = Result(eid, drink, Rapport(None, "neutral", why), request is not None)
             self.visits.append(visit)
-        self.session.visited.add(visit.encounter_id)
-        notice = self.save_game(self.session, visit)
+            self.results[eid] = result
+        self.session.visited.add(eid)
+        notice = self.save_game(self.session, visit, result)
+        if request is not None:
+            self.judging[eid] = request
+            self._judge(eid)
         self.summarize()
         return notice
+
+    def _rapport_request(self, visit: VisitRecord, busy_lines: Collection[int]) -> RapportRequest:
+        """The judgement's request, with the guest's memory before this visit."""
+        summaries, stored = {}, []
+        if self.save_path is not None:
+            try:
+                summaries, stored = load_memory(self.save_path)
+            except SaveError as exc:
+                log.warning("cannot read the memory: %s", exc)
+        return build_rapport(
+            visit, busy_lines, self.visits, summaries, stored, self.catalogue,
+            self.session.language, self.save_id(),
+        )  # fmt: skip
+
+    def _judge(self, eid: str) -> None:
+        if self.judge.submit(eid, 0, "rapport", self.judging[eid]) is None:
+            self._note(eid, "busy")
+
+    def can_retry(self, eid: str) -> bool:
+        """Whether the results screen offers Retry: a judgement failed in a way another try
+        may get past (not NO_RETRY), and none is on its way."""
+        result = self.results.get(eid)
+        return bool(
+            result and result.pending and result.rapport.why not in (None, *NO_RETRY)
+            and self.judge and eid in self.judging and not self.judge.in_flight(eid)
+        )  # fmt: skip
+
+    def judge_again(self, eid: str) -> None:
+        """Retry: the very same request, so a judgement the backend already made comes back
+        at no cost (its Ledger)."""
+        if self.can_retry(eid):
+            self._note(eid, None)
+            self._judge(eid)
+
+    def _judged(self, job: JobResult) -> None:
+        """Score a judgement once if it checks out and its result is still being judged;
+        a failure stays pending with its reason (only the code is logged)."""
+        request: RapportRequest = job.request.payload
+        eid = request.encounter_id
+        if self.judging.get(eid) is not request:
+            return  # settled already, or another save's
+        why = None if job.ok else reason(job.error)
+        if why is None:
+            try:
+                rapport = assess(accept_rapport(job.value, request), self.catalogue.balance)
+            except AIError as error:
+                why = error.code.name
+        if why is not None:
+            self._note(eid, why)
+            return
+        del self.judging[eid]
+        self.results[eid] = done = replace(self.results[eid], rapport=rapport, pending=False)
+        if self.save_path is not None:
+            try:
+                apply_judgement(self.save_path, to_row(done))
+            except SaveError as exc:
+                log.warning("cannot save the result: %s", exc)
+
+    def _note(self, eid: str, why: str | None) -> None:
+        """Why a result's judgement failed so far (None: being asked again)."""
+        if why is not None:
+            log.warning("no judgement for a visit (%s)", why)  # SCORING: explicit
+        self.results[eid] = replace(self.results[eid], rapport=Rapport(None, "neutral", why))
+        if self.save_path is not None:
+            try:
+                judgement_failed(self.save_path, eid, why)
+            except SaveError as exc:
+                log.warning("cannot note a judgement: %s", exc)
+
+    def settle(self) -> None:
+        """The player leaves the results screen (D044): a conversation still being judged is
+        not judged, with its failure or 'late', and an answer after this changes nothing."""
+        for eid in self.judging:
+            self.results[eid] = settled(self.results[eid])
+        self._forget()
+        if self.save_path is not None:
+            try:
+                settle_results(self.save_path)
+            except SaveError as exc:
+                log.warning("cannot settle the results: %s", exc)
+
+    def _forget(self) -> None:
+        """Drop the requests of a save no longer played; their answers are ignored."""
+        self.sent.clear()
+        for eid in self.judging:
+            if self.judge is not None:
+                self.judge.cancel_encounter(eid)
+        self.judging.clear()
 
     def memory_of(self, character_id: str) -> tuple[str, list[MemoryItem]]:
         """The guest's memory in the save (T027, T028): their summary and their items, the
@@ -310,7 +447,9 @@ class App:
         except SaveError as exc:
             log.warning("cannot note a summary: %s", exc)
 
-    def save_game(self, snapshot: Session, visit: VisitRecord | None = None) -> str:
+    def save_game(
+        self, snapshot: Session, visit: VisitRecord | None = None, result: Result | None = None
+    ) -> str:
         """On failure the game goes on with its progress in memory; it never claims a save."""
         try:
             if self.save_path is None:
@@ -318,7 +457,7 @@ class App:
             elif visit is None:
                 write_save(self.save_path, snapshot)
             if visit is not None:
-                record_visit(self.save_path, visit)
+                record_visit(self.save_path, visit, result and to_row(result))
         except SaveError as exc:
             log.warning("cannot save: %s", exc)
             return f"save.{exc.reason}"
@@ -355,20 +494,29 @@ class App:
         report = partial(setattr, self, "ai_state")
         provider, self.ai_notice = provider_for(env, self.catalogue, report)
         self.runner = JobRunner(provider, timeout_s=LIVE_TIMEOUT_S) if provider else None
-        post = summary_post(env, self.catalogue) if provider else None
-        self.memory = JobRunner(transport(post), 1, timeout_s=LIVE_TIMEOUT_S) if post else None
+        summaries = backend_post(env, self.catalogue, SUMMARY_PATH) if provider else None
+        judgements = backend_post(env, self.catalogue, RAPPORT_PATH) if provider else None
+        self.memory = (
+            JobRunner(transport(summaries), 1, timeout_s=LIVE_TIMEOUT_S) if summaries else None
+        )
+        self.judge = (
+            JobRunner(transport(judgements), 1, timeout_s=LIVE_TIMEOUT_S) if judgements else None
+        )
         self.summarize()
 
     def _stop(self) -> None:
-        for runner in (self.runner, self.memory):
+        for runner in (self.runner, self.memory, self.judge):
             if runner is not None:
                 runner.shutdown()
-        self.runner = self.memory = None
+        self.runner = self.memory = self.judge = None
         self.sent.clear()
 
     def go_offline(self, notice: str = "ai.offline") -> None:
         """Live dialogue off for the rest of the session (T026): the guests speak from their
-        scripts, the runners' workers stop and summaries wait in the save for a later session."""
+        scripts, the runners' workers stop, summaries wait in the save for a later session and
+        a conversation being judged cannot be (T030)."""
+        for eid in self.judging:
+            self._note(eid, "offline")
         self._stop()
         self.ai_notice, self.ai_state = notice, None
 
@@ -390,6 +538,9 @@ class App:
         if self.memory is not None:
             for result in self.memory.poll(lambda encounter_id: 0):
                 self._summarized(result)
+        if self.judge is not None:
+            for result in self.judge.poll(lambda encounter_id: 0):
+                self._judged(result)
         if update := getattr(self.scene, "update", None):
             update()
         self.audio.loop(getattr(self.scene, "sounding", set()))

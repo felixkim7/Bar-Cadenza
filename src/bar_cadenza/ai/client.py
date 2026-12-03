@@ -17,11 +17,12 @@ rest offer the player a Retry, which sends the very same request: the backend gi
 reply it already made (backend/app/main.py `Ledger`). Nothing is ever sent again on its own.
 
 Memory (T027): after a visit the AI answered in, `build_summary` makes the guest's summary
-request from the saved visits and memory, `summary_post` sends it where dialogue goes, and
+request from the saved visits and memory, `backend_post` sends it where dialogue goes, and
 `accept_summary` checks the answer before the save applies it.
 
 Rapport (T029): `build_rapport` makes the request judging a finished visit's conversation, and
-`accept_rapport` checks the answer; the game scores it (systems/rapport.py).
+`accept_rapport` checks the answer; the game scores it (systems/rapport.py). Since T030 the game
+sends it after each visit the AI answered in (`backend_post` with RAPPORT_PATH).
 """
 
 import http.client
@@ -73,6 +74,7 @@ from bar_cadenza.ai.rapport import (
     RapportRequest,
     RapportResponse,
     check_rapport,
+    mock_rapports,
 )
 from bar_cadenza.domain.catalogue import Catalogue
 from bar_cadenza.domain.encounter import VisitRecord
@@ -97,6 +99,7 @@ LASTING = {  # live dialogue off for the session
 }
 FINAL = {ErrorCode.INVALID_CONTEXT}  # the same request fails again: the script answers
 SUMMARY_PATH = "/v1/memory/summarize"
+RAPPORT_PATH = "/v1/evaluate"
 SUMMARY_ECHOED = ("request_id", "save_id", "character_id", "encounter_id", "content_version")
 log = logging.getLogger(__name__)
 
@@ -415,10 +418,11 @@ def provider_for(
     return transport(https_post(url, credential)), None
 
 
-def summary_post(env: Mapping[str, str], catalogue: Catalogue) -> Post | None:
-    """Where summaries go (T027): like dialogue, the mock in-process or the live backend; None
-    offline, or live without a usable URL or credential."""
+def backend_post(env: Mapping[str, str], catalogue: Catalogue, path: str) -> Post | None:
+    """Where summaries (T027, SUMMARY_PATH) and judgements (T030, RAPPORT_PATH) go: like
+    dialogue, the mock in-process or the live backend; None offline, or live without a usable
+    URL or credential."""
     if env.get("BAR_CADENZA_AI_MODE", "offline").strip().lower() == "mock":
-        return mock_summaries(catalogue)
+        return {SUMMARY_PATH: mock_summaries, RAPPORT_PATH: mock_rapports}[path](catalogue)
     url, credential = live_url(env), env.get("BAR_CADENZA_AI_TOKEN", "").strip() or saved_code()
-    return https_post(url, credential, path=SUMMARY_PATH) if url and credential else None
+    return https_post(url, credential, path=path) if url and credential else None

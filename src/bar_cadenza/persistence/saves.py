@@ -2,7 +2,8 @@
 finished visits since T013, with their conversations and what was learned since T023; since
 T027 the guests' memory (D036): each guest's summary, the items a summary added, and the
 summaries still to make (the local request journal), written with the visit they come from
-in one transaction. The save and its memory are one file, so deleting it deletes both.
+in one transaction. The save and its memory are one file, so deleting it deletes both. Since
+T030 each visit's result is written with it too, and made final once (D044).
 
 Each new game is its own file in the per-user saves folder, so a damaged or newer-version
 save is never overwritten by another game. Every operation is one transaction: a failure
@@ -18,7 +19,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from bar_cadenza.domain.catalogue import Preferences
 from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
@@ -92,10 +93,44 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
             updated_at TEXT NOT NULL
         ) STRICT""",
     ),
+    (  # T030: each finished visit's result, written with it: the drink's evaluation (craft
+        # and fit None when nothing was served; findings JSON) and the conversation's (score
+        # None when not judged; the checked judgement JSON and the rubric it was judged by).
+        # 'pending' while it is being judged, 'final' once judged or settled (D044). A visit
+        # saved before has none.
+        """CREATE TABLE results (
+            encounter_id TEXT PRIMARY KEY REFERENCES visits (encounter_id),
+            craft INTEGER CHECK (craft BETWEEN 0 AND 100),
+            fit INTEGER CHECK (fit BETWEEN 0 AND 100),
+            findings TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('pending', 'final')),
+            score INTEGER CHECK (score BETWEEN 0 AND 100),
+            band TEXT NOT NULL CHECK (band IN ('low', 'neutral', 'high')),
+            why TEXT,
+            judgement TEXT,
+            rubric TEXT,
+            updated_at TEXT NOT NULL
+        ) STRICT""",
+    ),
 )
 MAX_ATTEMPTS = 3  # a summary refused this often is given up (its visit stays)
 SCHEMA_VERSION = len(MIGRATIONS)
 Reason = Literal["unreadable", "newer", "failed"]
+
+
+class ResultRow(NamedTuple):
+    """A finished visit's result as stored (T030); systems/results.py makes it a `Result`."""
+
+    encounter_id: str
+    craft: int | None
+    fit: int | None
+    findings: str  # JSON
+    pending: bool  # the conversation is still being judged
+    score: int | None
+    band: str
+    why: str | None  # not judged, or a judgement's failure so far
+    judgement: str | None  # JSON
+    rubric: str | None
 
 
 class SaveError(Exception):
@@ -161,10 +196,10 @@ def read_save_id(path: Path) -> str:
         raise SaveError("unreadable", path, exc) from exc
 
 
-def record_visit(path: Path, visit: VisitRecord) -> bool:
+def record_visit(path: Path, visit: VisitRecord, result: ResultRow | None = None) -> bool:
     """Store a finished visit once (DATA_MODELS: idempotent, keyed by encounter_id), and, if
-    the AI answered in it, its summary to make (T027), in the same transaction. Returns False
-    if it was already stored, which changes nothing."""
+    the AI answered in it, its summary to make (T027), and its result (T030), in the same
+    transaction. Returns False if it was already stored, which changes nothing."""
     try:
         with _transaction(path) as db:
             _upgrade(db, path)
@@ -197,9 +232,60 @@ def record_visit(path: Path, visit: VisitRecord) -> bool:
                     " VALUES (?, ?, 'pending', ?)",
                     (visit.encounter_id, visit.character_id, now),
                 )
+            if added and result is not None:
+                db.execute(
+                    "INSERT INTO results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (*result[:4], "pending" if result.pending else "final", *result[5:], now),
+                )
             return added == 1
     except (OSError, sqlite3.Error) as exc:
         raise SaveError("failed", path, exc) from exc
+
+
+def load_results(path: Path) -> list[ResultRow]:
+    """The finished visits' results, oldest first (T030)."""
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            rows = db.execute(
+                "SELECT encounter_id, craft, fit, findings, status = 'pending', score, band, why,"
+                " judgement, rubric FROM results ORDER BY rowid"
+            ).fetchall()
+        return [ResultRow(*row[:4], bool(row[4]), *row[5:]) for row in rows]
+    except (OSError, sqlite3.Error) as exc:
+        raise SaveError("unreadable", path, exc) from exc
+
+
+def apply_judgement(path: Path, result: ResultRow) -> bool:
+    """Make a result being judged final with its judgement, once; False (nothing changed) if
+    it is not being judged: settled already, judged or another save's."""
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            return (
+                1
+                == db.execute(
+                    "UPDATE results SET status = 'final', score = ?, band = ?, why = ?,"
+                    " judgement = ?, rubric = ?, updated_at = ?"
+                    " WHERE encounter_id = ? AND status = 'pending'",
+                    (*result[5:], _now(), result.encounter_id),
+                ).rowcount
+            )
+    except (OSError, sqlite3.Error) as exc:
+        raise SaveError("failed", path, exc) from exc
+
+
+def judgement_failed(path: Path, encounter_id: str, why: str | None) -> None:
+    """Note why a result's judgement failed so far (None: asked again); it stays pending."""
+    _job(path, "UPDATE results SET why = ?, updated_at = ? WHERE encounter_id = ?"
+         " AND status = 'pending'", (why, _now(), encounter_id))  # fmt: skip
+
+
+def settle_results(path: Path) -> None:
+    """Every result still being judged becomes final, not judged (D044): its failure, or
+    'late'. A judgement after this changes nothing."""
+    _job(path, "UPDATE results SET status = 'final', why = coalesce(why, 'late'),"
+         " updated_at = ? WHERE status = 'pending'", (_now(),))  # fmt: skip
 
 
 def load_visits(path: Path) -> list[VisitRecord]:

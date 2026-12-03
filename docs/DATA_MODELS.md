@@ -40,7 +40,7 @@ T013 additions:
 T019 additions:
 - **`Balance`** (content, `balance` in one file: content/catalog/balance.json): the evaluation's tolerances and point costs (B018), provisional until calibrated (O009). Startup stops without it, or with two.
 - **`VisitScript.adjustments`** and **`Reactions.poorly_made`**: a named order's explicit changes (ingredient, new volume; 0 leaves it out), passed into the `Order`; and a fourth reaction, for a drink that fits but is badly made. `Adjustment` moved to domain/catalogue.py.
-- **`Evaluation` and `Finding`** (`systems/evaluation.py`, not saved yet: T030): craft and fit (0-100), the outcome, and findings (part, kind, points, values for the message, evidence event IDs). The `Evaluation` row above (rapport, rubric version, provisional/final) is completed with T029/T030.
+- **`Evaluation` and `Finding`** (`systems/evaluation.py`; saved since T030, B031): craft and fit (0-100), the outcome, and findings (part, kind, points, values for the message, evidence event IDs). The `Evaluation` row above (rapport, rubric version, provisional/final) is completed with T029/T030.
 
 T020 additions:
 - **`Consumption`** (`Drink.consumed`, `domain/encounter.py`): what a drink used up, served or discarded: µl per ingredient that left a bottle (landed plus spilled; tipping, straining and melting move what was already used), µl of ice by kind, the garnishes and the glass. Discarded drinks stay in `Encounter.drinks` (state discarded) with their events, so the economy (T031) can count waste.
@@ -76,12 +76,16 @@ T024 additions (B022, B023, D035, D036):
 - **`DialogueReply`**, **`DialogueResponse`**, **`ErrorResponse`** and **`ErrorCode`**: the answer. `check_reply` runs on both sides; `client.accept` also checks the echoed IDs. `AIError` carries the code.
 - **`MockGuest`** and **`mock_backend(catalogue)`** (`ai/mock.py`): the deterministic guest and the in-process backend; `client.transport(post)` is the `jobs.Provider`.
 
-T029 additions (B029, D044):
+T029 additions (B030, D044):
 - **`RapportRequest`** (`ai/rapport.py`; built by `ai/client.py` `build_rapport`): the summary's request with `busy` on each line. **`RapportReply`**: for each dimension a `Judged` (`evidence` line IDs of the player's, `note`, `level` 0-4) or null; checked by `check_rapport` on both sides (`accept_rapport`). **`RapportResponse`** echoes the request's IDs with the prompt (rubric) version and `live` or `mock`.
-- **`Rapport`** (`systems/rapport.py`, not saved yet: T030): `score` (0-100, None when not judged), `band` (low, neutral, high), `why` not judged, and the reply.
+- **`Rapport`** (`systems/rapport.py`; saved since T030, B031): `score` (0-100, None when not judged), `band` (low, neutral, high), `why` not judged, and the reply.
 - **`Visit.busy_lines`**: the indexes of the player's lines said while making the drink (not saved).
 - **`Balance.rapport_attention`, `_relevance`, `_boundaries`, `_continuity`, `_respect`** (weights), **`rapport_min_judged`**, **`rapport_low`** and **`rapport_high`** (provisional).
 - `ai/memory.py` `Call` and `handle_call`: the backend's handling shared by the summary and the rapport.
+
+T030 additions (B031, D045):
+- **`results`** (save migration 5), one row per finished visit, written with it: `craft` and `fit` (None when nothing was served), `findings` (JSON: part, kind, points, values, events), `status` (`pending` while being judged, `final`), `score` (0-100, None when not judged), `band`, `why` (not judged, or a judgement's failure so far), `judgement` (the checked `RapportReply` as JSON), `rubric` (its prompt version) and `updated_at`. This completes the `Evaluation` row above: drink components, rapport, evidence IDs (the findings' events, the judgement's line IDs), rubric version and provisional (pending) or final status, keyed by encounter_id.
+- **`ResultRow`** (`persistence/saves.py`) is the row; **`Result`** (`systems/results.py`): the visit's `Evaluation` (None if nothing was served), its `Rapport` and `pending`; `to_row`, `from_row` and `settled`.
 
 ## AI request envelope
 `request_id`, `encounter_id`, `conversation_revision`, `kind`, `language`, `context`, `output_contract_version` (since T024: `DialogueRequest`, B022, carried by a `jobs.JobRequest`). The model's context includes stable identity, only the facts the guest may tell now (B023), relevant memory, recent turns, and a bounded game snapshot. Server/provider errors never masquerade as dialogue text.

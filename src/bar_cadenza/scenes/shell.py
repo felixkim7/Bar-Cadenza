@@ -1,7 +1,7 @@
-"""Application shell scenes (T006). Pre-shift and results are labelled placeholders; the bar
-is composed from the asset manifest (T009), plays one offline visit (T013) and has the pour
-view (T014), shaking (T015), stirring (T016), the work station, ice and straining (T017), and
-muddling, blending and cocktail picks (T017C).
+"""Application shell scenes (T006). Pre-shift is a labelled placeholder; results show the
+night's feedback (T030). The bar is composed from the asset manifest (T009), plays one offline
+visit (T013) and has the pour view (T014), shaking (T015), stirring (T016), the work station,
+ice and straining (T017), and muddling, blending and cocktail picks (T017C).
 
 A scene has handle(event) and draw(screen); it switches scenes with app.go(...).
 """
@@ -42,6 +42,7 @@ from bar_cadenza.domain.encounter import (
 )
 from bar_cadenza.systems.evaluation import Finding, asked
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
+from bar_cadenza.systems.rapport import not_judged
 from bar_cadenza.systems.recipe_book import RecipeBook
 from bar_cadenza.systems.shaking import MIN_TRAVEL, style
 from bar_cadenza.systems.stirring import DEAD_ZONE, FULL_SPEED
@@ -84,6 +85,7 @@ from bar_cadenza.ui.text_input import TextField, draw_field, wrap_spans
 if TYPE_CHECKING:
     from bar_cadenza.app.assets import Asset
     from bar_cadenza.app.main import App
+    from bar_cadenza.systems.results import Result
 
 log = logging.getLogger(__name__)
 CENTER_X = 640
@@ -134,6 +136,19 @@ SCROLL = 40  # px the recipe card scrolls per mouse-wheel notch
 CHAT_ROWS = 3  # rows the conversation scrolls back per notch (T021)
 FIELD_RECT = pygame.Rect(16, 604, 1248, 108)
 STAGE = pygame.Rect(TRANSCRIPT_RECT.right, 0, RECIPE_RECT.left - TRANSCRIPT_RECT.right, 720)
+# The results screen (T030): the drink at the left, the conversation at the right, the save's
+# notice under them and the buttons in a row at the bottom.
+DRINK_PANEL = pygame.Rect(40, 140, 470, 450)
+TALK_PANEL = pygame.Rect(530, 140, 710, 450)
+RESULT_PAD = 18
+RESULT_BUTTONS_TOP = 636
+
+
+def result_width(panel: pygame.Rect) -> int:
+    """A results panel's text width: inside its padding, left of its scroll arrows."""
+    return panel.w - 2 * RESULT_PAD - 36
+
+
 ROOM_DIM = (200, 200, 200)  # multiply the room by ~78% so the guest and tools read first
 # Shaking (T015, B016): picked up, the point the shaker was grabbed by stays under the pointer,
 # anywhere in SHAKE_AREA; set down, it goes back over the tin.
@@ -428,13 +443,15 @@ def _pressed(app: App, buttons: ButtonList, event) -> str | None:
     return action
 
 
-def _draw_frame(app: App, screen, title: str, subtitle: str = "", placeholder=False) -> None:
+def _draw_frame(
+    app: App, screen, title: str, subtitle: str = "", placeholder=False, top: int = 90
+) -> None:
     screen.fill(BALSAMICO)
     text = app.title_font.render(title, True, CHAMPAGNE)
-    screen.blit(text, text.get_rect(midtop=(CENTER_X, 90)))
+    screen.blit(text, text.get_rect(midtop=(CENTER_X, top)))
     if subtitle:
         text = app.font.render(subtitle, True, WHISKEY_SOUR)
-        screen.blit(text, text.get_rect(midtop=(CENTER_X, 160)))
+        screen.blit(text, text.get_rect(midtop=(CENTER_X, top + 70)))
     if placeholder:
         banner = pygame.Rect(0, 660, 1280, 44)
         pygame.draw.rect(screen, HONEY_GARLIC, banner)
@@ -442,10 +459,10 @@ def _draw_frame(app: App, screen, title: str, subtitle: str = "", placeholder=Fa
         screen.blit(text, text.get_rect(center=banner.center))
 
 
-def _draw_notice(app: App, screen, key: str | None) -> None:
+def _draw_notice(app: App, screen, key: str | None, y: int = 560) -> None:
     if key:
         text = app.small_font.render(app.t(key), True, CHAMPAGNE)
-        screen.blit(text, text.get_rect(midtop=(CENTER_X, 560)))
+        screen.blit(text, text.get_rect(midtop=(CENTER_X, y)))
 
 
 class MainMenu:
@@ -1457,7 +1474,7 @@ class Bar:
         visit, now = self.visit, self.app.sim.sim_ns
         if action == "close":
             if self.here:
-                self.app.finish_visit(visit.leave())
+                self.app.finish_visit(visit.leave(), visit.evaluation, visit.busy_lines)
             self.app.go(Results(self.app))
             return
         if action == "recipe":  # the recipe book (T018)
@@ -1561,7 +1578,10 @@ class Bar:
             self.visit.update(now, bool(self.field.text or self.field.composition), seeing)
             if self.visit.gone:  # goodbye said: the visit is a safe checkpoint
                 self.notice = "bar.guest_left"
-                self.save_notice = self.app.finish_visit(self.visit.record)
+                visit = self.visit
+                self.save_notice = self.app.finish_visit(
+                    visit.record, visit.evaluation, visit.busy_lines
+                )
         if self.tip and now - self.tip.start_ns >= TIP_NS:
             self.tip = None  # the jigger is back in its place
         if self._blend_press is not None and self.here and self.visit.blend_ns is None:
@@ -3615,25 +3635,173 @@ def _tag(screen, font, text: str, midbottom: tuple[int, int], within=STAGE) -> N
 
 
 class Results:
+    """The night's feedback (T030): the drink's evaluation on the left, the conversation's on
+    the right, from the visit's result. While the conversation is being judged it says so; a
+    failed judgement says why, with Retry when another try may work. Leaving (Next shift or
+    Main menu) settles a conversation not judged yet as not judged (D044). A side longer than
+    its panel scrolls (wheel, its arrows; Page Up/Down the conversation)."""
+
     def __init__(self, app: App) -> None:
         self.app = app
-        items = [("next", app.t("results.next_shift")), ("menu", app.t("results.main_menu"))]
-        self.buttons = ButtonList(items, CENTER_X, 330)
+        shift = app.session.shift
+        self.visit = next((v for v in reversed(app.visits) if v.shift == shift), None)
+        self.scroll = {"drink": 0, "talk": 0}  # rows scrolled past
+        self.arrows: dict[tuple[str, int], pygame.Rect] = {}  # (panel, way): drawn arrow
+        self.pointer = (0, 0)
+        self.retry = False
+        self.buttons = self._buttons()
         # The shift is over, so a reload starts the next one, even after "Main menu".
-        self.notice = app.save_game(replace(app.session, shift=app.session.shift + 1))
+        self.notice = app.save_game(replace(app.session, shift=shift + 1))
+
+    @property
+    def result(self) -> Result | None:
+        return self.app.results.get(self.visit.encounter_id) if self.visit else None
+
+    def _buttons(self) -> ButtonList:
+        t = self.app.t
+        items = [("next", t("results.next_shift")), ("menu", t("results.main_menu"))]
+        if self.retry:
+            items.insert(0, ("retry", t("bar.ai.retry")))
+        return ButtonList(items, CENTER_X, RESULT_BUTTONS_TOP, 300, 56, 20, across=True)
 
     def handle(self, event) -> None:
+        if event.type == pygame.MOUSEMOTION:
+            self.pointer = event.pos
         action = _pressed(self.app, self.buttons, event)
-        if action == "next":
-            self.app.session.shift += 1
-            self.app.go(PreShift(self.app))
-        elif action == "menu":
-            self.app.session = None
-            self.app.go(MainMenu(self.app))
+        if action == "retry":
+            self.app.judge_again(self.visit.encounter_id)
+        elif action in ("next", "menu"):
+            self.app.settle()
+            if action == "next":
+                self.app.session.shift += 1
+                self.app.go(PreShift(self.app))
+            else:
+                self.app.session = None
+                self.app.go(MainMenu(self.app))
+        elif event.type == pygame.MOUSEWHEEL:
+            which = "drink" if DRINK_PANEL.collidepoint(self.pointer) else "talk"
+            self.scroll[which] -= event.y * 3
+        elif event.type == pygame.KEYDOWN and event.key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
+            self.scroll["talk"] += 5 if event.key == pygame.K_PAGEDOWN else -5
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for (which, way), rect in self.arrows.items():
+                if rect.collidepoint(event.pos):
+                    self.scroll[which] += way * 3
+
+    def update(self) -> None:
+        retry = self.visit is not None and self.app.can_retry(self.visit.encounter_id)
+        if retry != self.retry:
+            self.retry = retry
+            self.buttons = self._buttons()
+
+    def drink_rows(self, width: int) -> list[tuple]:
+        """(font, color, row) for the drink: what was served, how it went, craft and fit,
+        and each finding with its cost."""
+        app, t, visit = self.app, self.app.t, self.visit
+        rows: list[tuple] = []
+
+        def add(font, color, text: str) -> None:
+            rows.extend((font, color, row) for row in _card_rows(font, text, width))
+
+        if visit is None:
+            add(app.small_font, CHAMPAGNE, t("bar.no_guest"))
+            return rows
+        if visit.recipe_id:
+            add(
+                app.font,
+                CHAMPAGNE,
+                getattr(app.catalogue.recipes[visit.recipe_id].name, app.session.language),
+            )
+        add(app.font, WHISKEY_SOUR, t(f"journal.outcome.{visit.outcome.value}"))
+        if drink := self.result and self.result.drink:
+            add(app.small_font, CHAMPAGNE, f"{t('eval.craft')}\t{drink.craft}/100")
+            add(app.small_font, CHAMPAGNE, f"{t('eval.fit')}\t{drink.fit}/100")
+            for found in drink.findings:
+                cost = f"-{found.points}" if found.points else ""
+                add(app.small_font, CHAMPAGNE, f"{finding_text(app, found)}\t{cost}")
+            if not drink.findings:
+                add(app.small_font, CHAMPAGNE, t("results.no_findings"))
+        return rows
+
+    def talk_rows(self, width: int) -> list[tuple]:
+        """(font, color, row) for the conversation: being judged; not judged and why; or the
+        score and its mood, then each judged area's note and the player's line it rests on."""
+        app, t, result = self.app, self.app.t, self.result
+        small, rows = app.small_font, []
+
+        def add(font, color, text: str) -> None:
+            rows.extend((font, color, row) for row in _wrapped(font, text, width))
+
+        if self.visit is None:
+            return rows
+        rapport = result.rapport if result else not_judged("unrecorded")
+        if result and result.pending and rapport.why is None:
+            add(app.font, CHAMPAGNE, t("results.judging"))
+        elif rapport.score is None:
+            failed = result and result.pending  # may still be judged
+            add(app.font, CHAMPAGNE, t("results.failed" if failed else "results.not_judged"))
+            key = f"results.why.{rapport.why}"
+            add(
+                small,
+                CHAMPAGNE,
+                t(key if key in app.strings["en"] else f"bar.ai_failed.{rapport.why}"),
+            )
+        else:
+            mood = t(f"results.mood.{rapport.band}")
+            add(app.font, WHISKEY_SOUR, t("results.score", score=rapport.score, mood=mood))
+            for name, judged in rapport.reply:
+                if judged is None:
+                    continue
+                rows.append((small, CHAMPAGNE, ""))
+                add(small, WHISKEY_SOUR, t(f"results.area.{name}"))
+                add(small, CHAMPAGNE, judged.note)
+                index = int(judged.evidence[0].rpartition("#")[2])
+                said = _wrapped(small, f"“{self.visit.lines[index].text}”", width - 40)
+                cut = "…" if len(said) > 1 else ""
+                rows.append((small, HONEY_GARLIC, f"  {said[0].rstrip()}{cut}"))
+        if result and result.pending:
+            add(small, WHISKEY_SOUR, t("results.leave_hint"))
+        return rows
+
+    def _panel(self, screen, which: str, rect: pygame.Rect, title: str, make_rows) -> None:
+        """A titled panel of `make_rows(width)`, clear of its scroll arrows; a row with a tab
+        has the part after it at the right."""
+        app = self.app
+        pygame.draw.rect(screen, BURNT_COFFEE, rect, border_radius=8)
+        pygame.draw.rect(screen, HONEY_GARLIC, rect, 2, border_radius=8)
+        head = app.font.render(title, True, WHISKEY_SOUR)
+        screen.blit(head, (rect.x + RESULT_PAD, rect.y + RESULT_PAD))
+        top = rect.y + RESULT_PAD + app.font.get_linesize() + 10
+        area = pygame.Rect(
+            rect.x + RESULT_PAD, top, result_width(rect), rect.bottom - RESULT_PAD - top
+        )
+        rows = make_rows(area.w)
+        most, fits = len(rows), area.h  # most: rows to skip so the last one shows
+        while most and fits >= rows[most - 1][0].get_linesize():
+            fits -= rows[most - 1][0].get_linesize()
+            most -= 1
+        top = self.scroll[which] = min(max(self.scroll[which], 0), most)
+        y = area.y
+        for font, color, row in rows[top:]:
+            if y + font.get_linesize() > area.bottom:
+                break
+            name, _, amount = row.partition("\t")
+            screen.blit(font.render(name, True, color), (area.x, y))
+            if amount:
+                text = font.render(amount, True, color)
+                screen.blit(text, text.get_rect(topright=(area.right, y)))
+            y += font.get_linesize()
+        for way, shown, at in ((-1, top > 0, rect.y + 10), (1, top < most, rect.bottom - 34)):
+            self.arrows.pop((which, way), None)
+            if shown:
+                arrow = self.arrows[which, way] = pygame.Rect(rect.right - 40, at, 28, 24)
+                _arrow(screen, arrow, "up" if way < 0 else "down")
 
     def draw(self, screen) -> None:
         app = self.app
         subtitle = app.t("shift.number", n=app.session.shift)
-        _draw_frame(app, screen, app.t("results.title"), subtitle, placeholder=True)
+        _draw_frame(app, screen, app.t("results.title"), subtitle, top=24)
+        self._panel(screen, "drink", DRINK_PANEL, app.t("results.drink"), self.drink_rows)
+        self._panel(screen, "talk", TALK_PANEL, app.t("results.talk"), self.talk_rows)
         self.buttons.draw(screen, app.font)
-        _draw_notice(app, screen, self.notice)
+        _draw_notice(app, screen, self.notice, DRINK_PANEL.bottom + 8)

@@ -12,4 +12,6 @@ Gameplay coordination. Follow docs/ARCHITECTURE.md: no pygame, no provider SDK c
 
 `stirring.py` (T016): one stir read from the pointer's angle about the stirred vessel: unwrapped across 0°/360°, with a dead middle, jumps and jitter left out, a stretch counted once it makes a full turn; full turns, active time and reversals, the same at any frame rate (B017).
 
-`rapport.py` (T029): the conversation's score, the game's own arithmetic on a checked judgement (ai/rapport.py): weighted levels, bands, and what is not judged (B029).
+`rapport.py` (T029): the conversation's score, the game's own arithmetic on a checked judgement (ai/rapport.py): weighted levels, bands, and what is not judged (B030).
+
+`results.py` (T030): a finished visit's result, the drink's evaluation and the conversation's rapport, as the save keeps it, and how one still being judged is settled (B031).

@@ -166,6 +166,7 @@ def test_only_the_listed_fields_are_stored(tmp_path, monkeypatch):
     tables = rows(path, "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
     columns = {t: [c[1] for c in rows(path, f"PRAGMA table_info({t})")] for (t,) in tables}
     assert columns == {
+        "ledger": ["entry_id", "kind", "encounter_id", "cents", "items", "at"],
         "memories": ["character_id", "summary", "covers", "updated_at"],
         "memory_items": [
             "item_id",
@@ -200,8 +201,12 @@ def test_only_the_listed_fields_are_stored(tmp_path, monkeypatch):
             "judgement",
             "rubric",
             "updated_at",
+            "sale",
+            "used",
+            "wasted",
         ],
         "saves": ["save_id", "language", "content_version", "created_at", "updated_at"],
+        "stock": ["ingredient_id", "units"],
         "visits": [
             "encounter_id",
             "save_id",

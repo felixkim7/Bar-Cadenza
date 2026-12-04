@@ -1,6 +1,8 @@
 """The recipe book's page (T018, D032), code-drawn in the user's walnut-and-cognac palette over
 the stage, under the status plates' first two rows: a walnut frame with a brass-ornamented
-title band; two tabs, the recipes and the guest journal (T023, ui/journal.py); a search box, Makeable now, Clear and close; five filter dropdowns (method, base
+title band; three tabs, the recipes, the guest journal (T023, ui/journal.py) and the stock
+(T031, ui/stock.py, sharing the search box); a search box, Makeable now, Clear and close; five
+filter dropdowns (method, base
 spirit, other ingredients, flavor, strength), each a menu of checkboxes drawn over whatever
 is under it; the recipes found on a walnut list; the chosen one's details on a parchment card
 (names in both languages, method, glass, ice, flavors, ingredients and numbered steps;
@@ -75,18 +77,26 @@ TITLES = {
     "strength": "book.strength",
 }
 SECTIONS = ("alcohol", "other", "garnish")  # the Ingredients menu's
+TABS = ("recipes", "guests", "stock")
 
 
 class BookView:
-    def __init__(self, app, book: RecipeBook, live: Callable = lambda: None) -> None:
-        """`live`: the visit under way's record, if any, for the journal (T023)."""
-        from bar_cadenza.ui.journal import JournalPage  # (it draws with this module's helpers)
+    def __init__(
+        self, app, book: RecipeBook, live: Callable = lambda: None, shop: bool = False
+    ) -> None:
+        """`live`: the visit under way's record, if any, for the journal (T023); `shop`: stock
+        can be bought on the Stock tab (T031), which shows what `book.left` says is left."""
+        # (they draw with this module's helpers)
+        from bar_cadenza.ui.journal import JournalPage
+        from bar_cadenza.ui.stock import StockPage
 
         self.app, self.book = app, book
         self.f = {size: load_font(resource_root(), size) for size in (15, 17, 19, 26, 30)}
         self.f[22] = app.small_font
-        self.tab = "recipes"  # or "guests"
+        self.tab = "recipes"  # or "guests", "stock"
         self.journal = JournalPage(app, self.f, live)
+        left = book.left or (lambda iid: app.stock.get(iid, 0))
+        self.stock = StockPage(app, self.f, left, shop)
         self.field = TextField(max_chars=40, send_blocked=True)  # Enter never sends
         self.picked: dict[str, set[str]] = {g: set() for g in GROUPS}
         self.makeable = False
@@ -116,6 +126,10 @@ class BookView:
             self._in_view()
         return self._found
 
+    def refresh(self) -> None:
+        """The stock changed: what is makeable is found again (T031)."""
+        self._key = None
+
     def select(self, rid: str | None) -> None:
         if rid != self.selected:
             self.selected, self.detail_scroll = rid, 0
@@ -136,6 +150,9 @@ class BookView:
             self.tab, self.menu = rest, None
         elif kind == "journal":
             self.journal.press(rest)
+        elif kind == "stock":
+            self.stock.press(rest)
+            self.refresh()
         elif kind == "drop":
             self.menu = None if self.menu == rest else rest
             self.menu_scroll = 0
@@ -159,6 +176,8 @@ class BookView:
         """↑ (-1) or ↓ (1): the recipe above or below in the list."""
         if self.tab == "guests":
             return self.journal.move(way)
+        if self.tab == "stock":
+            return self.stock.scroll_by(-way)
         found = self.found()
         if found:
             i = found.index(self.selected) + way if self.selected in found else 0
@@ -170,6 +189,8 @@ class BookView:
         out), anywhere else in the book the details."""
         if self.tab == "guests":
             return self.journal.scroll(pos, notches)
+        if self.tab == "stock":
+            return self.stock.scroll_by(notches)
         menu = self._menu()
         if menu and menu[0].collidepoint(pos):
             self.menu_scroll = max(0, self.menu_scroll - notches * SCROLL)
@@ -183,6 +204,8 @@ class BookView:
         """Page Up (-1) or Page Down (1) through the details."""
         if self.tab == "guests":
             return self.journal.page(way)
+        if self.tab == "stock":
+            return self.stock.page(way)
         step = max(self._detail_h - self.f[19].get_linesize(), SCROLL)
         self.detail_scroll = max(0, self.detail_scroll + way * step)
 
@@ -217,6 +240,13 @@ class BookView:
         if self.tab == "guests":
             return spots
         x = RIGHT - h
+        if self.tab == "stock":  # the search, and Restock before a shift (T031)
+            if self.stock.shop:
+                w = self.f[17].size(self.stock.restock_label())[0] + 28
+                x -= GAP + w
+                spots["stock:restock"] = pygame.Rect(x, CONTROLS.y, w, h)
+            spots["search"] = pygame.Rect(LEFT, CONTROLS.y, x - GAP - LEFT, h)
+            return spots
         for name in ("clear", "makeable"):  # each with its icon
             w = self.f[17].size(t(f"book.{name}"))[0] + 48
             x -= GAP + w
@@ -290,6 +320,9 @@ class BookView:
         then the controls, the list's rows as far as they are in view, and Pin to card."""
         if self.tab == "guests":
             return {f"book:{k}": r for k, r in self._layout().items()} | self.journal.holds()
+        if self.tab == "stock":
+            spots = {f"book:{k}": r for k, r in self._layout().items()}
+            return spots | self.stock.holds(self.query())
         holds = {}
         if menu := self._menu():
             rect, items = menu
@@ -363,6 +396,8 @@ class BookView:
             badge = (DARK_PARCHMENT, MUTED, t("book.level", level=level), "lock")
         elif self.book.missing(rid):
             badge = (DARK_PARCHMENT, MUTED, t("book.badge_missing"), None)
+        elif self.book.short(rid):  # T031
+            badge = (DARK_PARCHMENT, MUTED, t("book.badge_short"), None)
         else:
             badge = (OLIVE, IVORY, t("book.badge_makeable"), "check")
         blocks.append((34, lambda screen, x, y: _badge(screen, f[15], (x, y + 6), *badge)))
@@ -422,6 +457,10 @@ class BookView:
         if self.tab == "guests":
             self.journal.draw(screen, mouse)
             return pygame.Rect(close.topleft, (0, 0))
+        if self.tab == "stock":
+            caret = self._draw_search(screen, spots["search"], focused, mouse, "stock.search")
+            self.stock.draw(screen, mouse, self.query(), spots.get("stock:restock"))
+            return caret
         found = self.found()
         caret = self._draw_search(screen, spots["search"], focused, mouse)
         _toggle(screen, f[17], spots["makeable"], t("book.makeable"), self.makeable, mouse)
@@ -439,16 +478,23 @@ class BookView:
         return caret
 
     def _tabs(self, mouse=None) -> dict[str, tuple[pygame.Surface, pygame.Rect]]:
-        """The page's top row: the two tabs either side of a diamond, the open one in ink."""
-        tabs = {}
-        for tab, side in (("recipes", -1), ("guests", 1)):
+        """The page's top row: the tabs centered, a diamond between each two, the open one in
+        ink."""
+        surfaces = {}
+        for tab in TABS:
             label = self.app.t(f"book.tab.{tab}")
-            surface = _spaced(self.f[15], label, INK if tab == self.tab else MUTED, 3)
-            mid = (PAGE.centerx + 18 * side, PAGE.y + 14)
-            at = surface.get_rect(midright=mid) if side < 0 else surface.get_rect(midleft=mid)
+            surfaces[tab] = label, _spaced(self.f[15], label, INK if tab == self.tab else MUTED, 3)
+        x = (
+            PAGE.centerx
+            - (sum(s.get_width() for _, s in surfaces.values()) + 36 * (len(TABS) - 1)) // 2
+        )
+        tabs = {}
+        for tab, (label, surface) in surfaces.items():
+            at = surface.get_rect(midleft=(x, PAGE.y + 14))
             if tab != self.tab and mouse is not None and at.inflate(16, 6).collidepoint(mouse):
                 surface = _spaced(self.f[15], label, LIGHT_WALNUT, 3)
             tabs[tab] = surface, at
+            x = at.right + 36
         return tabs
 
     def _draw_frame(self, screen, mouse=None) -> None:
@@ -477,9 +523,11 @@ class BookView:
                 pygame.draw.line(
                     screen, COGNAC, (at.x, at.bottom + 1), (at.right, at.bottom + 1), 2
                 )
-        _diamond(screen, (PAGE.centerx, PAGE.y + 14), 4)
+        ats = [at for _, at in self._tabs().values()]
+        for before, after in zip(ats, ats[1:], strict=False):  # between each two
+            _diamond(screen, ((before.right + after.left) // 2, PAGE.y + 14), 4)
 
-    def _draw_search(self, screen, rect, focused, mouse) -> pygame.Rect:
+    def _draw_search(self, screen, rect, focused, mouse, hint="book.search_hint") -> pygame.Rect:
         font = self.f[19]
         pygame.draw.rect(screen, IVORY, rect, border_radius=4)
         lit = focused or rect.collidepoint(mouse)
@@ -488,7 +536,7 @@ class BookView:
         pad = (rect.h - font.get_linesize()) // 2
         typed = pygame.Rect(rect.x + 32 - pad, rect.y, rect.w - 36 + pad, rect.h)
         if not self.query():
-            hint = font.render(self.app.t("book.search_hint"), True, MUTED)
+            hint = font.render(self.app.t(hint), True, MUTED)
             screen.blit(hint, hint.get_rect(midleft=(rect.x + 32, rect.centery)))
         screen.set_clip(rect.inflate(-4, -4))
         caret = draw_field(screen, font, self.field, typed, INK, pad, focused)

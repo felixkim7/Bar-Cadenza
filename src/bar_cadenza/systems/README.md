@@ -14,4 +14,6 @@ Gameplay coordination. Follow docs/ARCHITECTURE.md: no pygame, no provider SDK c
 
 `rapport.py` (T029): the conversation's score, the game's own arithmetic on a checked judgement (ai/rapport.py): weighted levels, bands, and what is not judged (B030).
 
-`results.py` (T030): a finished visit's result, the drink's evaluation and the conversation's rapport, as the save keeps it, and how one still being judged is settled (B031).
+`results.py` (T030): a finished visit's result, the drink's evaluation and the conversation's rapport, as the save keeps it, and how one still being judged is settled (B031); since T031 its bill and tip.
+
+`economy.py` (T031): prices, what stock is worth, sales, tips, packs and Restock, in whole cents (B032, D047). `visit.py` takes the bar's stock: an empty bottle or garnish cannot be picked, a pour runs dry, and the visit reports what it used and wasted.

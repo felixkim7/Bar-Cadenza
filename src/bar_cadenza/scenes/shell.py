@@ -32,6 +32,7 @@ from bar_cadenza.ai.dialogue import AIError, DialogueRequest
 from bar_cadenza.ai.jobs import JobResult
 from bar_cadenza.app.audio import KINDS, STEPS
 from bar_cadenza.app.clock import NS_PER_S
+from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.encounter import (
     DrinkState,
@@ -40,8 +41,10 @@ from bar_cadenza.domain.encounter import (
     ShakeMetrics,
     Talk,
 )
+from bar_cadenza.systems.economy import dollars
 from bar_cadenza.systems.evaluation import Finding, asked
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
+from bar_cadenza.systems.pouring import Pour
 from bar_cadenza.systems.rapport import not_judged
 from bar_cadenza.systems.recipe_book import RecipeBook
 from bar_cadenza.systems.shaking import MIN_TRAVEL, style
@@ -53,6 +56,7 @@ from bar_cadenza.systems.visit import (
     RIMS,
     STIRRED_IN,
     STRAINED_FROM,
+    OutOfStock,
     Visit,
     encounter_id,
     script_for_shift,
@@ -76,6 +80,7 @@ from bar_cadenza.ui.bar_view import (
     wet_fraction,
 )
 from bar_cadenza.ui.buttons import ButtonList
+from bar_cadenza.ui.fonts import load_font
 from bar_cadenza.ui.input_router import InputRouter
 from bar_cadenza.ui.palette import BALSAMICO, BURNT_COFFEE, CHAMPAGNE, HONEY_GARLIC, WHISKEY_SOUR
 from bar_cadenza.ui.recipe_book import BOOK, BookView
@@ -136,10 +141,11 @@ SCROLL = 40  # px the recipe card scrolls per mouse-wheel notch
 CHAT_ROWS = 3  # rows the conversation scrolls back per notch (T021)
 FIELD_RECT = pygame.Rect(16, 604, 1248, 108)
 STAGE = pygame.Rect(TRANSCRIPT_RECT.right, 0, RECIPE_RECT.left - TRANSCRIPT_RECT.right, 720)
-# The results screen (T030): the drink at the left, the conversation at the right, the save's
-# notice under them and the buttons in a row at the bottom.
-DRINK_PANEL = pygame.Rect(40, 140, 470, 450)
-TALK_PANEL = pygame.Rect(530, 140, 710, 450)
+# The results screen (T030): the drink at the left, the conversation at the right, the bill
+# across under them (T031), the save's notice and the buttons in a row at the bottom.
+DRINK_PANEL = pygame.Rect(40, 140, 470, 374)
+TALK_PANEL = pygame.Rect(530, 140, 710, 374)
+BILL = pygame.Rect(40, 524, 1200, 60)
 RESULT_PAD = 18
 RESULT_BUTTONS_TOP = 636
 
@@ -622,22 +628,30 @@ class Settings:
 
 
 class PreShift:
-    """Before opening: Open the bar, or the Guest journal (T023): the recipe book over this
-    screen at its Guests tab (or Ctrl+J; Ctrl+F at its recipes, typing in their search).
-    Esc or a click outside it closes it; nothing can be pinned until the bar is open."""
+    """Before opening: the cash (T031); Open the bar, the Guest journal (the recipe book over
+    this screen at its Guests tab, T023, or Ctrl+J; Ctrl+F at its recipes) or Buy stock (at
+    its Stock tab, where stock is bought; T031); typing goes to the search of the recipes
+    and the stock. Esc or a click outside it closes it; nothing can be pinned until the bar
+    is open."""
 
     def __init__(self, app: App, notice: str | None = None) -> None:
         self.app, self.notice = app, notice
-        items = [("open", app.t("preshift.open")), ("journal", app.t("preshift.journal"))]
+        items = [
+            ("open", app.t("preshift.open")),
+            ("journal", app.t("preshift.journal")),
+            ("stock", app.t("preshift.stock")),
+        ]
         self.buttons = ButtonList(items, CENTER_X, 330)
-        self.book = BookView(app, RecipeBook(app.catalogue, app.session.language))
+        stock = lambda iid: app.stock.get(iid, 0)  # noqa: E731
+        book = RecipeBook(app.catalogue, app.session.language, left=stock)
+        self.book = BookView(app, book, shop=True)
         self.book_open = self.searching = False
         self.pointer = (0, 0)
         self._ime_rect: pygame.Rect | None = None
 
     def open_book(self, tab: str) -> None:
         self.book_open, self.book.tab = True, tab
-        self._search(tab == "recipes")
+        self._search(tab != "guests")
 
     def close_book(self) -> None:
         self.book_open, self.book.menu = False, None
@@ -671,8 +685,8 @@ class PreShift:
             action = _pressed(self.app, self.buttons, event)
             if action == "open":
                 self.app.go(Bar(self.app))
-            elif action == "journal":
-                self.open_book("guests")
+            elif action in ("journal", "stock"):
+                self.open_book("guests" if action == "journal" else "stock")
         elif key == pygame.K_ESCAPE and book.menu:
             book.menu = None
         elif key == pygame.K_ESCAPE:
@@ -706,7 +720,7 @@ class PreShift:
         self.book.press(what)
         if what == "close":
             self.close_book()
-        elif what in ("search", "tab:recipes", "tab:guests"):
+        elif what in ("search", "tab:recipes", "tab:guests", "tab:stock"):
             self._search(what != "tab:guests")
 
     def update(self) -> None:
@@ -716,6 +730,10 @@ class PreShift:
         app = self.app
         subtitle = app.t("shift.number", n=app.session.shift)
         _draw_frame(app, screen, app.t("preshift.title"), subtitle, placeholder=True)
+        cash = app.small_font.render(
+            app.t("preshift.cash", cash=dollars(app.cash)), True, CHAMPAGNE
+        )
+        screen.blit(cash, cash.get_rect(midtop=(CENTER_X, 236)))
         self.buttons.draw(screen, app.font)
         _draw_notice(app, screen, self.notice)
         if self.book_open:
@@ -781,7 +799,13 @@ class Bar:
             None
             if done
             else Visit(
-                app.catalogue, script, session.shift, session.language, app.sim.sim_ns, earlier
+                app.catalogue,
+                script,
+                session.shift,
+                session.language,
+                app.sim.sim_ns,
+                earlier,
+                app.stock,  # what the visit uses is taken off once it is saved (T031)
             )
         )
         live = app.runner and self.visit
@@ -838,11 +862,13 @@ class Bar:
         ]
         self.pause_buttons = ButtonList(pause_items, CENTER_X, 300)
         self.router = InputRouter(self.field, FIELD_RECT, self.buttons, {})
-        self.book = BookView(app, RecipeBook(app.catalogue, session.language), self._live)
+        book = RecipeBook(app.catalogue, session.language, left=self._left)
+        self.book = BookView(app, book, self._live)
         self.book_open = False
         self.notice: str | None = app.ai_notice if self.visit else "bar.no_guest"
         self.save_notice: str | None = None
         self.spilled_ul = 0  # the last pour's overflow, for its notice
+        self.out_of: str | None = None  # the last ingredient found out of stock (T031)
         self.shaken = ("", "")  # the last shake's seconds and style, for its notice
         self.stirred = ("", "")  # all the stirring's seconds and turns, for its notice
         self.blended = ""  # all the blending's seconds, for its notice (T017C)
@@ -1008,10 +1034,19 @@ class Bar:
 
     def open_book(self, tab: str = "recipes") -> None:
         """Open the recipe book at `tab`: the recipes, the card's recipe chosen if nothing is,
-        typing in its search; or the guests, typing in the chat."""
+        or the stock, typing in its search; or the guests, typing in the chat."""
         self.book_open, self.book.tab = True, tab
+        self.book.refresh()  # what is makeable with what is left now (T031)
         self.book.show(self.visit.recipe_id if self.visit else None)
-        self._type_in(self.book.field if tab == "recipes" else self.field)
+        self._type_in(self.book.field if tab != "guests" else self.field)
+
+    def _left(self, ingredient_id: str) -> int:
+        """What is left of an ingredient in stock: the visit's use taken off while it lasts
+        (T031)."""
+        visit = self.visit
+        if visit and not visit.gone:
+            return visit.left(ingredient_id)
+        return self.app.stock.get(ingredient_id, 0)
 
     def _live(self):
         """The visit under way as recorded so far, for the journal (T023)."""
@@ -1039,8 +1074,9 @@ class Bar:
             self.close_book()
         elif what == "pin":
             self._pin(self.book.selected)
-        elif what in ("search", "chat", "tab:recipes", "tab:guests"):
-            self._type_in(self.book.field if what in ("search", "tab:recipes") else self.field)
+        elif what in ("search", "chat", "tab:recipes", "tab:guests", "tab:stock"):
+            typed = what in ("search", "tab:recipes", "tab:stock")
+            self._type_in(self.book.field if typed else self.field)
 
     def _pin(self, rid: str | None) -> None:
         """Pin to card: the card shows it, from the top, and the book closes."""
@@ -1107,7 +1143,12 @@ class Bar:
         elif kind == "hold" and value.startswith("fridge:"):
             self.open_fridge(value.removeprefix("fridge:"))
         elif kind == "hold":
-            self._hold(value, now)
+            try:
+                self._hold(value, now)
+            except OutOfStock as out:  # none left (T031): a garnish in hand goes back
+                self.notice, self.out_of = "bar.out_of", out.ingredient_id
+                if visit.garnish == out.ingredient_id:
+                    visit.put_down()
         elif kind == "release" and value == "pour" and visit is not None:
             if spilled := visit.end_pour(now):
                 self.notice, self.spilled_ul = "bar.spilled", spilled
@@ -1462,6 +1503,12 @@ class Bar:
             (seconds, self.style_text(shaken.shake, shaken.intensity)),
         )
 
+    def _spent(self) -> tuple:
+        """The finished visit's drink, the lines said while making it, and the stock it used
+        and wasted (T031): finish_visit's arguments after the record."""
+        visit = self.visit
+        return visit.evaluation, visit.busy_lines, visit.used, visit.wasted
+
     def _drink_blocked(self) -> str | None:
         """Why the drink controls do nothing now, if they don't."""
         if self.visit is None:
@@ -1474,7 +1521,7 @@ class Bar:
         visit, now = self.visit, self.app.sim.sim_ns
         if action == "close":
             if self.here:
-                self.app.finish_visit(visit.leave(), visit.evaluation, visit.busy_lines)
+                self.app.finish_visit(visit.leave(), *self._spent())
             self.app.go(Results(self.app))
             return
         if action == "recipe":  # the recipe book (T018)
@@ -1579,9 +1626,7 @@ class Bar:
             if self.visit.gone:  # goodbye said: the visit is a safe checkpoint
                 self.notice = "bar.guest_left"
                 visit = self.visit
-                self.save_notice = self.app.finish_visit(
-                    visit.record, visit.evaluation, visit.busy_lines
-                )
+                self.save_notice = self.app.finish_visit(visit.record, *self._spent())
         if self.tip and now - self.tip.start_ns >= TIP_NS:
             self.tip = None  # the jigger is back in its place
         if self._blend_press is not None and self.here and self.visit.blend_ns is None:
@@ -3268,6 +3313,9 @@ class Bar:
         lines = [app.t("bar.shift_time", time=f"{minutes:02d}:{seconds:02d}")]
         if self.here and visit.target:
             lines.append(self.pour_label())
+            if isinstance(visit.pour, Pour) and visit.pour.dry:  # T031
+                item = self._name(app.catalogue.ingredients[visit.pour.ingredient_id])
+                lines.append(app.t("bar.ran_dry", item=item))
             if visit.pour and visit.pour.spilled_ul:  # the overflow as it happens (D028)
                 lines.append(app.t("bar.spilled", ml=_ml(visit.pour.spilled_ul)))
             elif not visit.pour:
@@ -3317,6 +3365,8 @@ class Bar:
         values |= {"vessel": self.vessel_name(self.ice_into), "glass": self.vessel_name("glass")}
         if self.garnish_shown:
             values["garnish"] = self._name(app.catalogue.ingredients[self.garnish_shown])
+        if self.out_of:
+            values["item"] = self._name(app.catalogue.ingredients[self.out_of])
         if self.tip and notice == self.tip.notice and not tip_motion(now - self.tip.start_ns)[2]:
             notice = None  # a tip's notice waits until the jigger pours
         return lines + [app.t(key, **values) for key in (notice, self.save_notice) if key]
@@ -3636,7 +3686,9 @@ def _tag(screen, font, text: str, midbottom: tuple[int, int], within=STAGE) -> N
 
 class Results:
     """The night's feedback (T030): the drink's evaluation on the left, the conversation's on
-    the right, from the visit's result. While the conversation is being judged it says so; a
+    the right, from the visit's result, and the bill under them (T031): the sale, the tip
+    (once the conversation is judged), what the stock used was worth and of that what was
+    wasted, the net and the cash. While the conversation is being judged it says so; a
     failed judgement says why, with Retry when another try may work. Leaving (Next shift or
     Main menu) settles a conversation not judged yet as not judged (D044). A side longer than
     its panel scrolls (wheel, its arrows; Page Up/Down the conversation)."""
@@ -3650,6 +3702,7 @@ class Results:
         self.pointer = (0, 0)
         self.retry = False
         self.buttons = self._buttons()
+        self.label_font = load_font(resource_root(), 17)
         # The shift is over, so a reload starts the next one, even after "Main menu".
         self.notice = app.save_game(replace(app.session, shift=shift + 1))
 
@@ -3763,6 +3816,40 @@ class Results:
             add(small, WHISKEY_SOUR, t("results.leave_hint"))
         return rows
 
+    def bill(self) -> list[tuple[str, str]]:
+        """(label, amount) across the bill (T031): the sale, the tip, the stock used, of that
+        wasted, the net and the cash; a tip still being judged, and so the net, as …"""
+        app, t, result = self.app, self.app.t, self.result
+        cells = []
+        if result is not None:
+            tip = result.tip(app.catalogue.balance)
+            net = None if tip is None else result.sale + tip - result.used
+            cells = [
+                ("sale", dollars(result.sale)),
+                ("tip", "…" if tip is None else dollars(tip)),
+                ("used", dollars(-result.used)),
+                ("wasted", dollars(result.wasted)),
+                ("net", "…" if net is None else dollars(net)),
+            ]
+        cells.append(("cash", dollars(app.cash)))
+        return [(t(f"results.money.{key}"), amount) for key, amount in cells]
+
+    def _draw_bill(self, screen) -> None:
+        """The bill's cells side by side, each its label over its amount."""
+        pygame.draw.rect(screen, BURNT_COFFEE, BILL, border_radius=8)
+        pygame.draw.rect(screen, HONEY_GARLIC, BILL, 2, border_radius=8)
+        cells = self.bill()
+        w = BILL.w / len(cells)
+        for i, (label, amount) in enumerate(cells):
+            x = round(BILL.x + w * (i + 0.5))
+            if i:
+                at = round(BILL.x + w * i)
+                pygame.draw.line(screen, HONEY_GARLIC, (at, BILL.y + 10), (at, BILL.bottom - 10))
+            text = self.label_font.render(label, True, WHISKEY_SOUR)
+            screen.blit(text, text.get_rect(midtop=(x, BILL.y + 6)))
+            text = self.app.small_font.render(amount, True, CHAMPAGNE)
+            screen.blit(text, text.get_rect(midbottom=(x, BILL.bottom - 4)))
+
     def _panel(self, screen, which: str, rect: pygame.Rect, title: str, make_rows) -> None:
         """A titled panel of `make_rows(width)`, clear of its scroll arrows; a row with a tab
         has the part after it at the right."""
@@ -3803,5 +3890,6 @@ class Results:
         _draw_frame(app, screen, app.t("results.title"), subtitle, top=24)
         self._panel(screen, "drink", DRINK_PANEL, app.t("results.drink"), self.drink_rows)
         self._panel(screen, "talk", TALK_PANEL, app.t("results.talk"), self.talk_rows)
+        self._draw_bill(screen)
         self.buttons.draw(screen, app.font)
-        _draw_notice(app, screen, self.notice, DRINK_PANEL.bottom + 8)
+        _draw_notice(app, screen, self.notice, BILL.bottom + 8)

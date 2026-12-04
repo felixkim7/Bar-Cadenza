@@ -13,7 +13,7 @@ import json
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -289,12 +289,20 @@ class VisitScript(Record):
         return self
 
 
+class Pack(Record):
+    """How an ingredient category is bought (T031): a bottle of `units` µl, or a bag of
+    `units` garnish pieces, for `cents`."""
+
+    units: int = Field(gt=0)
+    cents: int = Field(ge=0)
+
+
 class Balance(Record):
     """Tolerances and point costs of the drink evaluation (T019, systems/evaluation.py),
-    how long a guest waits for a reply (T021), when they leave (T022) and how the rapport is
-    scored (T029). Provisional until calibrated (O009).
+    how long a guest waits for a reply (T021), when they leave (T022), how the rapport is
+    scored (T029) and the bar's money (T031). Provisional until calibrated (O009).
     Volumes in µl; costs in points off 100; a cost "per" something is capped at its
-    `_max`."""
+    `_max`; money in whole cents."""
 
     pass_mark: int = Field(ge=0, le=100)  # craft and fit each need this for "pleased"
     min_mix_ms: int = Field(ge=0)  # shaking or stirring under this leaves it unfinished
@@ -354,12 +362,29 @@ class Balance(Record):
     rapport_min_judged: int = Field(ge=1, le=5)
     rapport_low: int = Field(ge=0, le=100)
     rapport_high: int = Field(ge=0, le=100)
+    # money (T031, D047, systems/economy.py): a new game's cash; each category's pack; a menu
+    # price is the recipe's ingredients' cost times `markup`, rounded up to `price_step`, at
+    # least `min_price`; the tip is a share (%) of it by the rapport's band, `tip_poor_drink`%
+    # of that when the drink did not please; Restock buys a pack of what is under
+    # `restock_below`% of one
+    starting_cash: int = Field(ge=0)
+    packs: dict[Category, Pack]
+    markup: int = Field(ge=1)
+    price_step: int = Field(gt=0)
+    min_price: int = Field(ge=0)
+    tip_low: int = Field(ge=0, le=100)
+    tip_neutral: int = Field(ge=0, le=100)
+    tip_high: int = Field(ge=0, le=100)
+    tip_poor_drink: int = Field(ge=0, le=100)
+    restock_below: int = Field(ge=0, le=100)
     provenance: Text
 
     @model_validator(mode="after")
     def _bands(self) -> "Balance":
         if self.rapport_low > self.rapport_high:
             raise ValueError("rapport_low is over rapport_high")
+        if unpriced := set(get_args(Category)) - self.packs.keys():
+            raise ValueError(f"no pack for {sorted(unpriced)}")
         return self
 
 

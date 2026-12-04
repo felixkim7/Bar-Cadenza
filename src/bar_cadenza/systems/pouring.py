@@ -61,7 +61,8 @@ class Vessel:
 
 @dataclass
 class Pour:
-    """One held pour from a bottle into `vessel`, in simulation nanoseconds."""
+    """One held pour from a bottle into `vessel`, in simulation nanoseconds; with `limit_ul`,
+    the bottle runs dry once that much has left it (T031)."""
 
     ingredient_id: str
     vessel: Vessel
@@ -69,6 +70,11 @@ class Pour:
     rate_ul_per_s: int = POUR_RATE_UL_PER_S
     poured_ul: int = 0  # left the bottle
     spilled_ul: int = 0  # of that, missed the vessel
+    limit_ul: int | None = None  # what is left in stock
+
+    @property
+    def dry(self) -> bool:
+        return self.limit_ul is not None and self.poured_ul >= self.limit_ul
 
     @property
     def landed_ul(self) -> int:
@@ -80,6 +86,8 @@ class Pour:
 
     def update(self, now_ns: int) -> None:
         total = self.rate_ul_per_s * max(now_ns - self.start_ns, 0) // NS_PER_S
+        if self.limit_ul is not None:
+            total = min(total, self.limit_ul)
         if total > self.poured_ul:
             self.spilled_ul += self.vessel.fill(self.ingredient_id, total - self.poured_ul)
             self.poured_ul = total

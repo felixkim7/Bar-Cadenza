@@ -36,7 +36,7 @@ All tasks start not_started. Follow dependency order; document any safe deferral
 | [T028](T028.md) | P5 | Returning customer encounter | T027 | done |
 | [T029](T029.md) | P6 | Rapport evaluator and calibration fixtures | T028 | done |
 | [T030](T030.md) | P6 | Visit feedback and idempotent results | T029, T019 | done |
-| [T031](T031.md) | P6 | Inventory and economy ledger | T030 | not_started |
+| [T031](T031.md) | P6 | Inventory and economy ledger | T030 | done |
 | [T032](T032.md) | P6 | Level and relationship progression | T031 | not_started |
 | [T033](T033.md) | P6 | Complete multi-shift game loop | T032 | not_started |
 | [T033B](T033B.md) | P6 | Guest-requested drink adjustments in live dialogue | T033 | not_started |

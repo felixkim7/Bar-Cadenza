@@ -41,7 +41,7 @@ def level_one(monkeypatch):
     from bar_cadenza.systems.recipe_book import RecipeBook
 
     monkeypatch.setattr(visit, "LEVEL", 1)
-    monkeypatch.setattr(RecipeBook.__init__, "__defaults__", (1,))
+    monkeypatch.setattr(RecipeBook.__init__, "__defaults__", (1, None))  # level, left
 
 
 def house(catalogue):

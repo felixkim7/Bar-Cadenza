@@ -4,13 +4,17 @@ can be made now; and why a recipe can't be pinned to the card yet. No pygame.
 
 Search ignores case, accents, spaces and punctuation. Hangul is matched letter by letter, so
 a syllable still being typed matches (네그 while 넥 is on screen), and a query of initial
-consonants alone matches names by their syllables' initials (ㄴㄱㄹㄴ: 네그로니)."""
+consonants alone matches names by their syllables' initials (ㄴㄱㄹㄴ: 네그로니).
+
+Given what is left in stock (T031), a recipe there is too little of to make as written is not
+makeable now (`short`)."""
 
 import unicodedata
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import get_args
 
 from bar_cadenza.domain.catalogue import Catalogue, Flavor, Method, RecipeDefinition
+from bar_cadenza.systems import economy
 from bar_cadenza.systems.ice import FULL
 from bar_cadenza.systems.visit import LEVEL
 
@@ -58,8 +62,15 @@ def _used(recipe: RecipeDefinition) -> list[str]:
 
 
 class RecipeBook:
-    def __init__(self, catalogue: Catalogue, language: str, level: int = LEVEL) -> None:
-        self.catalogue, self.language, self.level = catalogue, language, level
+    def __init__(
+        self,
+        catalogue: Catalogue,
+        language: str,
+        level: int = LEVEL,
+        left: Callable[[str], int] | None = None,
+    ) -> None:
+        """`left`: what is left in stock of an ingredient (T031); None for no limits."""
+        self.catalogue, self.language, self.level, self.left = catalogue, language, level, left
         self.recipes = catalogue.recipes
         stocked = {b.ingredient_id for b in catalogue.bottles.values()}
         stocked |= {i for i, d in catalogue.ingredients.items() if d.category == "garnish"}
@@ -138,9 +149,14 @@ class RecipeBook:
         ids = [*_used(recipe), recipe.garnish_id]
         return [i for i in ids if i and i not in self.stocked]
 
+    def short(self, rid: str) -> list[str]:
+        """What there is too little of in stock to make it as written (T031)."""
+        return economy.short(self.recipes[rid], self.left) if self.left else []
+
     def makeable(self, rid: str) -> bool:
-        """Unlocked, with everything it needs at the bar (each glass is in the fridge)."""
-        return self.locked(rid) is None and not self.missing(rid)
+        """Unlocked, with everything it needs at the bar (each glass is in the fridge) and
+        enough of it in stock."""
+        return self.locked(rid) is None and not self.missing(rid) and not self.short(rid)
 
     def search(
         self,

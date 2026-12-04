@@ -131,6 +131,8 @@ def build_request(
     else:
         stage = "in_progress" if drink else "not_started"
     poured = drink.additions if drink else {}
+    makeable = set(visit.makeable)  # in stock (T031); a named order is listed all the same
+    offered = [r for r in visit.available if r in makeable or r == visit.order.recipe_id]
     return DialogueRequest(
         request_id=uuid.uuid4().hex,
         save_id=save_id,
@@ -151,7 +153,7 @@ def build_request(
         told_facts=(*visit.known, *visit.facts),
         told_tastes=visit.order.revealed,
         order_recipe_id=visit.order.recipe_id,
-        available_recipe_ids=tuple(visit.available),
+        available_recipe_ids=tuple(offered),
         drink=DrinkSnapshot(
             stage=stage,
             poured_ml={i: round(ul / 1000) for i, ul in poured.items()},

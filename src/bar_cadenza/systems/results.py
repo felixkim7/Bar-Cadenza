@@ -3,16 +3,20 @@ rapport (T029), written once per encounter with the visit (persistence/saves.py)
 
 The conversation is `pending` while it is being judged, and its rapport's `why` then holds a
 failure so far. A judgement makes it final; leaving the results screen, or loading the save
-again, settles a pending one as not judged (`settled`), so it is final once and a tip (T031)
-is paid once. The model's words never set a number: the score is the game's (assess).
+again, settles a pending one as not judged (`settled`), so it is final once and its tip is
+paid once (T031). The model's words never set a number: the score is the game's (assess).
+The bill (T031, systems/economy.py): what the guest paid and what the stock the visit used
+was worth, of that what was wasted; the tip follows from the sale, the band and the drink.
 """
 
 import json
 from dataclasses import dataclass, replace
 
 from bar_cadenza.ai.rapport import PROMPT_VERSION, RapportReply
+from bar_cadenza.domain.catalogue import Balance
 from bar_cadenza.domain.encounter import Outcome
 from bar_cadenza.persistence.saves import ResultRow
+from bar_cadenza.systems import economy
 from bar_cadenza.systems.evaluation import Evaluation, Finding
 from bar_cadenza.systems.rapport import Rapport, not_judged
 
@@ -23,6 +27,16 @@ class Result:
     drink: Evaluation | None  # None: nothing served
     rapport: Rapport
     pending: bool = False  # being judged
+    sale: int = 0  # cents (T031)
+    used: int = 0  # cents of stock, waste included
+    wasted: int = 0
+
+    def tip(self, balance: Balance) -> int | None:
+        """Cents; None while being judged."""
+        if self.pending:
+            return None
+        pleased = self.drink is not None and self.drink.outcome is Outcome.PLEASED
+        return economy.tip(balance, self.sale, self.rapport.band, pleased)
 
 
 def settled(result: Result) -> Result:
@@ -49,6 +63,9 @@ def to_row(result: Result) -> ResultRow:
         rapport.why,
         reply.model_dump_json() if reply else None,
         PROMPT_VERSION if reply else None,
+        result.sale,
+        result.used,
+        result.wasted,
     )
 
 
@@ -66,6 +83,5 @@ def from_row(row: ResultRow, outcome: Outcome) -> Result:
         )  # fmt: skip
         drink = Evaluation(row.craft, row.fit, outcome, findings)
     reply = RapportReply.model_validate_json(row.judgement) if row.judgement else None
-    return Result(
-        row.encounter_id, drink, Rapport(row.score, row.band, row.why, reply), row.pending
-    )
+    rapport = Rapport(row.score, row.band, row.why, reply)
+    return Result(row.encounter_id, drink, rapport, row.pending, row.sale, row.used, row.wasted)

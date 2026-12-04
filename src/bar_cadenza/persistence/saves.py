@@ -3,7 +3,10 @@ finished visits since T013, with their conversations and what was learned since 
 T027 the guests' memory (D036): each guest's summary, the items a summary added, and the
 summaries still to make (the local request journal), written with the visit they come from
 in one transaction. The save and its memory are one file, so deleting it deletes both. Since
-T030 each visit's result is written with it too, and made final once (D044).
+T030 each visit's result is written with it too, and made final once (D044). Since T031 the
+bar's money is a ledger of cash in and out (the start, each visit's sale and tip, purchases)
+that can never sum below zero, and its stock a row per ingredient: the sale and the stock a
+visit used go with the visit, its tip with its result's becoming final, once per visit each.
 
 Each new game is its own file in the per-user saves folder, so a damaged or newer-version
 save is never overwritten by another game. Every operation is one transaction: a failure
@@ -15,7 +18,7 @@ are stored; no objects, threads, futures or keys.
 import json
 import sqlite3
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -112,6 +115,30 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
             updated_at TEXT NOT NULL
         ) STRICT""",
     ),
+    (  # T031: the visit's bill on its result (cents: paid, the stock it used, of that wasted;
+        # None before T031); the ledger, in cents (+ in, - out), one sale and one tip a visit and
+        # never below zero; the stock left per ingredient (µl, or garnish pieces). A save from
+        # before gets a new game's cash and stock when it is next opened (open_books, D043).
+        "ALTER TABLE results ADD COLUMN sale INTEGER CHECK (sale >= 0)",
+        "ALTER TABLE results ADD COLUMN used INTEGER CHECK (used >= 0)",
+        "ALTER TABLE results ADD COLUMN wasted INTEGER CHECK (wasted >= 0)",
+        """CREATE TABLE ledger (
+            entry_id INTEGER PRIMARY KEY,
+            kind TEXT NOT NULL CHECK (kind IN ('start', 'sale', 'tip', 'purchase')),
+            encounter_id TEXT REFERENCES visits (encounter_id),
+            cents INTEGER NOT NULL,
+            items TEXT,
+            at TEXT NOT NULL,
+            UNIQUE (encounter_id, kind)
+        ) STRICT""",
+        """CREATE TRIGGER no_debt BEFORE INSERT ON ledger
+            WHEN (SELECT coalesce(sum(cents), 0) FROM ledger) + NEW.cents < 0
+            BEGIN SELECT RAISE(ABORT, 'not enough cash'); END""",
+        """CREATE TABLE stock (
+            ingredient_id TEXT PRIMARY KEY,
+            units INTEGER NOT NULL CHECK (units >= 0)
+        ) STRICT""",
+    ),
 )
 MAX_ATTEMPTS = 3  # a summary refused this often is given up (its visit stays)
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -131,6 +158,16 @@ class ResultRow(NamedTuple):
     why: str | None  # not judged, or a judgement's failure so far
     judgement: str | None  # JSON
     rubric: str | None
+    sale: int = 0  # cents (T031)
+    used: int = 0
+    wasted: int = 0
+
+
+class Books(NamedTuple):
+    """The bar's money and stock as stored (T031)."""
+
+    cash: int  # cents
+    stock: dict[str, int]  # µl, or garnish pieces, per ingredient
 
 
 class SaveError(Exception):
@@ -196,10 +233,17 @@ def read_save_id(path: Path) -> str:
         raise SaveError("unreadable", path, exc) from exc
 
 
-def record_visit(path: Path, visit: VisitRecord, result: ResultRow | None = None) -> bool:
+def record_visit(
+    path: Path,
+    visit: VisitRecord,
+    result: ResultRow | None = None,
+    tip: int = 0,
+    used: Mapping[str, int] | None = None,
+) -> bool:
     """Store a finished visit once (DATA_MODELS: idempotent, keyed by encounter_id), and, if
-    the AI answered in it, its summary to make (T027), and its result (T030), in the same
-    transaction. Returns False if it was already stored, which changes nothing."""
+    the AI answered in it, its summary to make (T027), its result (T030), and its sale, its
+    `tip` if the result is final and the stock it `used` (T031), in the same transaction.
+    Returns False if it was already stored, which changes nothing."""
     try:
         with _transaction(path) as db:
             _upgrade(db, path)
@@ -234,8 +278,17 @@ def record_visit(path: Path, visit: VisitRecord, result: ResultRow | None = None
                 )
             if added and result is not None:
                 db.execute(
-                    "INSERT INTO results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO results (encounter_id, craft, fit, findings, status, score, band,"
+                    " why, judgement, rubric, sale, used, wasted, updated_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (*result[:4], "pending" if result.pending else "final", *result[5:], now),
+                )
+                _pay(db, "sale", visit.encounter_id, result.sale, now)
+                _pay(db, "tip", visit.encounter_id, 0 if result.pending else tip, now)
+            for iid, units in (used or {}).items() if added else ():
+                db.execute(
+                    "UPDATE stock SET units = max(units - ?, 0) WHERE ingredient_id = ?",
+                    (units, iid),
                 )
             return added == 1
     except (OSError, sqlite3.Error) as exc:
@@ -249,28 +302,31 @@ def load_results(path: Path) -> list[ResultRow]:
             _upgrade(db, path)
             rows = db.execute(
                 "SELECT encounter_id, craft, fit, findings, status = 'pending', score, band, why,"
-                " judgement, rubric FROM results ORDER BY rowid"
+                " judgement, rubric, coalesce(sale, 0), coalesce(used, 0), coalesce(wasted, 0)"
+                " FROM results ORDER BY rowid"
             ).fetchall()
         return [ResultRow(*row[:4], bool(row[4]), *row[5:]) for row in rows]
     except (OSError, sqlite3.Error) as exc:
         raise SaveError("unreadable", path, exc) from exc
 
 
-def apply_judgement(path: Path, result: ResultRow) -> bool:
-    """Make a result being judged final with its judgement, once; False (nothing changed) if
-    it is not being judged: settled already, judged or another save's."""
+def apply_judgement(path: Path, result: ResultRow, tip: int = 0) -> bool:
+    """Make a result being judged final with its judgement, and pay its `tip` (T031), once;
+    False (nothing changed) if it is not being judged: settled already, judged or another
+    save's."""
     try:
         with _transaction(path) as db:
             _upgrade(db, path)
-            return (
-                1
-                == db.execute(
-                    "UPDATE results SET status = 'final', score = ?, band = ?, why = ?,"
-                    " judgement = ?, rubric = ?, updated_at = ?"
-                    " WHERE encounter_id = ? AND status = 'pending'",
-                    (*result[5:], _now(), result.encounter_id),
-                ).rowcount
-            )
+            now = _now()
+            done = db.execute(
+                "UPDATE results SET status = 'final', score = ?, band = ?, why = ?,"
+                " judgement = ?, rubric = ?, updated_at = ?"
+                " WHERE encounter_id = ? AND status = 'pending'",
+                (*result[5:10], now, result.encounter_id),
+            ).rowcount
+            if done:
+                _pay(db, "tip", result.encounter_id, tip, now)
+            return done == 1
     except (OSError, sqlite3.Error) as exc:
         raise SaveError("failed", path, exc) from exc
 
@@ -281,11 +337,74 @@ def judgement_failed(path: Path, encounter_id: str, why: str | None) -> None:
          " AND status = 'pending'", (why, _now(), encounter_id))  # fmt: skip
 
 
-def settle_results(path: Path) -> None:
+def settle_results(path: Path, tips: Mapping[str, int] | None = None) -> None:
     """Every result still being judged becomes final, not judged (D044): its failure, or
-    'late'. A judgement after this changes nothing."""
-    _job(path, "UPDATE results SET status = 'final', why = coalesce(why, 'late'),"
-         " updated_at = ? WHERE status = 'pending'", (_now(),))  # fmt: skip
+    'late'; each pays its tip in `tips` (T031). A judgement after this changes nothing."""
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            now = _now()
+            pending = db.execute("SELECT encounter_id FROM results WHERE status = 'pending'")
+            for (eid,) in pending.fetchall():
+                _pay(db, "tip", eid, (tips or {}).get(eid, 0), now)
+            db.execute(
+                "UPDATE results SET status = 'final', why = coalesce(why, 'late'),"
+                " updated_at = ? WHERE status = 'pending'",
+                (now,),
+            )
+    except (OSError, sqlite3.Error) as exc:
+        raise SaveError("failed", path, exc) from exc
+
+
+def open_books(path: Path, cash: int, stock: Mapping[str, int]) -> Books:
+    """The bar's money and stock (T031); a save without them (new, or from before T031) gets
+    `cash` and `stock` first, as does an ingredient new to the content."""
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            now = _now()
+            if db.execute("SELECT 1 FROM ledger WHERE kind = 'start'").fetchone() is None:
+                db.execute(
+                    "INSERT INTO ledger (kind, cents, at) VALUES ('start', ?, ?)", (cash, now)
+                )
+            db.executemany("INSERT INTO stock VALUES (?, ?) ON CONFLICT DO NOTHING", stock.items())
+            (cash,) = db.execute("SELECT sum(cents) FROM ledger").fetchone()
+            return Books(cash, dict(db.execute("SELECT ingredient_id, units FROM stock")))
+    except (OSError, sqlite3.Error) as exc:
+        raise SaveError("failed", path, exc) from exc
+
+
+def buy(path: Path, cents: int, units: Mapping[str, int]) -> bool:
+    """A purchase of `units` (per ingredient) for `cents`, in one transaction (T031); False,
+    changing nothing, if the cash is short."""
+    try:
+        with _transaction(path) as db:
+            _upgrade(db, path)
+            (cash,) = db.execute("SELECT coalesce(sum(cents), 0) FROM ledger").fetchone()
+            if cash < cents:
+                return False
+            db.execute(
+                "INSERT INTO ledger (kind, cents, items, at) VALUES ('purchase', ?, ?, ?)",
+                (-cents, json.dumps(dict(units)), _now()),
+            )
+            db.executemany(
+                "INSERT INTO stock VALUES (?, ?)"
+                " ON CONFLICT DO UPDATE SET units = units + excluded.units",
+                units.items(),
+            )
+            return True
+    except (OSError, sqlite3.Error) as exc:
+        raise SaveError("failed", path, exc) from exc
+
+
+def _pay(db: sqlite3.Connection, kind: str, encounter_id: str, cents: int, now: str) -> None:
+    """A visit's sale or tip, once (nothing if it is nothing)."""
+    if cents:
+        db.execute(
+            "INSERT INTO ledger (kind, encounter_id, cents, at) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT DO NOTHING",
+            (kind, encounter_id, cents, now),
+        )
 
 
 def load_visits(path: Path) -> list[VisitRecord]:

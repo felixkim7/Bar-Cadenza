@@ -196,10 +196,12 @@ def test_without_a_usable_reply_the_guest_waits_for_the_players_choice(
 def test_retry_sends_the_same_request_and_the_late_first_reply_never_lands(new_app):
     app = new_app
     backend, sent, first, clock = mock_backend(app.catalogue), [], threading.Event(), [0.0]
+    posted = threading.Event()
 
     def post(body):
         sent.append(body)
         if len(sent) == 1:
+            posted.set()
             first.wait(5)  # this one answers only after the runner has given up on it
         return backend(body)
 
@@ -207,6 +209,9 @@ def test_retry_sends_the_same_request_and_the_late_first_reply_never_lands(new_a
     try:
         bar = open_bar(app, "en")
         send(app, "Long day?")
+        # Out before the runner gives up on it: otherwise it is dropped unsent and the
+        # retry would be the first post.
+        assert posted.wait(5)
         clock[0] = 2.0  # past the timeout
         wait_for(app, lambda: bar.failed is not None)
         assert bar.failed[2] == "timeout"

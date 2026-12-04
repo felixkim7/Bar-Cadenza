@@ -13,7 +13,7 @@ Implemented in T010:
   - PreparedDrink, which is `encounter.Drink`: its state plus observed events.
 
 ## Common rules
-Use stable ASCII snake_case IDs. Display strings never act as primary keys. Use locale keys `ko` and `en`. Store time durations in milliseconds. Store money as integer minor units after currency O009 is decided. Use nonnegative integer microliters for measured liquid quantities (1 ml = 1,000 µl), rendering ml to the player; continuous pours accumulate subunit remainder rather than losing it each frame. ABV is a fraction in [0,1]. Keep authored targets separate from observed actions.
+Use stable ASCII snake_case IDs. Display strings never act as primary keys. Use locale keys `ko` and `en`. Store time durations in milliseconds. Store money as integer minor units: cents of a dollar since T031 (D043, D047). Use nonnegative integer microliters for measured liquid quantities (1 ml = 1,000 µl), rendering ml to the player; continuous pours accumulate subunit remainder rather than losing it each frame. ABV is a fraction in [0,1]. Keep authored targets separate from observed actions.
 
 ## Core records
 | Record | Fields and invariant |
@@ -86,6 +86,13 @@ T029 additions (B030, D044):
 T030 additions (B031, D045):
 - **`results`** (save migration 5), one row per finished visit, written with it: `craft` and `fit` (None when nothing was served), `findings` (JSON: part, kind, points, values, events), `status` (`pending` while being judged, `final`), `score` (0-100, None when not judged), `band`, `why` (not judged, or a judgement's failure so far), `judgement` (the checked `RapportReply` as JSON), `rubric` (its prompt version) and `updated_at`. This completes the `Evaluation` row above: drink components, rapport, evidence IDs (the findings' events, the judgement's line IDs), rubric version and provisional (pending) or final status, keyed by encounter_id.
 - **`ResultRow`** (`persistence/saves.py`) is the row; **`Result`** (`systems/results.py`): the visit's `Evaluation` (None if nothing was served), its `Rapport` and `pending`; `to_row`, `from_row` and `settled`.
+
+T031 additions (B032, D047):
+- **Stock units:** µl for a liquid, pieces for a garnish (category `garnish`), per ingredient; brands share it. **`Pack`** (`Balance.packs`, per category): `units` and `cents`. The other money values are in `Balance` too (`starting_cash`, `markup`, `price_step`, `min_price`, `tip_low/neutral/high`, `tip_poor_drink`, `restock_below`).
+- **`results`** (migration 6) gains `sale`, `used` and `wasted` (cents; None before T031, read as 0); `Result` and `ResultRow` carry them, and `Result.tip(balance)` follows from the sale, the final band and whether the drink pleased (None while being judged).
+- **`ledger`** (migration 6): `entry_id`, `kind` (`start`, `sale`, `tip`, `purchase`), `encounter_id` (a sale's or tip's visit), `cents` (+ in, - out), `items` (a purchase's units per ingredient, JSON) and `at`; unique per (encounter_id, kind), and a trigger refuses an entry that would take the sum below zero. The cash is the sum.
+- **`stock`** (migration 6): `ingredient_id`, `units` (never below zero). `open_books` gives a save without books a new game's cash and stock, and a new ingredient a pack; `buy` adds a purchase in one transaction, or changes nothing if the cash is short; `record_visit` takes the visit's `used` off.
+- **`Visit`** (`systems/visit.py`) takes the stock at the start (`stock`, None for no limits): `used` and `wasted` (units per ingredient), `left(ingredient)`, `makeable` and `OutOfStock`; **`Pour.limit_ul`** makes a pour run dry.
 
 ## AI request envelope
 `request_id`, `encounter_id`, `conversation_revision`, `kind`, `language`, `context`, `output_contract_version` (since T024: `DialogueRequest`, B022, carried by a `jobs.JobRequest`). The model's context includes stable identity, only the facts the guest may tell now (B023), relevant memory, recent turns, and a bounded game snapshot. Server/provider errors never masquerade as dialogue text.

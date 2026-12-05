@@ -157,6 +157,12 @@ class Unlocks:
         found += [("tool", t, self.tools[t]) for t in sorted(tools_needed(recipe))]
         return sorted((w for w in found if w[2] > level), key=lambda w: w[2])
 
+    def opened(self, after: int, upto: int) -> dict[str, list[str]]:
+        """What the levels after `after` up to `upto` open: 'items', 'tools' and 'recipes',
+        each in catalogue order."""
+        kinds = {"items": self.items, "tools": self.tools, "recipes": self.recipes}
+        return {k: [i for i, lv in d.items() if after < lv <= upto] for k, d in kinds.items()}
+
 
 @dataclass(frozen=True)
 class Progress:

@@ -322,7 +322,7 @@ def test_the_bill_shows_the_money_and_fits(new_app, lang):
     app.go(Results(app))
     app.frame([], 0)
     cells = app.scene.bill()
-    assert [amount for _, amount in cells] == ["$8.00", "…", "−$1.29", "$0.11", "…", "$208.00"]
+    assert [amount for _, amount in cells] == ["$8.00", "…", "−$1.29", "$0.11", "…", "$208.00", "…"]
     room = BILL.w // len(cells) - 8
     for label, amount in cells:
         assert app.scene.label_font.size(label)[0] <= room
@@ -330,7 +330,7 @@ def test_the_bill_shows_the_money_and_fits(new_app, lang):
     gate.set()
     frames_until(app, lambda: not app.results[EID].pending)
     amounts = [amount for _, amount in app.scene.bill()]
-    assert amounts == ["$8.00", "$1.20", "−$1.29", "$0.11", "$7.91", "$209.20"]
+    assert amounts == ["$8.00", "$1.20", "−$1.29", "$0.11", "$7.91", "$209.20", "+50"]  # XP (T032)
 
 
 @pytest.mark.parametrize("lang", ["en", "ko"])

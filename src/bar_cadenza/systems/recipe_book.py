@@ -70,17 +70,12 @@ class RecipeBook:
         progress: Progress | None = None,
         left: Callable[[str], int] | None = None,
     ) -> None:
-        """`progress`: what is open at the player's level (T032), None for everything;
-        `left`: what is left in stock of an inventory item (T031, D048), None for no
-        limits."""
-        self.catalogue, self.language, self.progress, self.left = (
-            catalogue,
-            language,
-            progress,
-            left,
-        )
-        if left is not None and progress is not None:  # what the level has not opened: none
-            self.left = lambda item: left(item) if progress.item(item) else 0
+        """`progress`: what is open at the player's level (T032), None for everything; it may
+        change (the level cheat). `left`: what is left in stock of an inventory item (T031,
+        D048), None for no limits."""
+        self.catalogue, self.language, self.progress = catalogue, language, progress
+        self._stock = left
+        self.left = None if left is None else self._left
         self.recipes = catalogue.recipes
         stocked = {b.ingredient_id for b in catalogue.bottles.values()}
         stocked |= {i for i, d in catalogue.ingredients.items() if d.category == "garnish"}
@@ -147,6 +142,11 @@ class RecipeBook:
 
     def name(self, rid: str) -> str:
         return getattr(self.recipes[rid].name, self.language)
+
+    def _left(self, item: str) -> int:
+        """What is left of an item; none of one the level has not opened (T032)."""
+        open_ = self.progress is None or self.progress.item(item)
+        return self._stock(item) if open_ else 0
 
     def locked(self, rid: str) -> int | None:
         """The level that opens it, if not reached yet (T032)."""

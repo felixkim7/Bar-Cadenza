@@ -125,7 +125,7 @@ class OutOfStock(InvalidTransition):
 
 
 class Locked(InvalidTransition):
-    """The inventory item is not open at the player's level yet (T032)."""
+    """An inventory item or a tool the player's level has not opened yet (T032)."""
 
     def __init__(self, item: str, level: int) -> None:
         super().__init__(f"{item} opens at level {level}")
@@ -172,10 +172,9 @@ class Visit:
         A named order the level has not opened yet is asked as a recommendation."""
         self.catalogue, self.script, self.shift, self.language = catalogue, script, shift, language
         self.stock = None if stock is None else dict(stock)
-        self.progress = progress
         self.guest = catalogue.characters[script.character_id]
         self.encounter = Encounter(encounter_id(shift, self.guest.character_id))
-        self.available = [r for r in catalogue.recipes if progress is None or progress.recipe(r)]
+        self.set_progress(progress)
         eid = self.encounter.encounter_id
         last = earlier[-1] if earlier else None
         pleased = last is not None and last.outcome is Outcome.PLEASED
@@ -240,6 +239,14 @@ class Visit:
         self._guest_says(opening or self.guest.opening)
         self.encounter.read_reply()  # the guest's line is on screen; the player's turn
         self.encounter.move(Phase.ORDERING)
+
+    def set_progress(self, progress: Progress | None) -> None:
+        """What is open at the player's level (T032): the recipes offered, the items that can
+        be picked. The level cheat changes it mid-visit; the order stays as it was made."""
+        self.progress = progress
+        self.available = [
+            r for r in self.catalogue.recipes if progress is None or progress.recipe(r)
+        ]
 
     # --- state the scene reads ---
     @property
@@ -380,6 +387,12 @@ class Visit:
         left = self._lefts()
         recipes = self.catalogue.recipes
         return [r for r in self.available if not short(self.catalogue, recipes[r], left)]
+
+    def check_tool(self, tool: str) -> None:
+        """Locked if the level has not opened the tool (T032): the mixing glass, the bar
+        spoon, crushed ice, the muddler, the blender, the picks."""
+        if self.progress is not None and not self.progress.tool(tool):
+            raise Locked(tool, self.progress.unlocks.tools[tool])
 
     def _in_stock(self, item: str) -> None:
         """Locked if the level has not opened it (T032), OutOfStock if none is left."""
@@ -608,6 +621,7 @@ class Visit:
     def pick_spoon(self) -> None:
         """Pick the bar spoon to stir with (picking it again puts it back)."""
         self._check_open()
+        self.check_tool("bar_spoon")
         if not self.pouring:
             spoon = not self.spoon
             self.put_down()
@@ -617,6 +631,7 @@ class Visit:
         """Pick the muddler to press the pieces in a vessel with (picking it again puts it
         back; T017C)."""
         self._check_open()
+        self.check_tool("muddler")
         if not self.pouring:
             muddler = not self.muddler
             self.put_down()
@@ -633,6 +648,8 @@ class Visit:
         self._check_open()
         if kind not in ICE_UL:
             raise ValueError(f"unknown ice {kind!r}")
+        if kind == "crushed":
+            self.check_tool("crushed_ice")
         if not self.pouring:
             self.put_down()
             self.ice = kind
@@ -694,6 +711,7 @@ class Visit:
         self._check_open()
         if kind not in PICKS:
             raise ValueError(f"unknown pick {kind!r}")
+        self.check_tool("picks")
         if not self.pouring:
             same = kind == self.pick
             self.put_down()

@@ -35,9 +35,9 @@ def saved_codes(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def last_level(monkeypatch):
-    """The game plays at the last level unless a test sets one, so every recipe and bottle
-    is open as before levels (T032); a test of locks sets BAR_CADENZA_LEVEL or passes a
-    Progress itself."""
+    """The game plays at the last level (the level cheat, T032) unless a test sets one, so
+    every recipe and bottle is open as before levels; a test of locks sets `cheat_level`
+    (None: the level earned) or passes a Progress itself."""
     monkeypatch.setenv("BAR_CADENZA_LEVEL", "20")
 
 

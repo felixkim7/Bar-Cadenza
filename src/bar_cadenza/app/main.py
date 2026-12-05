@@ -76,6 +76,7 @@ from bar_cadenza.systems.evaluation import Evaluation
 from bar_cadenza.systems.rapport import Rapport, assess, unjudgeable
 from bar_cadenza.systems.results import Result, from_row, settled, to_row
 from bar_cadenza.ui.fonts import KOREAN, load_font
+from bar_cadenza.ui.palette import BURNT_COFFEE, CHAMPAGNE
 
 log = logging.getLogger(__name__)
 
@@ -207,10 +208,13 @@ class App:
         self.results: dict[str, Result] = {}  # the save's visits' results (T030)
         self.judge: JobRunner | None = None  # judgements of conversations (T030)
         self.judging: dict[str, RapportRequest] = {}  # results being judged, by encounter
-        # T032: what each level opens; the XP earned; a developer's lowest level, for checks
+        # T032: what each level opens; the XP earned; the level cheat (None: the level earned)
         self.unlocks = progression.Unlocks(catalogue)
         self.xp = 0
-        self.min_level = int(os.environ.get("BAR_CADENZA_LEVEL", "1"))
+        cheat = os.environ.get("BAR_CADENZA_LEVEL")
+        self.cheat_level: int | None = int(cheat) if cheat else None
+        self.seen_level = 1  # the level last shown before a shift: what is new since (T032)
+        self._cheat_until = 0.0  # its notice shows until then (time.monotonic)
         # T031: cents, and µl or garnish pieces per inventory item (D048); a new game's till played
         self.cash, self.stock = self._start()
         self.running = True
@@ -223,6 +227,7 @@ class App:
         self.results, self.xp = {}, 0
         self._forget()
         self.cash, self.stock = self._start()
+        self.seen_level = self.level
         return self.save_game(self.session)
 
     def _start(self) -> tuple[int, dict[str, int]]:
@@ -235,22 +240,43 @@ class App:
 
     @property
     def level(self) -> int:
-        """The bartender's level from the XP earned (T032), at least BAR_CADENZA_LEVEL."""
-        found = progression.level_for(self.catalogue.progression, self.xp)
-        return min(max(found, self.min_level), len(self.catalogue.progression.levels))
+        """The bartender's level (T032): the cheat's while one is set, else the XP's."""
+        if self.cheat_level is not None:
+            return min(max(self.cheat_level, 1), len(self.catalogue.progression.levels))
+        return progression.level_for(self.catalogue.progression, self.xp)
 
     @property
     def progress(self) -> progression.Progress:
         return progression.Progress(self.unlocks, self.level)
 
+    def cheat(self, step: int) -> None:
+        """The level cheat, for testing (Ctrl+Shift+↑/↓; BAR_CADENZA_LEVEL at launch): one
+        level up or down at once, the screen and the guest's visit included, with a pack of
+        each item it opens as a level-up would. Not saved: a restart plays the level earned."""
+        self.cheat_level = self.level + step
+        self.cheat_level = self.seen_level = self.level  # within 1 and the last
+        self._grant()
+        progress = self.progress
+        if (view := getattr(self.scene, "book", None)) is not None:
+            view.book.progress = progress
+            view.refresh()
+        if (visit := getattr(self.scene, "visit", None)) is not None:
+            visit.set_progress(progress)
+        self._cheat_until = time.monotonic() + 2
+
     def _earn(self, xp: int) -> None:
-        """XP earned (T032): a level it reaches delivers a pack of each item it opens, once,
-        as the stock row an item gets when it first opens (saves.open_books)."""
+        """XP earned (T032): a level it reaches delivers its packs (`_grant`)."""
         before = self.level
         self.xp += xp
-        if self.level == before:
-            return
+        if self.level != before:
+            self._grant()
+
+    def _grant(self) -> None:
+        """A pack of each item open at the level that has never had one, once: the stock row an
+        item gets when it first opens (saves.open_books)."""
         new = {k: n for k, n in self._packs().items() if k not in self.stock}
+        if not new:
+            return
         if self.save_path is not None:
             try:
                 self.cash, self.stock = open_books(self.save_path, self.cash, new)
@@ -292,6 +318,7 @@ class App:
             return f"save.{exc.reason}"
         self.session, self.visits, self.save_path = session, visits, path
         self.results, (self.cash, self.stock) = results | late, books
+        self.seen_level = self.level
         self._forget()
         self.summarize()  # what an earlier session left to make
         return None
@@ -452,6 +479,7 @@ class App:
     def buy(self, packs: Mapping[str, int]) -> str | None:
         """Buy `packs` (per item, D048) between shifts (T031), with the cash: never into debt.
         Returns the notice's locale key; nothing is bought unless it is saved."""
+        packs = {k: n for k, n in packs.items() if self.progress.item(k)}  # what is open (T032)
         cents, units = economy.bill(self.catalogue, packs)
         if not units:
             return None
@@ -645,6 +673,8 @@ class App:
         for event in events:
             if event.type == pygame.QUIT:
                 self.running = False
+            elif self._cheat_key(event):
+                continue
             else:
                 stalled |= event.type in STALL_EVENTS
                 self.scene.handle(event)
@@ -660,6 +690,23 @@ class App:
             update()
         self.audio.loop(getattr(self.scene, "sounding", set()))
         self.scene.draw(self.screen)
+        if time.monotonic() < self._cheat_until:  # the cheat's level, over any screen
+            text = self.t("cheat.level", level=self.level)
+            shown = self.small_font.render(f" {text} ", True, CHAMPAGNE, BURNT_COFFEE)
+            self.screen.blit(
+                shown, shown.get_rect(midtop=(LOGICAL_SIZE[0] // 2, 48))
+            )  # under the clock
+
+    def _cheat_key(self, event) -> bool:
+        """Ctrl+Shift+↑/↓ in a game: the level cheat (T032), never passed on."""
+        if event.type != pygame.KEYDOWN or self.session is None:
+            return False
+        if event.key not in (pygame.K_UP, pygame.K_DOWN) or not (
+            event.mod & pygame.KMOD_CTRL and event.mod & pygame.KMOD_SHIFT
+        ):
+            return False
+        self.cheat(1 if event.key == pygame.K_UP else -1)
+        return True
 
 
 def _report_startup_error(message: str) -> None:

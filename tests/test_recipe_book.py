@@ -28,7 +28,7 @@ UNLOCKED = {  # at level 7 (T032): the house recipes of the beginner levels
 def house_app(new_app):
     """The game at level 7 with the house recipes only, so what a search finds can be listed
     here."""
-    new_app.catalogue, new_app.min_level = house(new_app.catalogue), 7
+    new_app.catalogue, new_app.cheat_level = house(new_app.catalogue), 7
     return new_app
 
 
@@ -176,7 +176,7 @@ def test_esc_closes_the_book_before_it_pauses(new_app):
 
 def test_only_an_unlocked_recipe_is_pinned_and_only_before_the_drink(new_app):
     app = new_app
-    app.min_level = 7  # the Negroni opens later (T032)
+    app.cheat_level = 7  # the Negroni opens later (T032)
     bar = open_bar(app)
     key(app, pygame.K_f, pygame.KMOD_CTRL)
     first = bar.visit.recipe_id

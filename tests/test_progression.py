@@ -9,18 +9,34 @@ import dataclasses
 import json
 import shutil
 import sqlite3
+import uuid
 
+import pygame
 import pytest
+from conftest import E
 from pydantic import ValidationError
+from test_back_bar import ctrl
+from test_bar_views import key
 from test_results import DRINK, EID, visit
 
+from bar_cadenza.ai.client import accept, build_request
+from bar_cadenza.ai.dialogue import AIError
+from bar_cadenza.ai.mock import mock_backend
+from bar_cadenza.ai.server import handle
 from bar_cadenza.app.main import StartupError, load_catalogue
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Progression
 from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
 from bar_cadenza.domain.session import Session
 from bar_cadenza.persistence import saves
-from bar_cadenza.persistence.saves import create_save, load_results, open_books, record_visit
+from bar_cadenza.persistence.saves import (
+    CONTENT_VERSION,
+    create_save,
+    load_results,
+    open_books,
+    record_visit,
+)
+from bar_cadenza.scenes.shell import TURN_NS, VIEW_NS, Bar, PreShift, Results
 from bar_cadenza.systems import economy
 from bar_cadenza.systems.progression import (
     Progress,
@@ -193,7 +209,7 @@ def test_a_named_order_the_level_has_not_opened_is_asked_as_a_recommendation(cat
 
 def test_xp_is_earned_once_and_saved_and_a_new_level_brings_its_packs(new_app):
     app = new_app
-    app.min_level = 1
+    app.cheat_level = None  # the level earned
     app.new_game("en")
     first = economy.packs_of(app.catalogue, Progress(app.unlocks, 1).items_open())
     assert app.level == 1 and app.stock == first and len(first) == 9
@@ -208,14 +224,12 @@ def test_xp_is_earned_once_and_saved_and_a_new_level_brings_its_packs(new_app):
     app.xp, app.stock = 0, {}
     assert app.continue_game() is None
     assert (app.xp, app.level) == (100, 2) and app.stock == second  # no pack twice
-    app.min_level = 5  # BAR_CADENZA_LEVEL, the developer's checks
-    assert app.level == 5 and app.progress.recipe("mojito") == (app.unlocks.recipes["mojito"] <= 5)
 
 
 def test_a_save_from_before_t032_starts_at_level_1(new_app, monkeypatch):
     """D043: like a new game, keeping its guests, memories and stock rows."""
     app = new_app
-    app.min_level = 1
+    app.cheat_level = None  # the level earned
     monkeypatch.setattr(saves, "MIGRATIONS", saves.MIGRATIONS[:6])
     monkeypatch.setattr(saves, "SCHEMA_VERSION", 6)
     path = create_save(app.saves, Session("en"))  # as T031 wrote it: a pack of everything
@@ -234,3 +248,154 @@ def test_a_save_from_before_t032_starts_at_level_1(new_app, monkeypatch):
     assert app.continue_game() is None
     assert (app.xp, app.level) == (0, 1) and app.stock == every
     assert load_results(path)[0].xp is None and app.visits[0].encounter_id == EID
+
+
+def test_the_level_cheat_moves_the_level_at_once_and_saves_nothing(new_app):
+    """Ctrl+Shift+↑/↓ (T032, for testing): one level up or down, within 1 and the last, the
+    guest's visit and the recipe book too, with a level-up's packs; the XP stays as earned."""
+    app = new_app
+    app.cheat_level = None
+    app.new_game("en")
+    app.go(PreShift(app))
+    app.go(Bar(app))
+    app.frame([], 0)
+    bar = app.scene
+    assert app.level == 1 and "margarita" not in bar.visit.available
+    view = bar.view
+
+    def press(key, times=1):
+        held = pygame.KMOD_CTRL | pygame.KMOD_SHIFT
+        event = E(pygame.KEYDOWN, key=key, mod=held, unicode="", scancode=0)
+        app.frame([event] * times, 0)
+
+    press(pygame.K_UP, 6)  # held: the key repeats
+    margarita = app.unlocks.recipes["margarita"]
+    assert app.level == 7 and margarita <= 7 and "margarita" in bar.visit.available
+    assert bar.book.book.locked("margarita") is None and bar.view == view  # no tilt
+    assert set(app.stock) == set(Progress(app.unlocks, 7).items_open())  # their packs
+    press(pygame.K_DOWN, 30)
+    assert app.level == 1 and "margarita" not in bar.visit.available
+    assert bar.book.book.locked("margarita") == margarita
+    press(pygame.K_UP, 99)
+    assert app.level == 20 and app.xp == 0
+    assert all(r.xp in (None, 0) for r in load_results(app.save_path))  # nothing saved
+
+
+# --- round 2: in the game ---
+def level_one_bar(app, lang="en") -> Bar:
+    """A new game at the level earned (1), at the bar."""
+    app.cheat_level = None
+    app.new_game(lang)
+    app.go(Bar(app))
+    app.frame([], 0)
+    return app.scene
+
+
+def test_what_the_level_has_not_opened_is_not_at_the_bar(new_app):
+    app = new_app
+    bar = level_one_bar(app)
+    key(app, pygame.K_DOWN, VIEW_NS)  # the work station: the speed rack and the tray
+    app.frame([], 0)
+    shelves = {k for k in bar.router.holds if k.startswith("shelf:")}
+    garnishes = {k for k in bar.router.holds if k.startswith("garnish:")}
+    assert shelves == {"shelf:gordons", "shelf:bacardi_carta_blanca", "shelf:smirnoff"}
+    assert garnishes == {"garnish:lime_wedge"}
+    assert {"ice:crushed", "pick:ball"} <= set(bar.router.holds)  # tools: shown, locked
+    key(app, pygame.K_UP, VIEW_NS)
+    ctrl(app, pygame.K_RIGHT, TURN_NS)  # the back bar: nothing open there yet
+    assert not any(k.startswith("shelf:") for k in bar.router.holds)
+    assert not bar.on_shelf("campari") and not bar.on_shelf("tanqueray_no_ten")
+    app.cheat_level = app.unlocks.items["campari"]
+    app.frame([], 0)
+    assert bar.on_shelf("campari") and not bar.on_shelf("tanqueray_no_ten")
+
+
+def test_a_locked_bottle_or_tool_says_when_it_opens(new_app):
+    app = new_app
+    bar = level_one_bar(app)
+    t = app.t
+
+    def press(hold):
+        bar._apply(("hold", hold))
+        return t(bar.notice, what=bar.locked[0], level=bar.locked[1])
+
+    assert press("shelf:campari") == "Opens at level 5: Campari."  # it crashed in round 1
+    assert bar.visit.bottle is None
+    assert press("spoon") == "Opens at level 2: Bar spoon." and not bar.visit.spoon
+    assert press("muddler") == "Opens at level 4: Muddler." and not bar.visit.muddler
+    assert press("ice:crushed") == "Opens at level 3: Crushed ice." and bar.visit.ice is None
+    assert press("pick:ball") == "Opens at level 7: Cocktail picks." and bar.visit.pick is None
+    assert press("vessel:blender") == "Opens at level 6: Blender."
+    bar._apply(("hold", "shelf:gordons"))  # open: in hand
+    assert bar.visit.bottle == "gin"
+    assert press("vessel:mixing_glass") == "Opens at level 2: Mixing glass."
+    assert bar.visit.target is None  # nothing poured into it
+    press_up = E(pygame.KEYDOWN, key=pygame.K_UP, mod=pygame.KMOD_CTRL | pygame.KMOD_SHIFT)
+    app.frame([press_up], 0)  # the level cheat: level 2
+    bar._apply(("hold", "spoon"))
+    assert bar.visit.spoon
+
+
+@pytest.mark.parametrize("lang", ["en", "ko"])
+def test_before_a_shift_the_level_what_opened_and_the_inventory(new_app, lang):
+    app = new_app
+    app.cheat_level = None
+    app.new_game(lang)
+    shift = PreShift(app)
+    assert shift.level_up is None
+    assert (
+        shift.level_text()
+        == {
+            "en": "Level 1 · Beginner · 0 / 60 XP",
+            "ko": "레벨 1 · 초급 · 0 / 60 XP",
+        }[lang]
+    )
+    first = set(shift.book.stock.found(""))
+    assert first == set(app.catalogue.progression.levels[0].items)
+    cash = app.cash
+    assert app.buy({"campari": 1}) is None and app.cash == cash  # not open: not sold
+    assert shift.why_not("negroni").startswith(
+        {"en": "Unlocks at level 17: needs ", "ko": "레벨 17에 열립니다. 필요: "}[lang]
+    )
+    app.finish_visit(visit(1, "offline"), DRINK)
+    assert dict(Results(app).bill())[t_xp(app)] == "+50"
+    app.finish_visit(visit(2, "offline"), DRINK)
+    shift = PreShift(app)
+    opened = app.catalogue.progression.levels[1]
+    names = {"en": ", Mixing glass, Bar spoon", "ko": ", 믹싱 글라스, 바 스푼"}[lang]
+    assert shift.level_up_text() == app.t(
+        "preshift.level_up",
+        level=2,
+        items=len(opened.items),
+        recipes=len(opened.recipes),
+        tools=names,
+    )
+    assert first < set(PreShift(app).book.stock.found(""))
+    assert PreShift(app).level_up is None  # said once
+
+
+def t_xp(app) -> str:
+    return app.t("results.money.xp")
+
+
+def test_the_ai_is_offered_only_what_is_open_and_its_locked_picks_are_refused(catalogue):
+    u = Unlocks(catalogue)
+    shop = Visit(catalogue, script_for_shift(catalogue, 1), 1, "en", progress=Progress(u, 1))
+    request = build_request(shop, 0, uuid.uuid4().hex)
+    assert set(request.available_recipe_ids) == set(catalogue.progression.levels[0].recipes)
+    raw = json.dumps(
+        {"utterance": "A Negroni?", "expression_id": "neutral", "intent": "order",
+         "order_proposal": {"recipe_id": "negroni"}}
+    )  # fmt: skip
+    answer = handle(request.model_dump_json().encode(), catalogue, CONTENT_VERSION,
+                    lambda context: raw, "live")  # fmt: skip
+    assert answer[0] == 502 and json.loads(answer[1])["error"] == "INVALID_RESPONSE"
+    forged = json.loads(mock_backend(catalogue)(request.model_dump_json().encode())[1])
+    forged["reply"] |= {"intent": "order", "order_proposal": {"recipe_id": "negroni"}}
+    with pytest.raises(AIError):
+        accept((200, json.dumps(forged).encode()), request, catalogue)
+    empty = economy.packs_of(catalogue, Progress(u, 1).items_open()) | {"bacardi_carta_blanca": 0}
+    dry = Visit(catalogue, script_for_shift(catalogue, 1), 1, "en", stock=empty,
+                progress=Progress(u, 1))  # fmt: skip
+    offered = build_request(dry, 0, uuid.uuid4().hex).available_recipe_ids
+    assert "daiquiri" not in offered  # no rum left: not offered either

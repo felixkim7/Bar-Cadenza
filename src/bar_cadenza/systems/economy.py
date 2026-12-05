@@ -1,40 +1,82 @@
 """The bar's money and stock (T031, D047): menu prices, what stock is worth, sales and tips,
 in whole cents. No pygame.
 
-Stock is kept per ingredient, in µl for a liquid and in pieces for a garnish; every bottle of
-an ingredient pours from it. Each ingredient category is bought by the pack (`Balance.packs`),
-which also sets what a µl or a piece is worth. A recipe's menu price is what its ingredients
-as written cost (its muddled pieces too, not its garnish) times `markup`, rounded up to
-`price_step` and at least `min_price`. A served drink is paid for unless it was unfinished;
+Stock is kept per item of the inventory (D048, `Catalogue.items`): each bottle of a liquid on
+its own (Bombay Sapphire and Tanqueray No. Ten apart, though both pour gin), else the
+ingredient (a garnish, or a liquid no bottle pours); in µl for a liquid and in pieces for a
+garnish. Each is bought by its category's pack (`Balance.packs`), at the bottle's own price if
+it has one, which also sets what a µl or a piece of it is worth. A drink's menu price is what
+its recipe's ingredients as written cost (its muddled pieces too, not its garnish), each at
+the price of the bottles it was poured from, times `markup`, rounded up to `price_step` and
+at least `min_price`: a Blue Label drink costs far more than a Black Label one (D048). A served drink is paid for unless it was unfinished;
 the tip is a share of the price set by the conversation's band (D044), cut to
 `tip_poor_drink`% when the drink did not please. Ice and glasses are free.
 """
 
 import math
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from fractions import Fraction
 
-from bar_cadenza.domain.catalogue import Balance, Catalogue, Pack, RecipeDefinition
+from bar_cadenza.domain.catalogue import Balance, Catalogue, Localized, Pack, RecipeDefinition
 from bar_cadenza.domain.encounter import Outcome, VisitRecord
 
 UNPAID = (Outcome.UNFINISHED, Outcome.NOT_SERVED)
 
 
-def pack(catalogue: Catalogue, ingredient_id: str) -> Pack:
-    return catalogue.balance.packs[catalogue.ingredients[ingredient_id].category]
+def ingredient(catalogue: Catalogue, item: str) -> str:
+    """The ingredient an inventory item holds."""
+    return catalogue.items.get(item, item)
+
+
+def name(catalogue: Catalogue, item: str) -> Localized:
+    """What an item, or any bottle, is called: its product's name, else its ingredient's."""
+    if (bottle := catalogue.bottles.get(item)) is not None:
+        return bottle.name or catalogue.ingredients[bottle.ingredient_id].name
+    return catalogue.ingredients[item].name
+
+
+def pack(catalogue: Catalogue, item: str) -> Pack:
+    """How an item is bought: its category's pack, at the bottle's own price if it has one."""
+    category = catalogue.balance.packs[catalogue.ingredients[ingredient(catalogue, item)].category]
+    bottle = catalogue.bottles.get(item)
+    if bottle is None or bottle.cents is None:
+        return category
+    return Pack(units=category.units, cents=bottle.cents)
+
+
+def house(catalogue: Catalogue, ingredient_id: str) -> str:
+    """The ingredient's house pour: its cheapest item (the first of equals)."""
+    return min(catalogue.items_of[ingredient_id], key=lambda item: pack(catalogue, item).cents)
+
+
+def pour_from(
+    catalogue: Catalogue,
+    ingredient_id: str,
+    left: Callable[[str], int | None] | None = None,
+    prefer: Iterable[str] = (),
+) -> str:
+    """The item a pour of the ingredient takes when no bottle is named: one of `prefer`
+    with some left, else the cheapest with some left (the house pour), else the cheapest.
+    `left`: what is left of an item (None: no limit)."""
+    items = catalogue.items_of[ingredient_id]
+    cheapest = sorted(items, key=lambda item: pack(catalogue, item).cents)
+    for item in [*prefer, *cheapest]:
+        if item in items and (left is None or (n := left(item)) is None or n > 0):
+            return item
+    return cheapest[0]
 
 
 def _worth(catalogue: Catalogue, used: Mapping[str, int]) -> Fraction:
     total = Fraction(0)
-    for iid, units in used.items():
-        p = pack(catalogue, iid)
+    for item, units in used.items():
+        p = pack(catalogue, item)
         total += Fraction(units * p.cents, p.units)
     return total
 
 
 def worth(catalogue: Catalogue, used: Mapping[str, int]) -> int:
-    """What `used` (units per ingredient) is worth, in cents, to the nearest."""
+    """What `used` (units per item) is worth, in cents, to the nearest."""
     return math.floor(_worth(catalogue, used) + Fraction(1, 2))
 
 
@@ -50,18 +92,28 @@ def needs(recipe: RecipeDefinition, garnish: bool = True) -> dict[str, int]:
     return dict(total)
 
 
-def price(catalogue: Catalogue, recipe_id: str) -> int:
-    """The recipe's menu price, in cents."""
-    b = catalogue.balance
-    cost = _worth(catalogue, needs(catalogue.recipes[recipe_id], garnish=False)) * b.markup
-    return max(b.min_price, math.ceil(cost / b.price_step) * b.price_step)
+def price(catalogue: Catalogue, recipe_id: str, poured: Mapping[str, int] | None = None) -> int:
+    """The drink's menu price, in cents: each ingredient as written at the price of the
+    bottles it was `poured` from (µl per item, each in the share it gave), else at its house
+    pour's, so an overpour or a spill never raises it."""
+    b, poured, cost = catalogue.balance, poured or {}, Fraction(0)
+    for iid, units in needs(catalogue.recipes[recipe_id], garnish=False).items():
+        given = {k: poured[k] for k in catalogue.items_of[iid] if poured.get(k, 0) > 0}
+        given = given or {house(catalogue, iid): 1}
+        rate = sum(
+            Fraction(n * pack(catalogue, k).cents, pack(catalogue, k).units)
+            for k, n in given.items()
+        )
+        cost += units * rate / sum(given.values())
+    return max(b.min_price, math.ceil(cost * b.markup / b.price_step) * b.price_step)
 
 
-def sale(catalogue: Catalogue, visit: VisitRecord) -> int:
-    """What the guest pays: the price of the recipe served, unless it was unfinished."""
+def sale(catalogue: Catalogue, visit: VisitRecord, poured: Mapping[str, int] | None = None) -> int:
+    """What the guest pays: the price of the drink served, made from the bottles it was
+    `poured` from (µl per item), unless it was unfinished."""
     if visit.recipe_id is None or visit.outcome in UNPAID:
         return 0
-    return price(catalogue, visit.recipe_id)
+    return price(catalogue, visit.recipe_id, poured)
 
 
 def tip(balance: Balance, sale_cents: int, band: str, pleased: bool) -> int:
@@ -72,32 +124,37 @@ def tip(balance: Balance, sale_cents: int, band: str, pleased: bool) -> int:
     return sale_cents * share[band] * kept // 10_000
 
 
-def short(recipe: RecipeDefinition, left: Callable[[str], int]) -> list[str]:
-    """What there is too little of to make the recipe as written."""
-    return [iid for iid, units in needs(recipe).items() if left(iid) < units]
+def short(catalogue: Catalogue, recipe: RecipeDefinition, left: Callable[[str], int]) -> list[str]:
+    """The ingredients there is too little of to make the recipe as written, all of each
+    one's bottles counted (`left`: what is left of an item)."""
+    return [
+        iid
+        for iid, units in needs(recipe).items()
+        if sum(left(item) for item in catalogue.items_of[iid]) < units
+    ]
 
 
 def starting_stock(catalogue: Catalogue) -> dict[str, int]:
-    """A new game's stock: one pack of every ingredient."""
-    return {iid: pack(catalogue, iid).units for iid in catalogue.ingredients}
+    """A new game's stock: one pack of every item."""
+    return {item: pack(catalogue, item).units for item in catalogue.items}
 
 
 def low(catalogue: Catalogue, stock: Mapping[str, int]) -> dict[str, int]:
-    """Restock: one pack of each ingredient under `restock_below`% of one."""
+    """Refill: one pack of each item under `restock_below`% of one."""
     below = catalogue.balance.restock_below
     return {
-        iid: 1
-        for iid in catalogue.ingredients
-        if stock.get(iid, 0) * 100 < pack(catalogue, iid).units * below
+        item: 1
+        for item in catalogue.items
+        if stock.get(item, 0) * 100 < pack(catalogue, item).units * below
     }
 
 
 def bill(catalogue: Catalogue, packs: Mapping[str, int]) -> tuple[int, dict[str, int]]:
-    """What buying `packs` (packs per ingredient) costs, in cents, and the units it adds."""
-    found = {iid: (pack(catalogue, iid), n) for iid, n in packs.items() if n > 0}
+    """What buying `packs` (packs per item) costs, in cents, and the units it adds."""
+    found = {item: (pack(catalogue, item), n) for item, n in packs.items() if n > 0}
     return (
         sum(p.cents * n for p, n in found.values()),
-        {iid: p.units * n for iid, (p, n) in found.items()},
+        {item: p.units * n for item, (p, n) in found.items()},
     )
 
 

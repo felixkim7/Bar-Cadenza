@@ -284,9 +284,9 @@ def test_quitting_while_it_is_judged_settles_it_on_the_next_load(new_app):
     gate.set()
     app._stop()  # the game quits before the answer is taken
     assert app.continue_game() is None
-    assert app.results[EID] == Result(EID, DRINK, not_judged("late"), sale=1100)
+    assert app.results[EID] == Result(EID, DRINK, not_judged("late"), sale=800)
     assert load_results(app.save_path)[0].why == "late" and not app.judging
-    assert app.cash == 20_000 + 1100 + 165  # the sale and, not judged, the neutral tip (T031)
+    assert app.cash == 20_000 + 800 + 120  # the sale and, not judged, the neutral tip (T031)
 
 
 def test_scripted_silent_and_offline_visits_are_final_at_once(new_app):

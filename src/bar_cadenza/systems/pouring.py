@@ -71,6 +71,7 @@ class Pour:
     poured_ul: int = 0  # left the bottle
     spilled_ul: int = 0  # of that, missed the vessel
     limit_ul: int | None = None  # what is left in stock
+    item_id: str | None = None  # the inventory item it pours from: its bottle (D048)
 
     @property
     def dry(self) -> bool:
@@ -110,6 +111,11 @@ class Strain:
     def __post_init__(self) -> None:
         self.held = dict(self.source.contents)
         self.held_ul = sum(self.held.values())
+
+    @property
+    def dry(self) -> bool:
+        """All it held has left."""
+        return self.poured_ul >= self.held_ul
 
     @property
     def spilled_ul(self) -> int:

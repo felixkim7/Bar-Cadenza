@@ -205,7 +205,7 @@ class App:
         self.results: dict[str, Result] = {}  # the save's visits' results (T030)
         self.judge: JobRunner | None = None  # judgements of conversations (T030)
         self.judging: dict[str, RapportRequest] = {}  # results being judged, by encounter
-        # T031: cents, and µl or garnish pieces per ingredient; a new game's until one is played
+        # T031: cents, and µl or garnish pieces per inventory item (D048); a new game's till played
         self.cash, self.stock = self._start()
         self.running = True
         self.scene = MainMenu(self)
@@ -282,11 +282,13 @@ class App:
         busy_lines: Collection[int] = (),
         used: Mapping[str, int] | None = None,
         wasted: Mapping[str, int] | None = None,
+        poured: Mapping[str, int] | None = None,
     ) -> str:
         """A finished visit is saved once, keyed by its encounter, so a reload never replays
         it, with its result (T030): the drink's evaluation and the conversation's, sent to be
         judged unless it cannot be (`unjudgeable`, or no AI service). With it, once (T031):
-        the sale, the stock it `used` (of that `wasted`), and the tip if it is not judged.
+        the sale (priced by the bottles the drink served was `poured` from, D048), the stock
+        it `used` (of that `wasted`), and the tip if it is not judged.
         Leaving mid-visit saves nothing: the visit starts over. Its summary goes after."""
         eid, result, request, tip = visit.encounter_id, None, None, 0
         if eid not in self.session.visited:
@@ -298,7 +300,7 @@ class App:
                     log.warning("cannot build a judgement (%s)", type(exc).__name__)
                     why = "INVALID_CONTEXT"
             used, worth = used or {}, partial(economy.worth, self.catalogue)
-            sale = economy.sale(self.catalogue, visit)
+            sale = economy.sale(self.catalogue, visit, poured)
             rapport = Rapport(None, "neutral", why)
             result = Result(
                 eid, drink, rapport, request is not None, sale, worth(used), worth(wasted or {})
@@ -310,8 +312,8 @@ class App:
         notice = self.save_game(self.session, visit, result, tip, used)
         if result is not None:  # after the save, which opens a new file's books first
             self.cash += result.sale + tip
-            for iid, units in used.items():
-                self.stock[iid] = max(self.stock.get(iid, 0) - units, 0)
+            for item, units in used.items():
+                self.stock[item] = max(self.stock.get(item, 0) - units, 0)
         if request is not None:
             self.judging[eid] = request
             self._judge(eid)
@@ -405,7 +407,7 @@ class App:
                 log.warning("cannot settle the results: %s", exc)
 
     def buy(self, packs: Mapping[str, int]) -> str | None:
-        """Buy `packs` (per ingredient) between shifts (T031), with the cash: never into debt.
+        """Buy `packs` (per item, D048) between shifts (T031), with the cash: never into debt.
         Returns the notice's locale key; nothing is bought unless it is saved."""
         cents, units = economy.bill(self.catalogue, packs)
         if not units:
@@ -420,8 +422,8 @@ class App:
                 log.warning("cannot save a purchase: %s", exc)
                 return f"save.{exc.reason}"
         self.cash -= cents
-        for iid, n in units.items():
-            self.stock[iid] = self.stock.get(iid, 0) + n
+        for item, n in units.items():
+            self.stock[item] = self.stock.get(item, 0) + n
         return "stock.bought"
 
     def _forget(self) -> None:

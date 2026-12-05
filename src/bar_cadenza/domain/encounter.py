@@ -140,6 +140,7 @@ class PreparationEvent(Record):
     dilution_ul: int | None = Field(default=None, ge=0)  # shaking, stirring, blending: melted
     presses: int | None = Field(default=None, ge=0)  # muddling: presses counted (T017C)
     pick: ID | None = None  # a garnish on a cocktail pick: which pick (T017C)
+    item_id: ID | None = None  # a measure: the inventory item it left, its bottle (D048)
 
     @model_validator(mode="after")
     def _valid(self) -> "PreparationEvent":
@@ -166,8 +167,9 @@ class PreparationEvent(Record):
 @dataclass(frozen=True)
 class Consumption:
     """What a drink used up, served or discarded (T020), for the economy (T031): µl that left
-    each bottle (what landed plus what spilled, the jigger's included), µl of ice by kind,
-    the garnishes (on the glass and dropped in, T017C) and the glass."""
+    each bottle (what landed plus what spilled, the jigger's included) by inventory item
+    (D048: the bottle, else the ingredient), µl of ice by kind, the garnishes (on the glass
+    and dropped in, T017C) and the glass."""
 
     ingredients: dict[str, int]
     ice: dict[str, int]
@@ -225,7 +227,7 @@ class Drink:
         ice: Counter[str] = Counter()
         for e in self.events:
             if e.action is Technique.MEASURE:
-                poured[e.ingredient_id] += e.amount_ul + (e.spilled_ul or 0)
+                poured[e.item_id or e.ingredient_id] += e.amount_ul + (e.spilled_ul or 0)
             elif e.action is Technique.ADD_ICE:
                 ice[e.ice] += e.amount_ul
         garnishes = (*self.garnishes, *self.dropped)

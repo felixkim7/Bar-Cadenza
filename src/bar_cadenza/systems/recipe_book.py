@@ -69,7 +69,8 @@ class RecipeBook:
         level: int = LEVEL,
         left: Callable[[str], int] | None = None,
     ) -> None:
-        """`left`: what is left in stock of an ingredient (T031); None for no limits."""
+        """`left`: what is left in stock of an inventory item (T031, D048); None for no
+        limits."""
         self.catalogue, self.language, self.level, self.left = catalogue, language, level, left
         self.recipes = catalogue.recipes
         stocked = {b.ingredient_id for b in catalogue.bottles.values()}
@@ -150,8 +151,9 @@ class RecipeBook:
         return [i for i in ids if i and i not in self.stocked]
 
     def short(self, rid: str) -> list[str]:
-        """What there is too little of in stock to make it as written (T031)."""
-        return economy.short(self.recipes[rid], self.left) if self.left else []
+        """What there is too little of in stock to make it as written (T031), all of each
+        ingredient's bottles counted (D048)."""
+        return economy.short(self.catalogue, self.recipes[rid], self.left) if self.left else []
 
     def makeable(self, rid: str) -> bool:
         """Unlocked, with everything it needs at the bar (each glass is in the fridge) and

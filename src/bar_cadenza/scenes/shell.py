@@ -41,7 +41,8 @@ from bar_cadenza.domain.encounter import (
     ShakeMetrics,
     Talk,
 )
-from bar_cadenza.systems.economy import dollars
+from bar_cadenza.systems.economy import dollars, pour_from
+from bar_cadenza.systems.economy import name as item_name
 from bar_cadenza.systems.evaluation import Finding, asked
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
 from bar_cadenza.systems.pouring import Pour
@@ -629,7 +630,7 @@ class Settings:
 
 class PreShift:
     """Before opening: the cash (T031); Open the bar, the Guest journal (the recipe book over
-    this screen at its Guests tab, T023, or Ctrl+J; Ctrl+F at its recipes) or Buy stock (at
+    this screen at its Guests tab, T023, or Ctrl+J; Ctrl+F at its recipes) or Buy inventory (at
     its Stock tab, where stock is bought; T031); typing goes to the search of the recipes
     and the stock. Esc or a click outside it closes it; nothing can be pinned until the bar
     is open."""
@@ -868,7 +869,7 @@ class Bar:
         self.notice: str | None = app.ai_notice if self.visit else "bar.no_guest"
         self.save_notice: str | None = None
         self.spilled_ul = 0  # the last pour's overflow, for its notice
-        self.out_of: str | None = None  # the last ingredient found out of stock (T031)
+        self.out_of: str | None = None  # the last item found out of stock (T031, D048)
         self.shaken = ("", "")  # the last shake's seconds and style, for its notice
         self.stirred = ("", "")  # all the stirring's seconds and turns, for its notice
         self.blended = ""  # all the blending's seconds, for its notice (T017C)
@@ -1040,13 +1041,13 @@ class Bar:
         self.book.show(self.visit.recipe_id if self.visit else None)
         self._type_in(self.book.field if tab != "guests" else self.field)
 
-    def _left(self, ingredient_id: str) -> int:
-        """What is left of an ingredient in stock: the visit's use taken off while it lasts
-        (T031)."""
+    def _left(self, item: str) -> int:
+        """What is left of an inventory item in stock: the visit's use taken off while it
+        lasts (T031, D048)."""
         visit = self.visit
         if visit and not visit.gone:
-            return visit.left(ingredient_id)
-        return self.app.stock.get(ingredient_id, 0)
+            return visit.left(item)
+        return self.app.stock.get(item, 0)
 
     def _live(self):
         """The visit under way as recorded so far, for the journal (T023)."""
@@ -1146,8 +1147,8 @@ class Bar:
             try:
                 self._hold(value, now)
             except OutOfStock as out:  # none left (T031): a garnish in hand goes back
-                self.notice, self.out_of = "bar.out_of", out.ingredient_id
-                if visit.garnish == out.ingredient_id:
+                self.notice, self.out_of = "bar.out_of", out.item
+                if visit.garnish == out.item:
                     visit.put_down()
         elif kind == "release" and value == "pour" and visit is not None:
             if spilled := visit.end_pour(now):
@@ -1291,7 +1292,7 @@ class Bar:
             return
         if visit.bottle == iid and self.picked != bottle_id:
             visit.put_down()  # another bottle of the same: this one instead
-        visit.pick_bottle(iid)
+        visit.pick_bottle(iid, bottle_id)
         self.picked = bottle_id
         if visit.bottle:
             self._bring(bottle_id)
@@ -1314,10 +1315,14 @@ class Bar:
             self.others.pop(0)
 
     def _bottle_for(self, ingredient_id: str) -> str | None:
-        """The bottle of `ingredient_id` on the counter, else its first anywhere."""
-        bottles = self.app.catalogue.bottles
-        here = [*self.counter_bottles(), *bottles]
-        return next((b for b in here if bottles[b].ingredient_id == ingredient_id), None)
+        """The bottle of `ingredient_id` a recipe card row takes: one on the counter with
+        some left, else the cheapest with some left (the house pour, D048), else the
+        cheapest; a garnish's jar. None if no bottle holds it."""
+        catalogue = self.app.catalogue
+        mine = [b for b, d in catalogue.bottles.items() if d.ingredient_id == ingredient_id]
+        if not mine or catalogue.items_of[ingredient_id] == [ingredient_id]:
+            return mine[0] if mine else None
+        return pour_from(catalogue, ingredient_id, self._left, self.counter_bottles())
 
     def _press_vessel(self, vessel: str, now: int) -> None:
         """A picked bottle is poured into any vessel; a picked-up jigger is tipped into one; the
@@ -1504,10 +1509,11 @@ class Bar:
         )
 
     def _spent(self) -> tuple:
-        """The finished visit's drink, the lines said while making it, and the stock it used
-        and wasted (T031): finish_visit's arguments after the record."""
+        """The finished visit's drink, the lines said while making it, the stock it used and
+        wasted (T031) and the bottles the drink served came from (D048): finish_visit's
+        arguments after the record."""
         visit = self.visit
-        return visit.evaluation, visit.busy_lines, visit.used, visit.wasted
+        return visit.evaluation, visit.busy_lines, visit.used, visit.wasted, visit.served_from
 
     def _drink_blocked(self) -> str | None:
         """Why the drink controls do nothing now, if they don't."""
@@ -1743,16 +1749,20 @@ class Bar:
             self._moved_at, self._moved_ns = self.pointer, now
         self.sounding = set() if self.paused or not self.here else self._going(now)
 
+    def flowing(self) -> bool:
+        """Something runs out of the tilted bottle or vessel: drawn as a stream and heard; a
+        bottle that has run dry or a vessel emptied while still held shows and sounds none."""
+        return self.visit.pouring and self.tilt > STREAM_FROM and not self.visit.pour.dry
+
     def _going(self, now: int) -> set[str]:
         """The sounds of the actions going on."""
         visit, on = self.visit, set()
-        if visit.pouring and self.tilt > STREAM_FROM:
-            pour = visit.pour
-            if not visit.source:
-                jigger = pour.vessel.vessel_id == "jigger"
-                on.add("pour_to_jigger" if jigger else "bottle_pour")
-            elif pour.poured_ul < pour.held_ul:  # until it runs out
+        if self.flowing():
+            if visit.source:
                 on.add("cocktail_pour")
+            else:
+                jigger = visit.pour.vessel.vessel_id == "jigger"
+                on.add("pour_to_jigger" if jigger else "bottle_pour")
         if self.tip and not self.tip.ice and tip_motion(now - self.tip.start_ns)[2]:
             on.add("jigger_pour")
         if any(self.overflow_running(v, now) for v in VESSELS):
@@ -3013,7 +3023,7 @@ class Bar:
             pivot = (asset.pivot[0] * s, asset.pivot[1] * s)
             image = app.assets.image(asset.asset_id, s)
             blit_tilted(dst, image, pivot, cam.point(mouth, s), angle)
-        if self.visit.pouring and self.tilt > STREAM_FROM:
+        if self.flowing():
             color = self._colors()[self.shown]
             self._draw_stream(dst, cam, mouth, self.focus, surfaces, color)
 
@@ -3070,7 +3080,7 @@ class Bar:
             strainer = pygame.transform.flip(image(JULEP, s), True, False)
             blit_tilted(dst, strainer, _scaled(middle, s), at, angle)
         held = self.visit.vessels[self.lifted].contents
-        if self.visit.pouring and self.tilt > STREAM_FROM and held:
+        if self.flowing():
             color = mixed_color(held, self._colors())
             self._draw_stream(dst, cam, rim, self.focus, surfaces, color)
 
@@ -3187,8 +3197,8 @@ class Bar:
         app, visit = self.app, self.visit
         if name == "glass" and visit and visit.glass_id is None:
             return app.t("bar.glass_spot")
-        if name in app.catalogue.bottles:  # one fetched to the counter
-            name = app.catalogue.bottles[name].ingredient_id
+        if name in app.catalogue.bottles:  # one fetched to the counter: its product (D048)
+            return self._name_of(name)
         if name in app.catalogue.ingredients:  # a bottle
             return self._name(app.catalogue.ingredients[name])
         if name == "spoon":
@@ -3255,7 +3265,7 @@ class Bar:
         """The pour view's label: the jigger shows what it holds; a free pour into the shaker
         or glass shows no amount (D028)."""
         app, visit = self.app, self.visit
-        bottle = visit.bottle and self._name(app.catalogue.ingredients[visit.bottle])
+        bottle = visit.item and self._name_of(visit.item)
         action = app.t("bar.hold.pour", bottle=bottle) if bottle else app.t("bar.pick_next")
         if visit.source:
             action = app.t("bar.hold.strain")
@@ -3275,6 +3285,10 @@ class Bar:
 
     def _name(self, definition) -> str:
         return getattr(definition.name, self.app.session.language)
+
+    def _name_of(self, item: str) -> str:
+        """An inventory item's or bottle's name: its product's (D048)."""
+        return getattr(item_name(self.app.catalogue, item), self.app.session.language)
 
     def _draw_status(self, screen, now: int) -> None:
         top = 38 + round(UP_SHIFT * ease(self.down))  # under the look-up arrow
@@ -3314,7 +3328,7 @@ class Bar:
         if self.here and visit.target:
             lines.append(self.pour_label())
             if isinstance(visit.pour, Pour) and visit.pour.dry:  # T031
-                item = self._name(app.catalogue.ingredients[visit.pour.ingredient_id])
+                item = self._name_of(visit.pour.item_id or visit.pour.ingredient_id)
                 lines.append(app.t("bar.ran_dry", item=item))
             if visit.pour and visit.pour.spilled_ul:  # the overflow as it happens (D028)
                 lines.append(app.t("bar.spilled", ml=_ml(visit.pour.spilled_ul)))
@@ -3366,7 +3380,7 @@ class Bar:
         if self.garnish_shown:
             values["garnish"] = self._name(app.catalogue.ingredients[self.garnish_shown])
         if self.out_of:
-            values["item"] = self._name(app.catalogue.ingredients[self.out_of])
+            values["item"] = self._name_of(self.out_of)
         if self.tip and notice == self.tip.notice and not tip_motion(now - self.tip.start_ns)[2]:
             notice = None  # a tip's notice waits until the jigger pours
         return lines + [app.t(key, **values) for key in (notice, self.save_notice) if key]

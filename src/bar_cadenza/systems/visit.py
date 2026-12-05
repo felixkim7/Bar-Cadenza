@@ -50,10 +50,11 @@ Returning guests (T028): a guest met before plays their next script (`script_for
 greets by how the last visit went and, if its drink pleased them, orders it again by name.
 What they told before counts as told (`known`), so it is not told again.
 
-Stock (T031, D047, systems/economy.py): given the bar's stock, a bottle or garnish with none
-left cannot be picked (OutOfStock), a pour stops when the bottle runs dry, and `used` and
-`wasted` say what the visit took from stock and what of that never reached the guest. A
-recommendation's card starts on a recipe there is enough of to make.
+Stock (T031, D047, systems/economy.py): given the bar's stock, kept per inventory item (each
+bottle on its own, D048), a bottle or garnish with none left cannot be picked (OutOfStock), a
+pour stops when the bottle runs dry, and `used` and `wasted` say what the visit took from
+each item and what of that never reached the guest. A recommendation's card starts on a
+recipe there is enough of to make, all of each ingredient's bottles counted.
 """
 
 from collections import Counter
@@ -82,7 +83,7 @@ from bar_cadenza.domain.encounter import (
     VisitRecord,
 )
 from bar_cadenza.domain.session import Language
-from bar_cadenza.systems.economy import short
+from bar_cadenza.systems.economy import ingredient, pour_from, short
 from bar_cadenza.systems.evaluation import Evaluation, evaluate, mixed_ms, targets
 from bar_cadenza.systems.ice import ICE_UL, ICED, IceKind, add_ice, dilute
 from bar_cadenza.systems.muddling import Muddle
@@ -112,11 +113,11 @@ SIPS = 8  # the served glass empties a sip at a time (T022)
 
 
 class OutOfStock(InvalidTransition):
-    """None of this ingredient is left in stock (T031)."""
+    """None of this inventory item is left in stock (T031): a bottle, or a garnish (D048)."""
 
-    def __init__(self, ingredient_id: str) -> None:
-        super().__init__(f"out of {ingredient_id}")
-        self.ingredient_id = ingredient_id
+    def __init__(self, item: str) -> None:
+        super().__init__(f"out of {item}")
+        self.item = item
 
 
 def script_for_shift(
@@ -205,6 +206,7 @@ class Visit:
         self.pick: str | None = None  # a cocktail pick in hand (T017C)
         self.skewered: list[str] = []  # the garnishes on it
         self.bottle: str | None = None  # the picked bottle (an ingredient ID)
+        self.item: str | None = None  # which bottle that is: its inventory item (D048)
         self.ice: IceKind | None = None  # the tongs or scoop in hand, with this ice (T017)
         self.source: str | None = None  # the vessel picked to strain from (D031)
         self.garnish: str | None = None  # in hand, to put on the glass (an ingredient ID)
@@ -311,13 +313,14 @@ class Visit:
             total.update(consumed.ingredients)
             total.update(consumed.garnishes)
         if isinstance(self.pour, Pour):
-            total[self.pour.ingredient_id] += self.pour.poured_ul
-        return {iid: n for iid, n in total.items() if n}
+            total[self.pour.item_id or self.pour.ingredient_id] += self.pour.poured_ul
+        return {item: n for item, n in total.items() if n}
 
     @property
     def wasted(self) -> dict[str, int]:
         """Of `used`, what never reached the guest: the drinks thrown out, and of the one
-        served, what spilled, was dumped or stayed behind in a vessel."""
+        served, what spilled, was dumped or stayed behind in a vessel; an ingredient poured
+        from two bottles in the share each gave."""
         total: Counter[str] = Counter()
         for drink in self.encounter.drinks:
             consumed = drink.consumed
@@ -325,19 +328,30 @@ class Visit:
                 total.update(consumed.ingredients)
                 total.update(consumed.garnishes)
             elif drink.state is DrinkState.SERVED:
-                for iid, ul in consumed.ingredients.items():
-                    total[iid] += max(ul - self._in_glass.get(iid, 0), 0)
-        return {iid: n for iid, n in total.items() if n}
+                poured: Counter[str] = Counter()
+                for item, ul in consumed.ingredients.items():
+                    poured[ingredient(self.catalogue, item)] += ul
+                for item, ul in consumed.ingredients.items():
+                    iid = ingredient(self.catalogue, item)
+                    total[item] += max(ul - self._in_glass.get(iid, 0) * ul // poured[iid], 0)
+        return {item: n for item, n in total.items() if n}
 
-    def left(self, ingredient_id: str) -> int | None:
-        """What is left in stock of an ingredient (µl, or garnish pieces): the visit's use
-        and the pieces on the pick in hand taken off. None without stock limits."""
-        return None if self.stock is None else self._lefts()(ingredient_id)
+    @property
+    def served_from(self) -> dict[str, int]:
+        """What left each bottle for the drink served (µl per item), which sets its price
+        (D048); empty until served."""
+        served = [d for d in self.encounter.drinks if d.state is DrinkState.SERVED]
+        return dict(served[0].consumed.ingredients) if served else {}
+
+    def left(self, item: str) -> int | None:
+        """What is left in stock of an inventory item (µl, or garnish pieces): the visit's
+        use and the pieces on the pick in hand taken off. None without stock limits."""
+        return None if self.stock is None else self._lefts()(item)
 
     def _lefts(self) -> Callable[[str], int]:
         used = Counter(self.used)
         used.update(self.skewered)
-        return lambda iid: self.stock.get(iid, 0) - used[iid]
+        return lambda item: self.stock.get(item, 0) - used[item]
 
     @property
     def makeable(self) -> list[str]:
@@ -345,11 +359,12 @@ class Visit:
         if self.stock is None:
             return list(self.available)
         left = self._lefts()
-        return [r for r in self.available if not short(self.catalogue.recipes[r], left)]
+        recipes = self.catalogue.recipes
+        return [r for r in self.available if not short(self.catalogue, recipes[r], left)]
 
-    def _in_stock(self, ingredient_id: str) -> None:
-        if (n := self.left(ingredient_id)) is not None and n <= 0:
-            raise OutOfStock(ingredient_id)
+    def _in_stock(self, item: str) -> None:
+        if (n := self.left(item)) is not None and n <= 0:
+            raise OutOfStock(item)
 
     @property
     def record(self) -> VisitRecord:
@@ -541,19 +556,23 @@ class Visit:
         """What is in the drink so far: everywhere but the jigger."""
         return sum(v.total_ul for name, v in self.vessels.items() if name != "jigger")
 
-    def pick_bottle(self, ingredient_id: str) -> None:
-        """Pick a bottle to pour. Picking it again puts it down; in the pour view, a new
-        bottle is brought to the same vessel."""
+    def pick_bottle(self, ingredient_id: str, bottle_id: str | None = None) -> None:
+        """Pick a bottle to pour: `bottle_id`, else the ingredient's house pour with some left
+        (D048). Picking it again puts it down; in the pour view, a new bottle is brought to
+        the same vessel."""
         self._check_open()
         if ingredient_id not in self.catalogue.ingredients:
             raise ValueError(f"unknown ingredient {ingredient_id!r}")
+        item = bottle_id or pour_from(self.catalogue, ingredient_id, self.left)
+        if self.catalogue.items.get(item) != ingredient_id:
+            raise ValueError(f"{item!r} is not a bottle of {ingredient_id!r}")
         if self.pouring:
             return  # both hands are on the pour
         same = ingredient_id == self.bottle and self.target is None
         if not same:
-            self._in_stock(ingredient_id)
+            self._in_stock(item)
         self.put_down()
-        self.bottle = None if same else ingredient_id
+        self.bottle, self.item = (None, None) if same else (ingredient_id, item)
 
     def pick_jigger(self) -> bool:
         """Pick up the jigger to tip it into a vessel; False if it is empty."""
@@ -582,7 +601,7 @@ class Visit:
             self.muddler = muddler
 
     def put_down(self) -> None:
-        self.bottle = self.ice = self.source = self.garnish = self.pick = None
+        self.bottle = self.item = self.ice = self.source = self.garnish = self.pick = None
         self.tipping = self.spoon = self.muddler = False
         self.skewered = []
 
@@ -749,9 +768,10 @@ class Visit:
             if self.source:  # the drink stays as mixed
                 self.pour = Strain(self.vessels[self.source], into, now_ns)
             else:
-                self._in_stock(self.bottle)
+                self._in_stock(self.item)
                 self._assemble(now_ns)
-                self.pour = Pour(self.bottle, into, now_ns, limit_ul=self.left(self.bottle))
+                left = self.left(self.item)
+                self.pour = Pour(self.bottle, into, now_ns, limit_ul=left, item_id=self.item)
         return True
 
     def shaker_ready(self, now_ns: int) -> bool:
@@ -784,6 +804,7 @@ class Visit:
                 pour.landed_ul,
                 spilled=pour.spilled_ul,
                 vessel=pour.vessel.vessel_id,
+                item=pour.item_id,
             )
         return pour.spilled_ul
 
@@ -792,7 +813,7 @@ class Visit:
         self.end_pour(now_ns)
         was_open, self.target = self.target is not None, None
         if was_open:
-            self.bottle = self.source = None
+            self.bottle = self.item = self.source = None
         return was_open
 
     def tip(self, vessel: str, now_ns: int) -> int:
@@ -1089,6 +1110,7 @@ class Visit:
         dilution=None,
         presses=None,
         pick=None,
+        item=None,
     ) -> None:
         drink = self.drink
         drink.record(
@@ -1110,6 +1132,7 @@ class Visit:
                 dilution_ul=dilution,
                 presses=presses,
                 pick=pick,
+                item_id=item,
             )
         )
 

@@ -5,8 +5,9 @@ summaries still to make (the local request journal), written with the visit they
 in one transaction. The save and its memory are one file, so deleting it deletes both. Since
 T030 each visit's result is written with it too, and made final once (D044). Since T031 the
 bar's money is a ledger of cash in and out (the start, each visit's sale and tip, purchases)
-that can never sum below zero, and its stock a row per ingredient: the sale and the stock a
-visit used go with the visit, its tip with its result's becoming final, once per visit each.
+that can never sum below zero, and its stock a row per inventory item (each bottle on its
+own since D048; the column keeps its name, ingredient_id): the sale and the stock a visit used
+go with the visit, its tip with its result's becoming final, once per visit each.
 
 Each new game is its own file in the per-user saves folder, so a damaged or newer-version
 save is never overwritten by another game. Every operation is one transaction: a failure
@@ -167,7 +168,7 @@ class Books(NamedTuple):
     """The bar's money and stock as stored (T031)."""
 
     cash: int  # cents
-    stock: dict[str, int]  # µl, or garnish pieces, per ingredient
+    stock: dict[str, int]  # µl, or garnish pieces, per inventory item (D048)
 
 
 class SaveError(Exception):
@@ -358,7 +359,7 @@ def settle_results(path: Path, tips: Mapping[str, int] | None = None) -> None:
 
 def open_books(path: Path, cash: int, stock: Mapping[str, int]) -> Books:
     """The bar's money and stock (T031); a save without them (new, or from before T031) gets
-    `cash` and `stock` first, as does an ingredient new to the content."""
+    `cash` and `stock` first, as does an item new to the content (each bottle, D048)."""
     try:
         with _transaction(path) as db:
             _upgrade(db, path)
@@ -375,7 +376,7 @@ def open_books(path: Path, cash: int, stock: Mapping[str, int]) -> Books:
 
 
 def buy(path: Path, cents: int, units: Mapping[str, int]) -> bool:
-    """A purchase of `units` (per ingredient) for `cents`, in one transaction (T031); False,
+    """A purchase of `units` (per item) for `cents`, in one transaction (T031); False,
     changing nothing, if the cash is short."""
     try:
         with _transaction(path) as db:

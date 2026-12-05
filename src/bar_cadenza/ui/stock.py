@@ -1,8 +1,10 @@
-"""The stock page (T031, D047): the recipe book's Stock tab, code-drawn in its palette. Every
-ingredient, found by the book's search, with what is left of it (a bar against one pack, in
-ml or pieces, low ones in oxblood) and what a pack holds and costs. Before a shift Buy adds a
-pack and Restock a pack of each low one, paid from the cash and never into debt; at the bar
-the page is only shown. The wheel and Page Up/Down scroll it; time goes on."""
+"""The inventory page (T031, D047): the recipe book's Inventory tab, code-drawn in its palette.
+Every item of the inventory (D048: each bottle by its product's name, Bombay Sapphire and
+Tanqueray No. Ten apart; else the ingredient), found by the book's search by its product's or
+its ingredient's name, with what is left of it (a bar against one pack, in ml or pieces, low
+ones in oxblood) and what a pack holds and costs. Before a shift Buy adds a pack and Refill a
+pack of each low one, paid from the cash and never into debt; at the bar the page is only
+shown. The wheel and Page Up/Down scroll it; time goes on."""
 
 from collections.abc import Callable
 
@@ -40,27 +42,31 @@ NAME_W, BAR_W, LEFT_W, PACK_W, BUY_W = 236, 64, 86, 150, 60  # columns, left to 
 
 class StockPage:
     def __init__(self, app, fonts: dict, left: Callable[[str], int], shop: bool) -> None:
-        """`left`: what is left of an ingredient; `shop`: it can be bought here."""
+        """`left`: what is left of an item; `shop`: it can be bought here."""
         self.app, self.f, self.left, self.shop = app, fonts, left, shop
         self.scroll = 0
         self.said: str | None = None  # the last purchase, as said
-        names = {iid: d.name for iid, d in app.catalogue.ingredients.items()}
+        catalogue = app.catalogue
         self._texts = {
-            iid: [(fold(text), initials(text)) for text in (name.en, name.ko)]
-            for iid, name in names.items()
+            item: [
+                (fold(text), initials(text))
+                for name in (economy.name(catalogue, item), catalogue.ingredients[iid].name)
+                for text in (name.en, name.ko)
+            ]
+            for item, iid in catalogue.items.items()
         }
 
     def found(self, query: str) -> list[str]:
-        """The ingredients with each word of `query` in a name, in catalogue order."""
+        """The items with each word of `query` in a name, in catalogue order."""
         terms = query.split()
         return [
-            iid
-            for iid, texts in self._texts.items()
+            item
+            for item, texts in self._texts.items()
             if all(any(matches(term, *text) for text in texts) for term in terms)
         ]
 
     def low(self) -> tuple[dict[str, int], int]:
-        """Restock: a pack of each low ingredient, and what that costs."""
+        """Refill: a pack of each low item, and what that costs."""
         packs = economy.low(self.app.catalogue, self.app.stock)
         return packs, economy.bill(self.app.catalogue, packs)[0]
 
@@ -71,10 +77,10 @@ class StockPage:
 
     # --- input ---
     def press(self, what: str) -> None:
-        """Buy:<ingredient> a pack of it, or Restock; said on the page."""
+        """Buy:<item> a pack of it, or Refill; said on the page."""
         app, t = self.app, self.app.t
-        kind, _, iid = what.partition(":")
-        packs = {iid: 1} if kind == "buy" else self.low()[0]
+        kind, _, item = what.partition(":")
+        packs = {item: 1} if kind == "buy" else self.low()[0]
         if not packs:
             self.said = t("stock.all_set")
             return
@@ -82,7 +88,7 @@ class StockPage:
         price = economy.dollars(cents)
         key = app.buy(packs)
         if key == "stock.bought" and kind == "buy":
-            self.said = t("stock.bought", item=self._name(iid), price=price)
+            self.said = t("stock.bought", item=self._name(item), price=price)
         elif key == "stock.bought":
             self.said = t("stock.restocked", price=price)
         elif key == "stock.short":
@@ -97,14 +103,14 @@ class StockPage:
         self.scroll = max(0, self.scroll + way * (VIEW.h - ROW_H))
 
     def holds(self, query: str) -> dict[str, pygame.Rect]:
-        """Each row's Buy in view, "book:stock:buy:<ingredient>" (before a shift only)."""
+        """Each row's Buy in view, "book:stock:buy:<item>" (before a shift only)."""
         if not self.shop:
             return {}
         holds = {}
-        for i, iid in enumerate(self.found(query)):
+        for i, item in enumerate(self.found(query)):
             row = self._row(i)
             if row.colliderect(VIEW):
-                holds[f"book:stock:buy:{iid}"] = self._buy(row).clip(VIEW)
+                holds[f"book:stock:buy:{item}"] = self._buy(row).clip(VIEW)
         return holds
 
     # --- layout ---
@@ -115,13 +121,13 @@ class StockPage:
     def _buy(row: pygame.Rect) -> pygame.Rect:
         return pygame.Rect(row.right - BUY_W, row.y + 4, BUY_W, row.h - 8)
 
-    def _name(self, iid: str) -> str:
-        return getattr(self.app.catalogue.ingredients[iid].name, self.app.session.language)
+    def _name(self, item: str) -> str:
+        return getattr(economy.name(self.app.catalogue, item), self.app.session.language)
 
-    def amount(self, iid: str, units: int) -> str:
+    def amount(self, item: str, units: int) -> str:
         """µl as ml, or garnish pieces."""
-        t = self.app.t
-        if self.app.catalogue.ingredients[iid].category == "garnish":
+        t, catalogue = self.app.t, self.app.catalogue
+        if catalogue.ingredients[economy.ingredient(catalogue, item)].category == "garnish":
             return t("stock.pieces", n=f"{units:,}")
         return t("stock.ml", ml=f"{units / 1000:,.0f}")
 
@@ -153,24 +159,24 @@ class StockPage:
         most = max(0, len(found) * ROW_H - VIEW.h)
         self.scroll = min(self.scroll, most)
         screen.set_clip(VIEW)
-        for i, iid in enumerate(found):
+        for i, item in enumerate(found):
             row = self._row(i)
             if row.colliderect(VIEW):
-                self._draw_row(screen, row, iid, i % 2 == 0, mouse)
+                self._draw_row(screen, row, item, i % 2 == 0, mouse)
         screen.set_clip(None)
         if not found:
             screen.blit(f[17].render(t("stock.none"), True, MUTED), (VIEW.x + 8, VIEW.y + 6))
         _thumb(screen, VIEW.move(8, 0), self.scroll, most, BRASS)
 
-    def _draw_row(self, screen, row: pygame.Rect, iid: str, shade: bool, mouse) -> None:
+    def _draw_row(self, screen, row: pygame.Rect, item: str, shade: bool, mouse) -> None:
         app, t, f = self.app, self.app.t, self.f
         if shade:
             pygame.draw.rect(screen, DARK_PARCHMENT, row, border_radius=3)
-        pack = economy.pack(app.catalogue, iid)
-        left = max(self.left(iid), 0)
+        pack = economy.pack(app.catalogue, item)
+        left = max(self.left(item), 0)
         low = left * 100 < pack.units * app.catalogue.balance.restock_below
         x, y = row.x + 8, row.centery
-        name = f[19].render(_fit(f[19], self._name(iid), NAME_W - 12), True, INK)
+        name = f[19].render(_fit(f[19], self._name(item), NAME_W - 12), True, INK)
         screen.blit(name, name.get_rect(midleft=(x, y)))
         x += NAME_W
         bar = pygame.Rect(x, y - 4, BAR_W - 10, 8)
@@ -179,10 +185,10 @@ class StockPage:
         if full:
             pygame.draw.rect(screen, LOW if low else OLIVE, (*bar.topleft, full, bar.h), 0, 4)
         pygame.draw.rect(screen, BRASS, bar, 1, border_radius=4)
-        amount = f[17].render(self.amount(iid, left), True, LOW if low else INK)
+        amount = f[17].render(self.amount(item, left), True, LOW if low else INK)
         screen.blit(amount, amount.get_rect(midleft=(x + BAR_W, y)))
         x += BAR_W + LEFT_W
-        price = f"{self.amount(iid, pack.units)} · {economy.dollars(pack.cents)}"
+        price = f"{self.amount(item, pack.units)} · {economy.dollars(pack.cents)}"
         text = f[17].render(_fit(f[17], price, PACK_W - 8), True, MUTED)
         screen.blit(text, text.get_rect(midleft=(x, y)))
         if self.shop:

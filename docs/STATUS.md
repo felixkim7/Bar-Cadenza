@@ -12,7 +12,7 @@ Fixes before T032 (the user's requests 2026-12-04, D048), on branch `fix/invento
 - D048 fixes: each branded bottle's pack price (bottles.json `cents`, Claude's estimates of US shelf prices, not looked up) and the Korean product names; the English wording (Buy inventory, INVENTORY, Refill low); the defaults (a recipe card's row takes the bottle on the counter, else the cheapest with some left; a pricier bottle always earns more, with no trade-off yet).
 - T030 (B031, D045): the results screen's wording in both languages; a live judgement through the deployed backend is to be checked by hand.
 - T031 (B032, D047): the amounts in play (prices, packs, tips, the restock mark) are provisional, to be calibrated with T032 and the playtests (O009).
-- T029 (B030, D044): the rubric, weights and bands are provisional; the judge's Korean and English notes are for the user to read; silence costs nothing for now and may change.
+- T029 (B030, D044): the rubric, weights and bands are provisional; the judge's Korean and English notes are for the user to read; silence costs nothing for now; from T037 silence will count at higher levels, busy or not (D050).
 - T039: the `top` ingredient and step (D041 defaults) and their Korean book text "{glass}에 {topped} 채우기".
 - T012: the guest's name and story, and the provisional recipe specs.
 - T013: Margot's offline script (lines before and after serving, reactions, farewell).

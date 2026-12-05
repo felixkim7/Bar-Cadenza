@@ -74,6 +74,12 @@ def test_a_good_row_is_normalized_and_loads_in_the_game(load):
     )
 
 
+def test_a_brand_names_the_bottle_that_alone_makes_its_line(load):
+    """D052: the brands column, by product name or ID."""
+    load({"brands": "hendrick's gin"}, write=True)
+    assert load_catalogue(load.root).recipes["test_collins"].brands() == {"gin": "hendricks_gin"}
+
+
 @pytest.mark.parametrize(
     "change, kind, why",
     [
@@ -94,6 +100,8 @@ def test_a_good_row_is_normalized_and_loads_in_the_game(load):
         ({"ice": "frozen"}, "Rejected", "ice: Input should be"),
         ({"source": ""}, "Rejected", "empty: source"),
         ({"variant_of": "nothing"}, "Rejected", "unknown recipe 'nothing'"),
+        ({"brands": "Campari"}, "Rejected", "pours campari, which the recipe does not take"),
+        ({"brands": "Old Tom"}, "Rejected", "unknown bottle 'Old Tom'"),
     ],
 )
 def test_other_rows_say_why_and_are_not_written(load, change, kind, why):

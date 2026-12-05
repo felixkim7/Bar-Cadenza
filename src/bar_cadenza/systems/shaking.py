@@ -316,3 +316,21 @@ def style(m: ShakeMetrics, intensity: float) -> tuple[str, int, str]:
     """(pattern, levels, strength); levels only for front/back or diagonal strokes, else 0."""
     levels = m.levels if m.pattern in ("front_back", "diagonal") and m.levels > 1 else 0
     return m.pattern, levels, strength(intensity)
+
+
+def drink_style(events) -> tuple[str, int, str] | None:
+    """How a drink was shaken, all its holds (SHAKE events) together, as `style`: the
+    pattern shaken longest, the levels of the longest hold of it, and the strength of the
+    intensity weighted by active time. None if it was not shaken."""
+    shaken = [e for e in events if e.shake and e.shake.active_ms]
+    if not shaken:
+        return None
+    tally: Counter[str] = Counter()
+    for e in shaken:
+        tally[e.shake.pattern] += e.shake.active_ms
+    pattern = tally.most_common(1)[0][0]
+    longest = max(
+        (e for e in shaken if e.shake.pattern == pattern), key=lambda e: e.shake.active_ms
+    )
+    active = sum(e.shake.active_ms for e in shaken)
+    return style(longest.shake, sum(e.intensity * e.shake.active_ms for e in shaken) / active)

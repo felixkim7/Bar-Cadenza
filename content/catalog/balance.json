@@ -28,6 +28,7 @@
     "wrong_glass": 5,
     "missing_garnish": 5,
     "wrong_garnish": 3,
+    "wrong_brand": 5,
     "min_muddle_presses": 4,
     "max_muddle_presses": 20,
     "over_muddled": 5,

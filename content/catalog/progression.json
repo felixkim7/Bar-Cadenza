@@ -61,6 +61,19 @@
         "bond": 9
       }
     ],
+    "shake_styles": [
+      {"from_level": 8, "strength": "standard"},
+      {"from_level": 10, "takes": ["egg_white", "heavy_cream", "whole_milk"], "strength": "vigorous"},
+      {"from_level": 12, "pattern": ["front_back", "diagonal"]},
+      {"from_level": 14, "takes": ["egg_white", "heavy_cream", "whole_milk"], "levels": 2},
+      {"from_level": 15, "tier": 3, "levels": 2},
+      {"from_level": 17, "takes": ["lemon_juice", "lime_juice"], "strength": "vigorous"},
+      {"from_level": 18, "takes": ["egg_white", "heavy_cream"], "strength": "vigorous", "levels": 3},
+      {"from_level": 18, "tier": 3, "takes": ["lemon_juice", "lime_juice"], "strength": "vigorous", "levels": 3},
+      {"from_level": 20, "recipes": [], "pattern": ["circular"], "levels": 0}
+    ],
+    "shake_cost": {"beginner": 3, "intermediate": 3, "advanced": 5},
+    "shake_cost_max": {"beginner": 10, "intermediate": 10, "advanced": 15},
     "levels": [
       {
         "level": 1,

@@ -399,5 +399,11 @@
   "preshift.level": "Level {level} · {band} · {xp} / {next} XP",
   "preshift.level_max": "Level {level} · {band} · {xp} XP",
   "preshift.level_up": "Level {level}! New: {items} bottles and ingredients, {recipes} recipes{tools}. A pack of each new one is in the inventory.",
-  "results.money.xp": "XP"
+  "results.money.xp": "XP",
+  "bar.shake_asked": "Shake: {style}",
+  "bar.shake.at_least": "{style} or harder",
+  "eval.shake_strength": "Shake: {shaken} (asked: {style})",
+  "eval.shake_pattern": "Shake: {shaken} (asked: {style})",
+  "eval.shake_levels": "Shake: {n}-level (asked: {need}-level)",
+  "eval.wrong_brand": "Poured from another bottle than {bottle}"
 }

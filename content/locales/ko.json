@@ -399,5 +399,11 @@
   "preshift.level": "레벨 {level} · {band} · {xp} / {next} XP",
   "preshift.level_max": "레벨 {level} · {band} · {xp} XP",
   "preshift.level_up": "레벨 {level}! 새로 열림: 병·재료 {items}개, 레시피 {recipes}개{tools}. 새로 연 재고가 한 팩씩 들어왔어요.",
-  "results.money.xp": "경험치"
+  "results.money.xp": "경험치",
+  "bar.shake_asked": "셰이크: {style}",
+  "bar.shake.at_least": "{style} 이상",
+  "eval.shake_strength": "셰이크: {shaken} (필요: {style})",
+  "eval.shake_pattern": "셰이크: {shaken} (필요: {style})",
+  "eval.shake_levels": "셰이크: {n}단 (필요: {need}단)",
+  "eval.wrong_brand": "다른 병으로 따름 (필요: {bottle})"
 }

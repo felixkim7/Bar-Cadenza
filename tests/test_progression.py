@@ -10,23 +10,32 @@ import json
 import shutil
 import sqlite3
 import uuid
+from types import SimpleNamespace
 
 import pygame
 import pytest
-from conftest import E
+from conftest import E, glass_on
 from pydantic import ValidationError
 from test_back_bar import ctrl
 from test_bar_views import key
+from test_evaluation import made, named
 from test_results import DRINK, EID, visit
+from test_visit import make
 
 from bar_cadenza.ai.client import accept, build_request
 from bar_cadenza.ai.dialogue import AIError
 from bar_cadenza.ai.mock import mock_backend
 from bar_cadenza.ai.server import handle
 from bar_cadenza.app.main import StartupError, load_catalogue
-from bar_cadenza.app.paths import resource_root
-from bar_cadenza.domain.catalogue import Progression
-from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
+from bar_cadenza.app.paths import content_files, resource_root
+from bar_cadenza.domain.catalogue import (
+    ContentError,
+    Progression,
+    ShakeStyle,
+    Technique,
+    build_catalogue,
+)
+from bar_cadenza.domain.encounter import Line, Outcome, ShakeMetrics, VisitRecord
 from bar_cadenza.domain.session import Session
 from bar_cadenza.persistence import saves
 from bar_cadenza.persistence.saves import (
@@ -36,8 +45,17 @@ from bar_cadenza.persistence.saves import (
     open_books,
     record_visit,
 )
-from bar_cadenza.scenes.shell import TURN_NS, VIEW_NS, Bar, PreShift, Results
+from bar_cadenza.scenes.shell import (
+    TURN_NS,
+    VIEW_NS,
+    Bar,
+    PreShift,
+    Results,
+    finding_text,
+    recipe_lines,
+)
 from bar_cadenza.systems import economy
+from bar_cadenza.systems.evaluation import Finding, evaluate
 from bar_cadenza.systems.progression import (
     Progress,
     Unlocks,
@@ -45,6 +63,7 @@ from bar_cadenza.systems.progression import (
     bond,
     level_for,
     problems,
+    shake_style,
     stage,
     visit_xp,
 )
@@ -300,17 +319,28 @@ def test_what_the_level_has_not_opened_is_not_at_the_bar(new_app):
     garnishes = {k for k in bar.router.holds if k.startswith("garnish:")}
     assert shelves == {"shelf:gordons", "shelf:bacardi_carta_blanca", "shelf:smirnoff"}
     assert garnishes == {"garnish:lime_wedge"}
-    assert {"ice:crushed", "pick:ball"} <= set(bar.router.holds)  # tools: shown, locked
+    assert {"ice:big", "ice:small"} <= set(bar.router.holds)
+    assert not {"ice:crushed", "pick:ball", "pick:ring"} & set(bar.router.holds)  # tools too
     key(app, pygame.K_UP, VIEW_NS)
+    app.frame([], 0)
+    tools = {"vessel:mixing_glass", "vessel:blender", "spoon", "muddler"}
+    assert {"vessel:shaker", "vessel:jigger", "vessel:glass"} <= set(bar.router.holds)
+    assert not tools & set(bar.router.holds)
+    assert not {"mixing_glass", "blender", "spoon", "muddler"} & set(bar.tool_rects())
     ctrl(app, pygame.K_RIGHT, TURN_NS)  # the back bar: nothing open there yet
     assert not any(k.startswith("shelf:") for k in bar.router.holds)
     assert not bar.on_shelf("campari") and not bar.on_shelf("tanqueray_no_ten")
     app.cheat_level = app.unlocks.items["campari"]
     app.frame([], 0)
     assert bar.on_shelf("campari") and not bar.on_shelf("tanqueray_no_ten")
+    ctrl(app, pygame.K_LEFT, TURN_NS)  # back at the counter, level 5: all but the blender
+    assert tools - {"vessel:blender"} <= set(bar.router.holds)
+    assert "vessel:blender" not in bar.router.holds
 
 
-def test_a_locked_bottle_or_tool_says_when_it_opens(new_app):
+def test_a_locked_bottle_or_tool_pressed_says_when_it_opens(new_app):
+    """A bottle from a card row, or a tool pressed anyway (the cheat lowering the level while
+    it is in reach): never a crash."""
     app = new_app
     bar = level_one_bar(app)
     t = app.t
@@ -325,11 +355,8 @@ def test_a_locked_bottle_or_tool_says_when_it_opens(new_app):
     assert press("muddler") == "Opens at level 4: Muddler." and not bar.visit.muddler
     assert press("ice:crushed") == "Opens at level 3: Crushed ice." and bar.visit.ice is None
     assert press("pick:ball") == "Opens at level 7: Cocktail picks." and bar.visit.pick is None
-    assert press("vessel:blender") == "Opens at level 6: Blender."
     bar._apply(("hold", "shelf:gordons"))  # open: in hand
     assert bar.visit.bottle == "gin"
-    assert press("vessel:mixing_glass") == "Opens at level 2: Mixing glass."
-    assert bar.visit.target is None  # nothing poured into it
     press_up = E(pygame.KEYDOWN, key=pygame.K_UP, mod=pygame.KMOD_CTRL | pygame.KMOD_SHIFT)
     app.frame([press_up], 0)  # the level cheat: level 2
     bar._apply(("hold", "spoon"))
@@ -399,3 +426,203 @@ def test_the_ai_is_offered_only_what_is_open_and_its_locked_picks_are_refused(ca
                 progress=Progress(u, 1))  # fmt: skip
     offered = build_request(dry, 0, uuid.uuid4().hex).available_recipe_ids
     assert "daiquiri" not in offered  # no rum left: not offered either
+
+
+# --- round 3: the shake style, the stirring guides and brands by level (D052) ---
+FRONT = ("front_back", "diagonal")
+
+
+def test_shake_styles_are_asked_from_level_8_as_the_table_says(catalogue):
+    p, r = catalogue.progression, catalogue.recipes
+
+    def asked(rid, level, p=p):
+        return shake_style(p, r[rid], level)
+
+    assert asked("daiquiri", 7) == {} and asked("negroni", 20) == {}  # beginner; not shaken
+    assert asked("daiquiri", 8) == {"strength": "standard"}  # not gentle
+    assert asked("daiquiri", 12) == {"strength": "standard", "pattern": FRONT}  # not up-down
+    assert asked("daiquiri", 17) == {"strength": "vigorous", "pattern": FRONT}  # a citrus sour
+    assert asked("pisco_sour", 10) == {"strength": "vigorous"}  # egg white
+    assert asked("pisco_sour", 14)["levels"] == 2 and asked("pisco_sour", 18)["levels"] == 3
+    assert r["last_word"].unlock_level == 3
+    assert asked("last_word", 14).get("levels") is None and asked("last_word", 15)["levels"] == 2
+    assert asked("last_word", 18)["levels"] == 3  # a tier-3 sour: the hard shake
+    circular = p.shake_styles[-1].model_copy(update={"recipes": ("daiquiri",)})  # named (D052)
+    q = p.model_copy(update={"shake_styles": (*p.shake_styles[:-1], circular)})
+    assert asked("daiquiri", 20, q) == {"strength": "vigorous", "pattern": ("circular",)}
+    assert (
+        asked("daiquiri", 19, q)["pattern"] == FRONT and asked("gimlet", 20, q)["pattern"] == FRONT
+    )
+    unknown = p.model_copy(update={"shake_styles": (ShakeStyle(from_level=9, takes=("yak",)),)})
+    found = problems(dataclasses.replace(catalogue, progression=unknown))
+    assert found == ["shake style from level 9: unknown ingredient 'yak'"]
+    with pytest.raises(ValidationError, match="past the last level"):
+        Progression.model_validate(p.model_dump() | {"shake_styles": [{"from_level": 21}]})
+
+
+def shook(catalogue, rid, pattern, levels=0, intensity=0.5):
+    """`rid` made by the book (its 6 s shake has no metrics) and shaken 5 s more, as said."""
+    m = ShakeMetrics(
+        active_ms=5_000,
+        strokes_up_down=20,
+        strokes_front_back=20,
+        reach_up_down=60.0,
+        reach_front_back=60.0,
+        circularity=0.0,
+        levels=levels,
+        pattern=pattern,
+    )
+    shake = dict(action=Technique.SHAKE, end_ms=5_000, intensity=intensity, shake=m)
+    return made(catalogue, rid, extra=[shake])
+
+
+def test_each_part_of_the_shake_style_missed_costs_the_bands_points(catalogue):
+    def lost(drink, level, c=catalogue, rid="daiquiri"):
+        found = evaluate(c, c.recipes[rid], drink, named(rid), level).findings
+        return [(f.kind, f.points) for f in found if f.kind.startswith("shake_")]
+
+    lazy = shook(catalogue, "daiquiri", "up_down", intensity=0.2)  # gentle, straight up-down
+    assert lost(lazy, None) == lost(lazy, 7) == []  # beginner levels ask nothing
+    assert lost(lazy, 8) == [("shake_strength", 3)]
+    assert lost(lazy, 12) == [("shake_strength", 3), ("shake_pattern", 3)]
+    assert lost(lazy, 17) == [("shake_strength", 5), ("shake_pattern", 5)]  # advanced: dearer
+    assert lost(shook(catalogue, "daiquiri", "diagonal", intensity=0.8), 17) == []
+    two = shook(catalogue, "pisco_sour", "front_back", levels=2, intensity=0.9)
+    assert lost(two, 14, rid="pisco_sour") == []
+    assert lost(two, 18, rid="pisco_sour") == [("shake_levels", 5)]  # three asked
+    p = catalogue.progression
+    dear = dataclasses.replace(
+        catalogue,
+        progression=p.model_copy(
+            update={"shake_cost": p.shake_cost.model_copy(update={"advanced": 7})}
+        ),
+    )
+    lazy = shook(dear, "pisco_sour", "up_down", intensity=0.2)
+    assert lost(lazy, 18, dear, "pisco_sour") == [  # 15 at most a drink
+        ("shake_strength", 7),
+        ("shake_pattern", 7),
+        ("shake_levels", 1),
+    ]
+
+
+def test_the_visit_judges_the_shake_at_the_players_level(catalogue):
+    """test_visit's shake: up-down at a standard strength."""
+    u = Unlocks(catalogue)
+
+    def made_at(level):
+        script = script_for_shift(catalogue, 1)
+        v = glass_on(Visit(catalogue, script, 1, "en", progress=Progress(u, level)))
+        make(v, "daiquiri")
+        return [f.kind for f in v.evaluation.findings if f.kind.startswith("shake_")]
+
+    assert made_at(11) == [] and made_at(12) == ["shake_pattern"]
+
+
+@pytest.mark.parametrize("lang", ["en", "ko"])
+def test_the_card_shows_the_style_asked_and_the_finding_names_it(new_app, lang):
+    app = new_app
+    bar = level_one_bar(app, lang)
+    bar.visit.choose_recipe("daiquiri")
+    app.cheat_level = 12
+    asked = {
+        "en": "Shake: Standard or harder · Front–back / Diagonal",
+        "ko": "셰이크: 보통 이상 · 앞뒤 / 대각선",
+    }[lang]
+    assert recipe_lines(app, bar.visit)[-1][2] == asked
+    app.cheat_level = 7
+    assert all(text != asked for *_, text, _ in recipe_lines(app, bar.visit))
+    strength = Finding("craft", "shake_strength", 3, {"shaken": "gentle", "style": "standard"})
+    pattern = Finding("craft", "shake_pattern", 3, {"shaken": "up_down", "style": FRONT})
+    levels = Finding("craft", "shake_levels", 5, {"n": 2, "need": 3})
+    assert [finding_text(app, f) for f in (strength, pattern, levels)] == {
+        "en": [
+            "Shake: Gentle (asked: Standard or harder)",
+            "Shake: Up–down (asked: Front–back / Diagonal)",
+            "Shake: 2-level (asked: 3-level)",
+        ],
+        "ko": [
+            "셰이크: 약하게 (필요: 보통 이상)",
+            "셰이크: 위아래 (필요: 앞뒤 / 대각선)",
+            "셰이크: 2단 (필요: 3단)",
+        ],
+    }[lang]
+
+
+def test_the_stirring_guides_follow_the_band(new_app):
+    """B017, D052: the ring, the dead middle and the turn's arc at beginner levels; the ring
+    and the dead middle at intermediate; none at advanced."""
+    app = new_app
+    bar = level_one_bar(app)
+    stir = SimpleNamespace(lap=lambda: (0.5, True), centre=(200, 200), origin_angle=0.0)
+    stir.direction = 1
+
+    def drawn(level):
+        app.cheat_level = level
+        screen = pygame.Surface((400, 400))
+        bar._draw_stir_ring(screen, stir)
+        return 400 * 400 - pygame.mask.from_threshold(screen, (0, 0, 0), (1, 1, 1, 255)).count()
+
+    beginner, intermediate, advanced = drawn(7), drawn(8), drawn(15)
+    assert beginner > intermediate > advanced == 0
+
+
+def branded(catalogue, rid, iid, bottle):
+    """The catalogue with `rid`'s line of `iid` naming `bottle` (D052)."""
+    r = catalogue.recipes[rid]
+    lines = tuple(
+        i.model_copy(update={"bottle_id": bottle}) if i.ingredient_id == iid else i
+        for i in r.ingredients
+    )
+    recipes = catalogue.recipes | {rid: r.model_copy(update={"ingredients": lines})}
+    return dataclasses.replace(catalogue, recipes=recipes)
+
+
+def test_a_line_that_names_a_bottle_is_made_only_from_it(catalogue):
+    c = branded(catalogue, "gimlet", "gin", "hendricks_gin")
+    u, hendricks = Unlocks(c), Unlocks(c).items["hendricks_gin"]
+    assert u.ready(c.recipes["gimlet"]) == hendricks == 16  # opens with that bottle
+    assert ("item", "hendricks_gin", 16) in u.waiting("gimlet", 1)
+    assert f"level 1: recipe 'gimlet' needs hendricks_gin (level {hendricks})" in problems(c)
+    stock = economy.packs_of(c, c.items)
+    assert not economy.short(c, c.recipes["gimlet"], stock.get)
+    assert economy.short(c, c.recipes["gimlet"], (stock | {"hendricks_gin": 0}).get) == ["gin"]
+    assert economy.price(c, "gimlet") > economy.price(catalogue, "gimlet")  # at its price
+
+    def brand(item):  # 1 ml more of gin, poured from `item`
+        pour = dict(action=Technique.MEASURE, ingredient_id="gin", amount_ul=1_000)
+        drink = made(c, "gimlet", extra=[pour | dict(vessel_id="shaker", item_id=item)])
+        found = evaluate(c, c.recipes["gimlet"], drink, named("gimlet")).findings
+        return [(f.kind, f.points, f.values) for f in found]
+
+    assert brand("hendricks_gin") == []
+    assert brand("gordons") == [("wrong_brand", 5, {"bottle": "hendricks_gin"})]
+
+
+def test_a_brand_must_be_a_bottle_of_its_line():
+    files = {k: v for k, v in content_files(ROOT).items() if k.startswith("content/catalog/")}
+    data = json.loads(files["content/catalog/recipes.json"])
+    knees = next(r for r in data["recipes"] if r["recipe_id"] == "bees_knees")
+    gin = next(i for i in knees["ingredients"] if i["ingredient_id"] == "gin")
+    for bottle, why in (
+        ("campari", "bottle 'campari' pours 'campari', not 'gin'"),
+        ("yak_gin", "unknown bottle 'yak_gin'"),
+    ):
+        gin["bottle_id"] = bottle
+        files["content/catalog/recipes.json"] = json.dumps(data).encode()
+        with pytest.raises(ContentError) as error:
+            build_catalogue(files)
+        assert any(why in problem for problem in error.value.problems)
+
+
+def test_the_card_takes_and_names_the_bottle_a_line_names(new_app):
+    app = new_app
+    app.catalogue = branded(app.catalogue, "gimlet", "gin", "hendricks_gin")
+    app.unlocks = Unlocks(app.catalogue)
+    app.new_game("en")
+    app.go(Bar(app))
+    app.frame([], 0)
+    bar = app.scene
+    bar.visit.choose_recipe("gimlet")
+    assert bar._bottle_for("gin") == "hendricks_gin"
+    rows = [text for *_, text, iid in recipe_lines(app, bar.visit) if iid == "gin"]
+    assert rows == ["□ 60 ml Hendrick's Gin"]

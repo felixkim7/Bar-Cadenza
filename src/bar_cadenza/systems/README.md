@@ -18,4 +18,4 @@ Gameplay coordination. Follow docs/ARCHITECTURE.md: no pygame, no provider SDK c
 
 `economy.py` (T031): prices, what stock is worth, sales, tips, packs and Restock, in whole cents (B032, D047). `visit.py` takes the bar's stock: an empty bottle or garnish cannot be picked, a pour runs dry, and the visit reports what it used and wasted.
 
-`progression.py` (T032): levels from XP, in bands; what each level opens (content/catalog/progression.json, else by rule) and the startup check; XP per visit; each guest's bond and stage (D052, B033). `visit.py` and `recipe_book.py` take the player's `Progress`: what the level has not opened is not offered, picked or counted.
+`progression.py` (T032): levels from XP, in bands; what each level opens (content/catalog/progression.json, else by rule) and the startup check; XP per visit; each guest's bond and stage; the shake style a recipe is asked at a level (`shake_style`, judged in evaluation.py with `shaking.drink_style`) (D052, B033). `visit.py` and `recipe_book.py` take the player's `Progress`: what the level has not opened is not offered, picked or counted.

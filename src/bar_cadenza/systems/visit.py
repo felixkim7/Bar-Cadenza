@@ -1072,7 +1072,8 @@ class Visit:
         self._record(Technique.SERVE, now_ns // NS_PER_MS, now_ns // NS_PER_MS)
         self.drink.glass_id = self.glass_id
         drink = self.encounter.move_drink(DrinkState.SERVED)
-        self.evaluation = evaluate(self.catalogue, self.recipe, drink, self.order)
+        level = self.progress.level if self.progress else None  # the shake style asked (T032)
+        self.evaluation = evaluate(self.catalogue, self.recipe, drink, self.order, level)
         self.outcome, self.served_ns = self.evaluation.outcome, now_ns
         self.expression = "pleased" if self.outcome is Outcome.PLEASED else "disappointed"
         self._guest_says(getattr(self.script.reactions, self.outcome.value), now_ns)

@@ -16,6 +16,8 @@ Columns (* required). Lists are separated by semicolons; names may be IDs, Engli
                  barspoon or tsp (5 ml); fractions as 1/2 or ½. A bottle's ID (bottles.json)
                  stands for what it pours
   top            written the same: poured last, into the glass
+  brands         "Hendrick's; Campari": each a bottle (ID or product name) that alone makes
+                 the line pouring its ingredient (D052); another bottle of it costs points
   method*        shake, stir, build, build + stir, blend
   glass_id*
   ice*           none, mixing_only, cubes, crushed, blended
@@ -50,7 +52,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "tools/import/recipes.csv"
 TARGET = "content/catalog/recipes_imported.json"
 REQUIRED = ("name_en", "name_ko", "ingredients", "method", "glass_id", "ice", "source")
-COLUMNS = ("recipe_id", *REQUIRED, "top", "garnish_id", "muddled", "flavor_tags")
+COLUMNS = ("recipe_id", *REQUIRED, "top", "brands", "garnish_id", "muddled", "flavor_tags")
 COLUMNS += ("unlock_level", "variant_of", "reviewed")
 UNITS = {"ml": 1, "cl": 10, "oz": 30, "dash": 1, "dashes": 1}  # ml each, as in the house specs
 UNITS |= dict.fromkeys(("barspoon", "barspoons", "tsp"), 5)
@@ -117,8 +119,10 @@ class Importer:
         self.recipes: dict[str, dict] = {}  # accepted
         self.reviewed: set[str] = set()  # of those, what --write takes
         self.ingredients = Names("ingredient", base.ingredients)
+        self.bottles = Names("bottle", {})
         for bid, bottle in base.bottles.items():
             self.ingredients.add(bottle.ingredient_id, bid)
+            self.bottles.add(bid, bid, *((bottle.name.en, bottle.name.ko) if bottle.name else ()))
         self.glasses = Names("glass", base.glasses, ("glass", "잔"))
         self.known = Names("recipe", base.recipes)
         self.made = {makeup(r.model_dump()): rid for rid, r in base.recipes.items()}
@@ -153,6 +157,13 @@ class Importer:
             raise ValueError("a built drink has no ice only to mix with")
         pours = [self.ingredient(text) for text in items(row["ingredients"])]
         pours += [self.ingredient(text) | {"top": True} for text in items(row["top"])]
+        for text in items(row["brands"]):
+            bid = self.bottles.find(text)
+            iid = self.base.bottles[bid].ingredient_id
+            line = next((p for p in pours if p["ingredient_id"] == iid), None)
+            if line is None:
+                raise ValueError(f"brand '{text}' pours {iid}, which the recipe does not take")
+            line["bottle_id"] = bid
         garnishes = [self.ingredients.find(text) for text in items(row["garnish_id"])]
         if len(garnishes) > 1:
             raise ValueError("the game judges one garnish: choose one")

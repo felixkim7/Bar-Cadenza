@@ -46,7 +46,7 @@ from bar_cadenza.systems.economy import name as item_name
 from bar_cadenza.systems.evaluation import Finding, asked
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
 from bar_cadenza.systems.pouring import Pour
-from bar_cadenza.systems.progression import band
+from bar_cadenza.systems.progression import band, shake_style
 from bar_cadenza.systems.rapport import not_judged
 from bar_cadenza.systems.recipe_book import RecipeBook
 from bar_cadenza.systems.shaking import MIN_TRAVEL, style
@@ -86,7 +86,7 @@ from bar_cadenza.ui.buttons import ButtonList
 from bar_cadenza.ui.fonts import load_font
 from bar_cadenza.ui.input_router import InputRouter
 from bar_cadenza.ui.palette import BALSAMICO, BURNT_COFFEE, CHAMPAGNE, HONEY_GARLIC, WHISKEY_SOUR
-from bar_cadenza.ui.recipe_book import BOOK, BookView
+from bar_cadenza.ui.recipe_book import BOOK, BookView, shake_part, shake_text
 from bar_cadenza.ui.shaker_swing import Swing
 from bar_cadenza.ui.text_input import TextField, draw_field, wrap_spans
 
@@ -479,14 +479,26 @@ TOOL_NAMES = {  # each tool a level opens, by its locale key (T032)
 }
 
 
+TOOL_AT = {  # each tool a level opens, by what is pressed and named at the bar (T032)
+    "shaker": "shaker",
+    "mixing_glass": "mixing_glass",
+    "blender": "blender",
+    "spoon": "bar_spoon",
+    "muddler": "muddler",
+    "ice:crushed": "crushed_ice",
+    **{f"vessel:{v}": v for v in ("shaker", "mixing_glass", "blender")},
+    **{f"pick:{k}": "picks" for k in PICK_ART},
+}
+
+
 def _locked_why(app: App, rid: str, level: int) -> str:
     """Why a recipe is locked (T032): the level that opens it and the first three things it
-    still waits for (ingredients and tools), if any."""
+    still waits for (ingredients, bottles and tools), if any."""
     waiting = app.unlocks.waiting(rid, app.level)[:3]
     names = [
         app.t(TOOL_NAMES[i])
         if kind == "tool"
-        else getattr(app.catalogue.ingredients[i].name, app.session.language)
+        else getattr(item_name(app.catalogue, i), app.session.language)
         for kind, i, _ in waiting
     ]
     if not names:
@@ -880,7 +892,7 @@ class Bar:
         self.field = TextField()
         placed = app.assets.placed(SCENE)
         self.homes = {a.asset_id: r for a, r in placed}
-        self._well_ice: tuple[pygame.Surface, pygame.Rect] | None = None  # laid out once
+        self._well_ice: tuple[pygame.Surface, pygame.Rect, bool] | None = None  # laid out once
         hits = {a.asset_id: pygame.Rect(a.hit).move(r.topleft) for a, r in placed if a.hit}
         self.mix_rect, self.jigger_rect = hits[TIN], hits[JIGGER]
         self.mixing_glass_rect = hits[MIXING_GLASS]
@@ -1298,8 +1310,6 @@ class Bar:
         if self.notice:
             return
         kind, _, what = name.partition(":")
-        if kind == "vessel" and what in ("mixing_glass", "blender"):  # tools a level opens
-            visit.check_tool(what)
         if kind == "pour":
             visit.start_pour(now)
         elif kind == "ice":  # from the ice well; back up with it in hand
@@ -1388,6 +1398,8 @@ class Bar:
         some left, else the cheapest with some left (the house pour, D048), else the
         cheapest; a garnish's jar. None if no bottle holds it."""
         catalogue = self.app.catalogue
+        if self.visit and (named := self.visit.recipe.brands().get(ingredient_id)):
+            return named  # the bottle the recipe's line names (D052)
         mine = [b for b, d in catalogue.bottles.items() if d.ingredient_id == ingredient_id]
         if not mine or catalogue.items_of[ingredient_id] == [ingredient_id]:
             return mine[0] if mine else None
@@ -1930,7 +1942,12 @@ class Bar:
             holds["spoon"] = cam.rect(self.spoon_rect)
             holds |= {f"shelf:{b}": cam.rect(hit) for b, (_, _, hit) in counter.items()}
             holds["vessel:blender"] = cam.rect(blender)
-        self.router.holds = holds
+        self.router.holds = {k: r for k, r in holds.items() if self.has_tool(k)}
+
+    def has_tool(self, name: str) -> bool:
+        """Whether what is pressed or named `name` at the bar is there: a tool the level has
+        not opened is not (T032); anything else is."""
+        return name not in TOOL_AT or self.app.progress.tool(TOOL_AT[name])
 
     def _arrows(self) -> dict[str, pygame.Rect]:
         """The view's arrows (D030): at the counter, look down and turn either way; at the
@@ -2023,13 +2040,14 @@ class Bar:
         its bottle ID), in the order pressed: the blender, behind the bottles, last."""
         vessels = self.vessel_rects()
         blender = vessels.pop("blender")
-        return {
+        rects = {
             **vessels,
             "muddler": self.muddler_rect,
             "spoon": self.spoon_rect,
             **{b: hit for b, (_, _, hit) in self.counter_bottles().items()},
             "blender": blender,
         }
+        return {k: r for k, r in rects.items() if self.has_tool(k)}
 
     def vessel_art(self, vessel: str) -> tuple[Asset, pygame.Rect]:
         """`vessel`'s image and where it stands; the shaker's is its open tin."""
@@ -2352,13 +2370,18 @@ class Bar:
         lifted = self.shaker_offset(now)
         props = False
         surfaces = {}  # each see-through vessel's liquid surface (scene y), for the streams
+        spoon, muddler = self.has_tool("spoon"), self.has_tool("muddler")
+        hidden = set() if self.has_tool("shaker") else set(SHAKER_PARTS)  # not open (T032)
+        hidden |= set() if self.has_tool("mixing_glass") else {MIXING_GLASS}
+        hidden |= set() if spoon or muddler else {HOLDER}
         for asset, rect in app.assets.placed(SCENE):
             image_id = asset.asset_id
             if asset.layer == "props" and not props:  # on the counter, under the props
                 props = True
                 if visit:
                     self._draw_puddles(dst, cam, now)
-                surfaces["blender"] = self._draw_blender(dst, cam, now)  # at its back (T017C)
+                if self.has_tool("blender"):  # at its back (T017C)
+                    surfaces["blender"] = self._draw_blender(dst, cam, now)
                 for art, stood, _ in self.counter_bottles().values():  # fetched to it
                     if art.asset_id != away:  # (unless being poured)
                         dst.blit(app.assets.image(art.asset_id, s), cam.point(stood.topleft, s))
@@ -2368,6 +2391,8 @@ class Bar:
                 image_id = visit.guest.expressions.get(visit.expression, visit.guest.portrait_id)
             if image_id == away or (self.tip and image_id == self.tip.art):
                 continue  # drawn where it is being poured
+            if image_id in hidden:
+                continue
             if self.lifted and image_id in (STRAIN_ART[self.lifted], STRAINER):
                 if self.lifted == "shaker" or image_id == MIXING_GLASS:
                     continue  # strained from: drawn tilted over the glass
@@ -2375,9 +2400,11 @@ class Bar:
                 continue  # put together, in hand
             if image_id in (STRAINER, CAP):
                 rect = self.top_rect(image_id, now)
-            if image_id == HOLDER and self.spoon_reach == 0 or self._spoon_in(image_id):
+            if spoon and (image_id == HOLDER and self.spoon_reach == 0 or self._spoon_in(image_id)):
                 self._draw_spoon(dst, cam)  # inside: seen through the glass
-            if image_id == HOLDER and not self._muddling() or self._muddling(image_id):
+            if muddler and (
+                image_id == HOLDER and not self._muddling() or self._muddling(image_id)
+            ):
                 self._draw_muddler(dst, cam)  # in its holder, or in the vessel it presses
             dst.blit(app.assets.image(image_id, s), cam.point(rect.topleft, s))
             if asset.layer == "room":
@@ -2833,6 +2860,7 @@ class Bar:
         spots = [
             (spot, app.t(f"bar.ice.{k}"), visit and visit.ice == k)
             for k, spot in WELL_SPOTS.items()
+            if self.has_tool(f"ice:{k}")
         ]
         progress = app.progress
         for g, spot in self.garnish_spots.items():
@@ -2842,6 +2870,8 @@ class Bar:
             box = spot.move(0, SCREEN.h).inflate(-6, -16)  # heaped in its half compartment
             screen.blit(self._garnish_heap(g, box.size), cam.point(box.topleft))
         for kind, spot in PICK_SPOTS.items():  # a few of each, fanned in their half (T017C)
+            if not self.has_tool(f"pick:{kind}"):
+                continue
             spots.append((spot, app.t(f"bar.pick.{kind}"), visit and visit.pick == kind))
             image = _fitted(app.assets.image(PICK_ART[kind], 2), spot.w, spot.h - 10)
             for turn in (-6, 0, 6):
@@ -2950,8 +2980,10 @@ class Bar:
     def _well_heap(self) -> tuple[pygame.Surface, pygame.Rect]:
         """The ice heaped in the well's compartments (the user's art, WELL_SCALE× its size at
         the bar, over the painting's), back rows first, and the area it covers in the well's
-        scene: laid out once, the same at every visit."""
-        if self._well_ice is None:
+        scene: laid out once, the same at every visit; the crushed ice only once the level
+        has opened it (T032)."""
+        crushed_open = self.has_tool("ice:crushed")
+        if self._well_ice is None or self._well_ice[2] != crushed_open:
             assets, rng = self.app.assets, random.Random(17)
             area = WELL_SPOTS["big"].unionall(list(WELL_SPOTS.values())).inflate(40, 40)
             layer = pygame.Surface(area.size, pygame.SRCALPHA)
@@ -2984,12 +3016,12 @@ class Bar:
             for x, y in sorted(spread, key=lambda p: p[1]):  # back ones first
                 put(scaled(rng.choice(ICE_ART["small"])), (x, y), rng.uniform(-40, 40))
             tile = assets.image(ICE_ART["crushed"][0])
-            for y in range(crushed.y + 26, crushed.bottom - 6, 9):
+            for y in range(crushed.y + 26, crushed.bottom - 6, 9) if crushed_open else ():
                 for x in range(crushed.x + 16, crushed.right - 12, 11):
                     clump = _clump(tile, 20, rng.randrange(40))
                     put(clump, (x + rng.uniform(-3, 3), y + rng.uniform(-2, 2)), 0)
-            self._well_ice = layer, area
-        return self._well_ice
+            self._well_ice = layer, area, crushed_open
+        return self._well_ice[:2]
 
     def _draw_gauge(self, dst, cam: Camera) -> None:
         """While pouring into the jigger (round 6: only then, as the stir meter while stirring),
@@ -3075,10 +3107,17 @@ class Bar:
         pygame.draw.rect(screen, HONEY_GARLIC, STIR_METER, 1)
 
     def _draw_stir_ring(self, screen, stir) -> None:
+        """The guides, by the level's band (D052): the ring, the dead middle and the turn's
+        arc at beginner levels; the ring and the dead middle at intermediate; none after."""
+        guides = band(self.app.catalogue.progression, self.app.level)
+        if guides == "advanced":
+            return
         lap, counts = stir.lap()
         ring = WHISKEY_SOUR if counts else HONEY_GARLIC
         pygame.draw.circle(screen, ring, stir.centre, STIR_RING, 2)
         pygame.draw.circle(screen, HONEY_GARLIC, stir.centre, DEAD_ZONE, 1)
+        if guides == "intermediate":
+            return
         if lap and stir.origin_angle is not None:  # pygame's arcs run counter-clockwise, y up
             start, span = -stir.origin_angle, lap * math.tau
             ends = (start - span, start) if stir.direction > 0 else (start, start + span)
@@ -3664,9 +3703,10 @@ def recipe_lines(
         return lines
     lines = [(small, HONEY_GARLIC, t("bar.recipe_card"), None)]
     lines.append((app.font, BALSAMICO, called(recipe), None))
+    named = recipe.brands()  # a line that names its bottle: the bottle's (D052)
     for iid, target in targets.items():
         mark = "→" if iid == visit.bottle else "■" if iid in added else "□"
-        row = f"{mark} {target / 1000:g} ml {called(catalogue.ingredients[iid])}"
+        row = f"{mark} {target / 1000:g} ml {getattr(item_name(catalogue, named.get(iid, iid)), lang)}"
         if iid in changed:
             row += f" ({t('bar.as_asked')})"
         lines.append((small, BALSAMICO, row, iid))
@@ -3679,6 +3719,8 @@ def recipe_lines(
     if recipe.garnish_id:
         finish.append(called(catalogue.ingredients[recipe.garnish_id]))
     lines.append((small, HONEY_GARLIC, " · ".join(finish), None))
+    if asked_style := shake_style(catalogue.progression, recipe, app.level):  # T032
+        lines.append((small, HONEY_GARLIC, shake_text(t, asked_style), None))
     return lines
 
 
@@ -3701,6 +3743,12 @@ def finding_text(app: App, found: Finding) -> str:
             return app.t(f"flavor.{value}")
         if key == "flavors":
             return " / ".join(app.t(f"flavor.{f}").lower() for f in value)
+        if key == "shaken":  # how it was shaken, and the style asked (T032)
+            return app.t(f"bar.shake.{value}")
+        if key == "style":
+            return shake_part(app.t, value)
+        if key == "bottle":  # a recipe line's brand (D052)
+            return getattr(item_name(catalogue, value), lang)
         return f"{value:g}" if isinstance(value, float) else value
 
     return app.t(f"eval.{found.kind}", **{k: name(k, v) for k, v in found.values.items()})

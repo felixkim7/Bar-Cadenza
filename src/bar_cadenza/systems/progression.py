@@ -13,9 +13,13 @@ level lists opens by rule:
   (`unlock_level`: 1 beginner, 2 intermediate, 3 on advanced) using the ingredient, else 1;
 - a tool: at level 1;
 - a recipe: at the first level of its tier's band where each ingredient it takes (its
-  muddled pieces and garnish too) has an item open, and each tool it needs is open.
+  muddled pieces and garnish too) has an item open (a line that names a bottle, that
+  bottle), and each tool it needs is open.
 An ingredient is open once any of its items is. A recipe can be made once its level is
 reached and there is enough of it among the open items (systems/visit.py).
+
+From a level on, shaken recipes are asked to be shaken a certain way (`shake_style`, from
+the file's `shake_styles`; judged in systems/evaluation.py).
 
 A relationship is each guest's own (`bond`): points for every finished visit with them, for
 the drink and the conversation alike, never below 0; the level never changes it. Its stage
@@ -33,6 +37,7 @@ from bar_cadenza.domain.catalogue import (
     Preferences,
     Progression,
     RecipeDefinition,
+    ShakePattern,
     Stage,
     Technique,
     Tool,
@@ -65,6 +70,29 @@ def band(p: Progression, level: int) -> Band:
     if level >= p.advanced_from:
         return "advanced"
     return "intermediate" if level >= p.intermediate_from else "beginner"
+
+
+def shake_style(p: Progression, recipe: RecipeDefinition, level: int) -> dict[str, object]:
+    """What a shaken recipe is asked at `level`: 'strength' (the least), 'pattern' (those
+    allowed) and 'levels' (the least), each only if asked; nothing for one not shaken."""
+    if recipe.method is not Method.SHAKE:
+        return {}
+    takes, asked = {i.ingredient_id for i in recipe.ingredients}, {}
+    for rule in sorted(p.shake_styles, key=lambda r: r.from_level):
+        if (
+            rule.from_level <= level
+            and (rule.takes is None or bool(takes & set(rule.takes)))
+            and rule.tier in (None, recipe.unlock_level)
+            and (rule.recipes is None or recipe.recipe_id in rule.recipes)
+        ):
+            parts = {"strength": rule.strength, "pattern": rule.pattern, "levels": rule.levels}
+            asked |= {k: v for k, v in parts.items() if v is not None}
+    every = set(get_args(ShakePattern))
+    return {
+        k: v
+        for k, v in asked.items()
+        if not (v == "gentle" or (k == "levels" and v < 2) or (k == "pattern" and set(v) >= every))
+    }
 
 
 def tier_start(p: Progression, tier: int) -> int:
@@ -135,9 +163,20 @@ class Unlocks:
         listed = {t: lv.level for lv in self.catalogue.progression.levels for t in lv.tools}
         return {t: listed.get(t, 1) for t in get_args(Tool)}
 
+    def _takes(self, recipe: RecipeDefinition) -> list[tuple[str, str, int]]:
+        """What the recipe takes, each with the level it opens: ('ingredient', ID, level),
+        or ('item', bottle ID, level) for a line that names its bottle."""
+        named = recipe.brands()
+        return [
+            ("item", named[i], self.items[named[i]])
+            if i in named
+            else ("ingredient", i, self.ingredients[i])
+            for i in economy.needs(recipe)
+        ]
+
     def ready(self, recipe: RecipeDefinition) -> int:
         """The first level with everything the recipe takes open."""
-        found = [self.ingredients[i] for i in economy.needs(recipe)]
+        found = [lv for *_, lv in self._takes(recipe)]
         return max([1, *found, *(self.tools[t] for t in tools_needed(recipe))])
 
     @cached_property
@@ -151,9 +190,10 @@ class Unlocks:
 
     def waiting(self, rid: str, level: int) -> list[tuple[str, str, int]]:
         """What the recipe still waits for at `level`: (kind, ID, the level it opens), kind
-        'ingredient' or 'tool', soonest first; empty when only its own level holds it back."""
+        'ingredient', 'item' (a bottle a line names) or 'tool', soonest first; empty when
+        only its own level holds it back."""
         recipe = self.catalogue.recipes[rid]
-        found = [("ingredient", i, self.ingredients[i]) for i in economy.needs(recipe)]
+        found = self._takes(recipe)
         found += [("tool", t, self.tools[t]) for t in sorted(tools_needed(recipe))]
         return sorted((w for w in found if w[2] > level), key=lambda w: w[2])
 
@@ -200,11 +240,21 @@ def fits(recipe: RecipeDefinition, said: Preferences) -> bool:
 def problems(c: Catalogue) -> list[str]:
     """What is wrong with the progression in a catalogue, each naming its level: an unknown
     or twice-listed ID, a recipe listed before what it takes opens, or a guest's first visit
-    whose order cannot be made at level 1."""
+    whose order cannot be made at level 1; and a shake style's unknown ID."""
     p = c.progression
     if p is None:
         return ["no progression (T032)"]
     found, seen = [], set()
+    for rule in p.shake_styles:
+        for kind, ids, known in (
+            ("ingredient", rule.takes, c.ingredients),
+            ("recipe", rule.recipes, c.recipes),
+        ):
+            found += [
+                f"shake style from level {rule.from_level}: unknown {kind} {i!r}"
+                for i in ids or ()
+                if i not in known
+            ]
     for lv in p.levels:
         for kind, ids, known in (
             ("item", lv.items, c.items),

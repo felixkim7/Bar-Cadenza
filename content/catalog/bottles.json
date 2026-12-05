@@ -53,7 +53,7 @@
     {"bottle_id": "amaro_nonino", "ingredient_id": "amaro_nonino", "asset_id": "prop_bottle_amaro_nonino_idle", "place": "back_bar", "shelf": 7, "cents": 5500},
     {"bottle_id": "jagermeister", "ingredient_id": "jagermeister", "asset_id": "prop_bottle_jagermeister_idle", "place": "back_bar", "shelf": 7, "cents": 2500},
     {"bottle_id": "galliano", "ingredient_id": "galliano", "asset_id": "prop_bottle_galliano_idle", "place": "back_bar", "shelf": 7, "cents": 3500},
-    {"bottle_id": "pernod", "ingredient_id": "anise_liqueur", "asset_id": "prop_bottle_pernod_idle", "place": "back_bar", "shelf": 7, "name": {"en": "Pernod", "ko": "페르노"}, "cents": 4000},
+    {"bottle_id": "pernod", "ingredient_id": "anise_liqueur", "asset_id": "prop_bottle_pernod_idle", "place": "back_bar", "shelf": 7, "name": {"en": "Pernod Absinthe Supérieure", "ko": "페르노 압생트 쉬페리외르"}, "cents": 4000},
     {"bottle_id": "cointreau", "ingredient_id": "orange_liqueur", "asset_id": "prop_bottle_cointreau_idle", "place": "back_bar", "shelf": 8, "name": {"en": "Cointreau", "ko": "쿠앵트로"}, "cents": 4000},
     {"bottle_id": "grand_marnier", "ingredient_id": "orange_liqueur", "asset_id": "prop_bottle_grand_marnier_cordon_rouge_idle", "place": "back_bar", "shelf": 8, "name": {"en": "Grand Marnier Cordon Rouge", "ko": "그랑 마니에 코르동 루즈"}, "cents": 4200},
     {"bottle_id": "de_kuyper_blue_curacao", "ingredient_id": "blue_curacao", "asset_id": "prop_bottle_de_kuyper_blue_curacao_idle", "place": "back_bar", "shelf": 8, "name": {"en": "De Kuyper Blue Curaçao", "ko": "드카이퍼 블루 큐라소"}, "cents": 1400},

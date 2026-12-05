@@ -53,7 +53,7 @@ def test_every_recipe_can_be_made_at_the_bar(catalogue):
     assert listed <= catalogue.recipes.keys()
     book = RecipeBook(catalogue, "en", level=99)
     assert [r for r in catalogue.recipes if not book.makeable(r)] == []
-    assert len(catalogue.recipes) == 249 and len(catalogue.characters) == 2  # agreed (D042)
+    assert len(catalogue.recipes) == 255 and len(catalogue.characters) == 2  # agreed (D042, D051)
 
 
 def test_the_offline_guest_uses_existing_art_and_states_her_tastes(catalogue):

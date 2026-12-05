@@ -2,8 +2,8 @@
 
 Made by tools/import_catalogue.py; do not edit.
 
-232 rows: 232 accepted, 0 duplicate, 0 unavailable, 0 rejected.
-Accepted and reviewed: 232. Wrote 232 recipes.
+238 rows: 238 accepted, 0 duplicate, 0 unavailable, 0 rejected.
+Accepted and reviewed: 238. Wrote 238 recipes.
 
 ## Accepted
 
@@ -73,172 +73,178 @@ Accepted and reviewed: 232. Wrote 232 recipes.
 - Row 65, Dark 'n' Stormy
 - Row 66, Dirty Mother
 - Row 67, Division Bell
-- Row 68, Dubliner
-- Row 69, El Diablo
-- Row 70, El Presidente
-- Row 71, Espresso Martini
-- Row 72, Fanciulli
-- Row 73, Fernet and Coke
-- Row 74, Final Ward
-- Row 75, Fitzgerald
-- Row 76, Flying Grasshopper
-- Row 77, Freddy Fudpucker
-- Row 78, French 125
-- Row 79, French 75
-- Row 80, French 95
-- Row 81, French Connection
-- Row 82, French Martini
-- Row 83, French Pearl
-- Row 84, Frisco
-- Row 85, Frozen Blue Lagoon
-- Row 86, Frozen Margarita
-- Row 87, Frozen Strawberry Daiquiri
-- Row 88, Fuzzy Navel
-- Row 89, Garibaldi
-- Row 90, Gimlet
-- Row 91, Gin Fizz
-- Row 92, Gin Sour
+- Row 68, Dream
+- Row 69, Dubliner
+- Row 70, Earthquake
+- Row 71, El Diablo
+- Row 72, El Presidente
+- Row 73, Espresso Martini
+- Row 74, Fanciulli
+- Row 75, Fernet and Coke
+- Row 76, Final Ward
+- Row 77, Fitzgerald
+- Row 78, Flying Grasshopper
+- Row 79, Freddy Fudpucker
+- Row 80, French 125
+- Row 81, French 75
+- Row 82, French 95
+- Row 83, French Connection
+- Row 84, French Martini
+- Row 85, French Pearl
+- Row 86, Frisco
+- Row 87, Frozen Blue Lagoon
+- Row 88, Frozen Margarita
+- Row 89, Frozen Strawberry Daiquiri
+- Row 90, Fuzzy Navel
+- Row 91, Garibaldi
+- Row 92, Gimlet
 - Row 93, Gin and It
 - Row 94, Gin and Juice
-- Row 95, Gin-Gin Mule
-- Row 96, Godfather
-- Row 97, Godmother
-- Row 98, Gold Rush
-- Row 99, Golden Cadillac
-- Row 100, Golden Dream
-- Row 101, Grasshopper
-- Row 102, Green Ghost
-- Row 103, Greyhound
-- Row 104, Hairy Navel
-- Row 105, Hanky Panky
-- Row 106, Harvey Wallbanger
-- Row 107, Havana Special
-- Row 108, Hemingway Special
-- Row 109, Horse's Neck
-- Row 110, Hotel Nacional
-- Row 111, Hugo Spritz
-- Row 112, Income Tax
-- Row 113, Industry Sour
-- Row 114, Irish Mule
-- Row 115, Jack Rose
-- Row 116, Jack and Coke
-- Row 117, Japanese Slipper
-- Row 118, John Collins
-- Row 119, Juan Collins
-- Row 120, Jungle Bird
-- Row 121, Jägerita
-- Row 122, Kamikaze
-- Row 123, Kentucky Mule
-- Row 124, Kir Royale
-- Row 125, Last Word
-- Row 126, Lillet Tonic
-- Row 127, London Calling
-- Row 128, Long Beach Iced Tea
-- Row 129, Long Island Iced Tea
-- Row 130, Lucien Gaudin
-- Row 131, Madras
-- Row 132, Mai Tai
-- Row 133, Malibu Bay Breeze
-- Row 134, Malibu and Pineapple
-- Row 135, Mamie Taylor
-- Row 136, Man o' War
-- Row 137, Mary Pickford
-- Row 138, Matador
-- Row 139, Melon Ball
-- Row 140, Mexican Firing Squad
-- Row 141, Mexican Mule
-- Row 142, Mezcal Margarita
-- Row 143, Mezcal Negroni
-- Row 144, Midori Sour
-- Row 145, Milano-Torino
-- Row 146, Mimosa
-- Row 147, Mint Julep
-- Row 148, Monte Carlo
-- Row 149, Monte Cassino
-- Row 150, Moscow Mule
-- Row 151, Mudslide
-- Row 152, Naked and Famous
-- Row 153, Negroni Sbagliato
-- Row 154, New York
-- Row 155, Nutty Irishman
-- Row 156, Oaxaca Old Fashioned
-- Row 157, Old Cuban
-- Row 158, Old Pal
-- Row 159, Orange Blossom
-- Row 160, Orgasm
-- Row 161, Painkiller
-- Row 162, Paloma
-- Row 163, Paper Plane
-- Row 164, Paradise
-- Row 165, Passion Fruit Martini
-- Row 166, Passion Fruit Mule
-- Row 167, Pearl Harbor
-- Row 168, Pegu Club
-- Row 169, Perfect Martini
-- Row 170, Pink Gin
-- Row 171, Pink Lady
-- Row 172, Pisco Sour
-- Row 173, Planter's Punch
-- Row 174, Poinsettia
-- Row 175, Port and Tonic
-- Row 176, Presbyterian
-- Row 177, Ramos Gin Fizz
-- Row 178, Rebujito
-- Row 179, Red Lion
-- Row 180, Redheaded Slut
-- Row 181, Revolver
-- Row 182, Rob Roy
-- Row 183, Rosita
-- Row 184, Rossini
-- Row 185, Royal Hawaiian
-- Row 186, Rum Sour
-- Row 187, Rum and Coke
-- Row 188, Russian Spring Punch
-- Row 189, Rusty Nail
-- Row 190, Salty Dog
-- Row 191, Satan's Whiskers
-- Row 192, Scarlet O'Hara
-- Row 193, Scofflaw
-- Row 194, Scotch and Coconut Water
-- Row 195, Scotch and Soda
-- Row 196, Screaming Orgasm
-- Row 197, Screwdriver
-- Row 198, Sea Breeze
-- Row 199, Sex on the Beach
-- Row 200, Sherry Cobbler
-- Row 201, Sicilian Kiss
-- Row 202, Siesta
-- Row 203, Silver Fizz
-- Row 204, Singapore Sling
-- Row 205, Smoky Martini
-- Row 206, South Side
-- Row 207, St-Germain Cocktail
-- Row 208, Stinger
-- Row 209, Suffering Bastard
-- Row 210, Surfer on Acid
-- Row 211, Swimming Pool
-- Row 212, Tequila Sunrise
-- Row 213, Tipperary
-- Row 214, Toasted Almond
-- Row 215, Tokyo Iced Tea
-- Row 216, Tommy's Margarita
-- Row 217, Toronto
-- Row 218, Trinidad Sour
-- Row 219, Twentieth Century
-- Row 220, Velvet Hammer
-- Row 221, Vesper
-- Row 222, Vieux Carré
-- Row 223, Vodka Collins
-- Row 224, Vodka Martini
-- Row 225, Vodka Red Bull
-- Row 226, Vodka Soda
-- Row 227, Vodka Tonic
-- Row 228, Ward Eight
-- Row 229, Whisky Smash
-- Row 230, Whisky Sour
-- Row 231, White Lady
-- Row 232, White Russian
-- Row 233, Woo Woo
+- Row 95, Gin Fizz
+- Row 96, Gin Sour
+- Row 97, Gin-Gin Mule
+- Row 98, Godfather
+- Row 99, Godmother
+- Row 100, Gold Rush
+- Row 101, Golden Cadillac
+- Row 102, Golden Dream
+- Row 103, Grasshopper
+- Row 104, Green Ghost
+- Row 105, Greyhound
+- Row 106, Hairy Navel
+- Row 107, Hanky Panky
+- Row 108, Harvey Wallbanger
+- Row 109, Havana Special
+- Row 110, Hemingway Special
+- Row 111, Horse's Neck
+- Row 112, Hotel Nacional
+- Row 113, Hugo Spritz
+- Row 114, Income Tax
+- Row 115, Industry Sour
+- Row 116, Irish Mule
+- Row 117, Jack and Coke
+- Row 118, Jack Rose
+- Row 119, Jägerita
+- Row 120, Japanese Slipper
+- Row 121, John Collins
+- Row 122, Juan Collins
+- Row 123, Jungle Bird
+- Row 124, Kamikaze
+- Row 125, Kentucky Mule
+- Row 126, Kir Royale
+- Row 127, Last Word
+- Row 128, Lillet Tonic
+- Row 129, London Calling
+- Row 130, Long Beach Iced Tea
+- Row 131, Long Island Iced Tea
+- Row 132, Lucien Gaudin
+- Row 133, Madras
+- Row 134, Mai Tai
+- Row 135, Malibu and Pineapple
+- Row 136, Malibu Bay Breeze
+- Row 137, Mamie Taylor
+- Row 138, Man o' War
+- Row 139, Mary Pickford
+- Row 140, Matador
+- Row 141, Melon Ball
+- Row 142, Mexican Firing Squad
+- Row 143, Mexican Mule
+- Row 144, Mezcal Margarita
+- Row 145, Mezcal Negroni
+- Row 146, Midori Sour
+- Row 147, Milano-Torino
+- Row 148, Mimosa
+- Row 149, Mint Julep
+- Row 150, Monkey Gland
+- Row 151, Monte Carlo
+- Row 152, Monte Cassino
+- Row 153, Moscow Mule
+- Row 154, Mudslide
+- Row 155, Naked and Famous
+- Row 156, Negroni Sbagliato
+- Row 157, New York
+- Row 158, Nutty Irishman
+- Row 159, Oaxaca Old Fashioned
+- Row 160, Old Cuban
+- Row 161, Old Pal
+- Row 162, Orange Blossom
+- Row 163, Orgasm
+- Row 164, Painkiller
+- Row 165, Paloma
+- Row 166, Paper Plane
+- Row 167, Paradise
+- Row 168, Passion Fruit Martini
+- Row 169, Passion Fruit Mule
+- Row 170, Pearl Harbor
+- Row 171, Pegu Club
+- Row 172, Perfect Martini
+- Row 173, Pink Gin
+- Row 174, Pink Lady
+- Row 175, Pisco Sour
+- Row 176, Planter's Punch
+- Row 177, Poinsettia
+- Row 178, Port and Tonic
+- Row 179, Presbyterian
+- Row 180, Ramos Gin Fizz
+- Row 181, Rebujito
+- Row 182, Red Lion
+- Row 183, Redheaded Slut
+- Row 184, Remember the Maine
+- Row 185, Revolver
+- Row 186, Rob Roy
+- Row 187, Rosita
+- Row 188, Rossini
+- Row 189, Royal Hawaiian
+- Row 190, Rum and Coke
+- Row 191, Rum Sour
+- Row 192, Russian Spring Punch
+- Row 193, Rusty Nail
+- Row 194, Salty Dog
+- Row 195, Satan's Whiskers
+- Row 196, Sazerac
+- Row 197, Scarlet O'Hara
+- Row 198, Scofflaw
+- Row 199, Scotch and Coconut Water
+- Row 200, Scotch and Soda
+- Row 201, Screaming Orgasm
+- Row 202, Screwdriver
+- Row 203, Sea Breeze
+- Row 204, Sex on the Beach
+- Row 205, Sherry Cobbler
+- Row 206, Sicilian Kiss
+- Row 207, Siesta
+- Row 208, Silver Fizz
+- Row 209, Singapore Sling
+- Row 210, Smoky Martini
+- Row 211, South Side
+- Row 212, St-Germain Cocktail
+- Row 213, Stinger
+- Row 214, Suffering Bastard
+- Row 215, Surfer on Acid
+- Row 216, Swimming Pool
+- Row 217, Tequila Sunrise
+- Row 218, Tipperary
+- Row 219, Toasted Almond
+- Row 220, Tokyo Iced Tea
+- Row 221, Tommy's Margarita
+- Row 222, Toronto
+- Row 223, Trinidad Sour
+- Row 224, Tuxedo No. 2
+- Row 225, Twentieth Century
+- Row 226, Velvet Hammer
+- Row 227, Vesper
+- Row 228, Vieux Carré
+- Row 229, Vodka Collins
+- Row 230, Vodka Martini
+- Row 231, Vodka Red Bull
+- Row 232, Vodka Soda
+- Row 233, Vodka Tonic
+- Row 234, Ward Eight
+- Row 235, Whisky Smash
+- Row 236, Whisky Sour
+- Row 237, White Lady
+- Row 238, White Russian
+- Row 239, Woo Woo
 
 ## Sources of the accepted
 
@@ -288,7 +294,9 @@ Accepted and reviewed: 232. Wrote 232 recipes.
 - cuba_libre: Commonly published proportions (ChatGPT draft, not checked)
 - dark_and_stormy: Commonly published proportions (ChatGPT draft, not checked)
 - division_bell: Commonly published proportions (ChatGPT draft, not checked)
+- dream: https://www.esquire.com/food-drink/drinks/recipes/a3784/dream-drink-recipe/
 - dubliner: Commonly published proportions (ChatGPT draft, not checked)
+- earthquake: https://www.saveur.com/article/recipes/tremblement-de-terre-the-earthquake/
 - el_diablo: Commonly published proportions (ChatGPT draft, not checked)
 - el_presidente: Commonly published proportions (ChatGPT draft, not checked)
 - espresso_martini: Commonly published proportions (ChatGPT draft, not checked)
@@ -302,10 +310,10 @@ Accepted and reviewed: 232. Wrote 232 recipes.
 - fuzzy_navel: Commonly published proportions (ChatGPT draft, not checked)
 - garibaldi: Commonly published proportions (ChatGPT draft, not checked)
 - gimlet: https://www.thecocktailproject.com/drink-recipes/gimlet
-- gin_fizz: Commonly published proportions (ChatGPT draft, not checked)
-- gin_sour: Commonly published proportions (ChatGPT draft, not checked)
 - gin_and_it: Commonly published proportions (ChatGPT draft, not checked)
 - gin_and_juice: Commonly published proportions (ChatGPT draft, not checked)
+- gin_fizz: Commonly published proportions (ChatGPT draft, not checked)
+- gin_sour: Commonly published proportions (ChatGPT draft, not checked)
 - godfather: Commonly published proportions (ChatGPT draft, not checked)
 - golden_cadillac: Commonly published proportions (ChatGPT draft, not checked)
 - golden_dream: Commonly published proportions (ChatGPT draft, not checked)
@@ -318,8 +326,8 @@ Accepted and reviewed: 232. Wrote 232 recipes.
 - hotel_nacional: Commonly published proportions (ChatGPT draft, not checked)
 - hugo_spritz: Commonly published proportions (ChatGPT draft, not checked)
 - industry_sour: Commonly published proportions (ChatGPT draft, not checked)
-- jack_rose: Commonly published proportions (ChatGPT draft, not checked)
 - jack_and_coke: Commonly published proportions (ChatGPT draft, not checked)
+- jack_rose: Commonly published proportions (ChatGPT draft, not checked)
 - japanese_slipper: Commonly published proportions (ChatGPT draft, not checked)
 - john_collins: Commonly published proportions (ChatGPT draft, not checked)
 - jungle_bird: https://www.diffordsguide.com/cocktails/recipe/1082/jungle-bird
@@ -343,6 +351,7 @@ Accepted and reviewed: 232. Wrote 232 recipes.
 - milano_torino: Commonly published proportions (ChatGPT draft, not checked)
 - mimosa: Commonly published proportions (ChatGPT draft, not checked)
 - mint_julep: Commonly published proportions (ChatGPT draft, not checked)
+- monkey_gland: https://iba-world.com/iba-cocktail/monkey-gland/
 - monte_carlo: Commonly published proportions (ChatGPT draft, not checked)
 - moscow_mule: Commonly published proportions (ChatGPT draft, not checked)
 - mudslide: Commonly published proportions (ChatGPT draft, not checked)
@@ -373,11 +382,12 @@ Accepted and reviewed: 232. Wrote 232 recipes.
 - revolver: Commonly published proportions (ChatGPT draft, not checked)
 - rosita: Commonly published proportions (ChatGPT draft, not checked)
 - royal_hawaiian: Commonly published proportions (ChatGPT draft, not checked)
-- rum_sour: Commonly published proportions (ChatGPT draft, not checked)
 - rum_and_coke: Commonly published proportions (ChatGPT draft, not checked)
+- rum_sour: Commonly published proportions (ChatGPT draft, not checked)
 - russian_spring_punch: https://iba-world.com/iba-cocktail/russian-spring-punch/
 - rusty_nail: Commonly published proportions (ChatGPT draft, not checked)
 - satans_whiskers: Commonly published proportions (ChatGPT draft, not checked)
+- sazerac: https://iba-world.com/iba-cocktail/sazerac/
 - scarlet_ohara: Commonly published proportions (ChatGPT draft, not checked)
 - scofflaw: Commonly published proportions (ChatGPT draft, not checked)
 - scotch_and_coconut_water: https://shop.sgproof.com/recipes/whiskey-recipes/scotch-and-coconut-water
@@ -448,8 +458,8 @@ Accepted and reviewed: 232. Wrote 232 recipes.
 - hemingway_special, a variant of daiquiri: https://iba-world.com/iba-cocktail/hemingway-special/
 - income_tax, a variant of bronx: Commonly published proportions (ChatGPT draft, not checked)
 - irish_mule, a variant of moscow_mule: Commonly published proportions (ChatGPT draft, not checked)
-- juan_collins, a variant of john_collins: Commonly published proportions (ChatGPT draft, not checked)
 - jagerita, a variant of margarita: Commonly published proportions (ChatGPT draft, not checked)
+- juan_collins, a variant of john_collins: Commonly published proportions (ChatGPT draft, not checked)
 - kentucky_mule, a variant of moscow_mule: Commonly published proportions (ChatGPT draft, not checked)
 - long_beach_iced_tea, a variant of long_island_iced_tea: Commonly published proportions (ChatGPT draft, not checked)
 - malibu_bay_breeze, a variant of sea_breeze: Commonly published proportions (ChatGPT draft, not checked)
@@ -462,6 +472,7 @@ Accepted and reviewed: 232. Wrote 232 recipes.
 - old_pal, a variant of negroni: Commonly published proportions (ChatGPT draft, not checked)
 - passion_fruit_mule, a variant of moscow_mule: https://www.passoa.com/en-gb/cocktail/passion-fruit-mule
 - perfect_martini, a variant of dry_martini: Commonly published proportions (ChatGPT draft, not checked)
+- remember_the_maine, a variant of manhattan: https://www.malts.com/en-us/recipes/remember-the-maine
 - rob_roy, a variant of manhattan: Commonly published proportions (ChatGPT draft, not checked)
 - rossini, a variant of bellini: Commonly published proportions (ChatGPT draft, not checked)
 - salty_dog, a variant of greyhound: Commonly published proportions (ChatGPT draft, not checked)
@@ -471,6 +482,7 @@ Accepted and reviewed: 232. Wrote 232 recipes.
 - swimming_pool, a variant of pina_colada: https://www.diffordsguide.com/cocktails/recipe/9198/swimming-pool
 - tokyo_iced_tea, a variant of long_island_iced_tea: Commonly published proportions (ChatGPT draft, not checked)
 - tommys_margarita, a variant of margarita: Commonly published proportions (ChatGPT draft, not checked)
+- tuxedo, a variant of dry_martini: https://www.diffordsguide.com/cocktails/recipe/4602/tuxedo-cocktail-no2-savoy-and-duffys-recipe
 - vodka_collins, a variant of john_collins: Commonly published proportions (ChatGPT draft, not checked)
 - vodka_martini, a variant of dry_martini: Commonly published proportions (ChatGPT draft, not checked)
 - white_russian, a variant of black_russian: Commonly published proportions (ChatGPT draft, not checked)

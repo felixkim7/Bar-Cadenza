@@ -831,12 +831,12 @@
     },
     {
       "ingredient_id": "anise_liqueur",
-      "name": {"en": "Anise liqueur", "ko": "아니스 리큐어"},
-      "category": "liqueur",
-      "abv_fraction": 0.4,
+      "name": {"en": "Absinthe", "ko": "압생트"},
+      "category": "spirit",
+      "abv_fraction": 0.68,
       "flavor_tags": ["herbal", "strong"],
       "color": "#d4e09b",
-      "provenance": "T017B: for the user's new props (2026-12-01); review."
+      "provenance": "T017B: for the user's new props (2026-12-01). The user, 2026-12-05 (D051): absinthe, the bottle is Pernod Absinthe Supérieure at 68%; the ID stays anise_liqueur."
     },
     {
       "ingredient_id": "aperol",

@@ -13,6 +13,7 @@ import json
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import cached_property
 from typing import Annotated, Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -119,13 +120,17 @@ class BottleDefinition(Record):
     0-5 are its left half and 6-11 its right: in each, the top shelf left of the pillar, then
     right of it, then the middle shelf's and the bottom's. The right fridge's glasses stand
     below its two shelves. The counter's bottles are each ingredient's own asset_id, placed
-    by the bar scene."""
+    by the bar scene. Each bottle of a liquid is an item of the inventory of its own (D048):
+    `name` is its product's (none: its ingredient's, as for a house-made pourer) and `cents`
+    what a pack of it costs (none: its category's pack)."""
 
     bottle_id: ID
     ingredient_id: ID
     asset_id: ID
     place: Place
     shelf: int = Field(default=0, ge=0)
+    name: Localized | None = None
+    cents: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _on_a_shelf(self) -> "BottleDefinition":
@@ -420,6 +425,25 @@ class Catalogue:
     bottles: dict[str, BottleDefinition] = field(default_factory=dict)
     balance: Balance | None = None  # the game needs one (app.main.load_catalogue)
 
+    @cached_property
+    def items(self) -> dict[str, str]:
+        """The inventory's items (D048), each with its ingredient, in catalogue order: every
+        bottle of a liquid, else the ingredient itself (no bottle pours it, or a garnish,
+        counted by the piece whether in a jar or the tray)."""
+        bottled: dict[str, list[str]] = {}
+        for bid, bottle in self.bottles.items():
+            if self.ingredients[bottle.ingredient_id].category != "garnish":
+                bottled.setdefault(bottle.ingredient_id, []).append(bid)
+        return {item: iid for iid in self.ingredients for item in bottled.get(iid, [iid])}
+
+    @cached_property
+    def items_of(self) -> dict[str, list[str]]:
+        """Each ingredient's items: its bottles, or itself."""
+        out: dict[str, list[str]] = {}
+        for item, iid in self.items.items():
+            out.setdefault(iid, []).append(item)
+        return out
+
 
 class ContentError(ValueError):
     """Bad authored content. `problems` lists every one, each naming file, record and field."""
@@ -528,6 +552,8 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
     for bid, bottle in c.bottles.items():
         if problem := check(bottle.ingredient_id):  # a garnish's is its jar
             yield "bottles", bid, f"bottle {bid!r}: {problem}"
+        elif bid in c.ingredients and bid != bottle.ingredient_id:  # one inventory item each
+            yield "bottles", bid, f"bottle {bid!r}: the ID of another ingredient"
     for cid, character in c.characters.items():
         yield from preferences("characters", cid, f"character {cid!r}: ", character.preferences)
     numbers: dict[str, list[int]] = {}

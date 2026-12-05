@@ -108,7 +108,7 @@ def test_dumping_the_jigger_leaves_the_drink_alone(catalogue):
     assert not v.vessels["jigger"].total_ul and not v.tipping
     assert v.drink.state is DrinkState.ASSEMBLING  # the drink goes on
     assert v.drink.additions == {"lemon_juice": 22_500} == v.vessels["shaker"].contents
-    assert v.drink.consumed.ingredients == {"lemon_juice": 22_500, "gin": 30_000}  # still used
+    assert v.drink.consumed.ingredients == {"house_lemon_juice": 22_500, "gordons": 30_000}
 
 
 def test_what_a_drink_used_is_kept_even_when_it_is_thrown_out(catalogue):
@@ -123,7 +123,7 @@ def test_what_a_drink_used_is_kept_even_when_it_is_thrown_out(catalogue):
     v.add_garnish("glass", now)
     v.discard(now)
     used = v.encounter.drinks[0].consumed
-    assert used.ingredients == {"gin": 80_000}  # what landed and what spilled
+    assert used.ingredients == {"gordons": 80_000}  # what landed and spilled, by bottle (D048)
     assert (used.ice, used.garnishes, used.glass_id) == (
         {"small": 60_000},
         ("lemon_twist",),
@@ -136,7 +136,7 @@ def test_a_drink_left_unfinished_when_the_guest_leaves_is_thrown_out(catalogue):
     pour(v, "gin", 30_000)
     record = v.leave()
     assert v.encounter.drinks[0].state is DrinkState.DISCARDED
-    assert v.encounter.drinks[0].consumed.ingredients == {"gin": 30_000}
+    assert v.encounter.drinks[0].consumed.ingredients == {"gordons": 30_000}
     assert record == VisitRecord(
         "shift1-margot_hale",
         1,

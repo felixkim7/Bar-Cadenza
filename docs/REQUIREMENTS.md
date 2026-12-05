@@ -17,7 +17,7 @@ All implementation requirements initially **not_verified**. R032/R033 include ex
 | R011 | Finishing | Ice, straining, vessel, glass and garnish states affect allowed steps and evaluation. | T017, T020 | verified |
 | R012 | Recipe book | Search/filter names, flavors and availability in both languages; explain locked recipes. | T018, T040 | not_verified |
 | R013 | Drink results | Use actual actions and explicit order adjustments; offer specific preparation feedback. | T019, T020, T030, T033B, T044 | not_verified |
-| R014 | Conversation results | Apply evidence-based rubric; no penalty merely for busy-action delay or respectful disagreement. | T029, T030, T044 | not_verified |
+| R014 | Conversation results | Apply evidence-based rubric; no penalty for respectful disagreement, nor merely for busy-action delay at beginner levels (at higher levels silence while busy counts, D050). | T029, T030, T037, T044 | not_verified |
 | R015 | Broad character system | More than three customers supported through content, each with identity/story/preferences. | T012, T028, T032, T034, T036, T037, T040 | not_verified |
 | R016 | Variable stories | Short and long visits cover varied everyday themes, with natural closure and boundaries. | T022, T028, T034, T037, T044 | not_verified |
 | R017 | Memory and return visits | Persist evidenced preferences/facts and resume a returning character consistently. | T027, T028, T037 | not_verified |

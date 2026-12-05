@@ -34,7 +34,14 @@ GOOD = {
 def load(tmp_path):
     """Run the importer on rows (each GOOD with changes) over a copy of the content."""
     shutil.copytree(ROOT / "content", tmp_path / "content")
+    imported = json.loads((tmp_path / importer.TARGET).read_text(encoding="utf-8"))["recipes"]
     (tmp_path / importer.TARGET).unlink(missing_ok=True)  # the fixture's names stay free
+    gone = {r["recipe_id"] for r in imported}  # nor do the levels list them (T032)
+    levels = tmp_path / "content/catalog/progression.json"
+    data = json.loads(levels.read_text(encoding="utf-8"))
+    for level in data["progression"]["levels"]:
+        level["recipes"] = [r for r in level["recipes"] if r not in gone]
+    levels.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
     def load(*changes, write=False, encoding="utf-8-sig"):
         path = tmp_path / "recipes.csv"

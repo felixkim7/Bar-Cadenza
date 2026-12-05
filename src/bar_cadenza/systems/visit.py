@@ -55,6 +55,10 @@ bottle on its own, D048), a bottle or garnish with none left cannot be picked (O
 pour stops when the bottle runs dry, and `used` and `wasted` say what the visit took from
 each item and what of that never reached the guest. A recommendation's card starts on a
 recipe there is enough of to make, all of each ingredient's bottles counted.
+
+Levels (T032, systems/progression.py): given the player's progress, only the recipes the
+level has opened are offered, an item it has not opened cannot be picked (Locked) and its
+stock does not count, and a named order it has not opened is asked as a recommendation.
 """
 
 from collections import Counter
@@ -96,12 +100,12 @@ from bar_cadenza.systems.pouring import (
     Strain,
     Vessel,
 )
+from bar_cadenza.systems.progression import Progress
 from bar_cadenza.systems.shaking import Shake, ShakerTop
 from bar_cadenza.systems.stirring import Stir
 
 NS_PER_MS = 1_000_000
 REPLY_DELAY_NS = 1_500 * NS_PER_MS
-LEVEL = 99  # ponytail: every recipe unlocked until levels exist (T032, deferred: D041)
 STIRRED_IN = ("mixing_glass", "glass")  # the spoon goes into these
 STRAINED_FROM = ("shaker", "mixing_glass", "blender")  # poured into the glass (D031, T017C)
 MUDDLED_IN = ("shaker", "mixing_glass", "glass")  # the muddler goes into these (T017C)
@@ -118,6 +122,14 @@ class OutOfStock(InvalidTransition):
     def __init__(self, item: str) -> None:
         super().__init__(f"out of {item}")
         self.item = item
+
+
+class Locked(InvalidTransition):
+    """The inventory item is not open at the player's level yet (T032)."""
+
+    def __init__(self, item: str, level: int) -> None:
+        super().__init__(f"{item} opens at level {level}")
+        self.item, self.level = item, level
 
 
 def script_for_shift(
@@ -152,20 +164,25 @@ class Visit:
         now_ns: int = 0,
         earlier: Sequence[VisitRecord] = (),
         stock: Mapping[str, int] | None = None,
+        progress: Progress | None = None,
     ) -> None:
         """`earlier`: this guest's finished visits in the save, oldest first (T028); `stock`:
         the bar's at the start (µl, or garnish pieces, per ingredient; T031), None for no
-        limits."""
+        limits; `progress`: what is open at the player's level (T032), None for everything.
+        A named order the level has not opened yet is asked as a recommendation."""
         self.catalogue, self.script, self.shift, self.language = catalogue, script, shift, language
         self.stock = None if stock is None else dict(stock)
+        self.progress = progress
         self.guest = catalogue.characters[script.character_id]
         self.encounter = Encounter(encounter_id(shift, self.guest.character_id))
-        self.available = [r for r, d in catalogue.recipes.items() if d.unlock_level <= LEVEL]
+        self.available = [r for r in catalogue.recipes if progress is None or progress.recipe(r)]
         eid = self.encounter.encounter_id
         last = earlier[-1] if earlier else None
         pleased = last is not None and last.outcome is Outcome.PLEASED
         again = last.recipe_id if pleased and last.recipe_id in self.available else None
         recipe_id = again if script.greeting and again else script.recipe_id
+        if recipe_id in catalogue.recipes and recipe_id not in self.available:
+            recipe_id = None
         self.order = Order(
             order_id=f"{eid}-o1",
             encounter_id=eid,
@@ -349,9 +366,11 @@ class Visit:
         return None if self.stock is None else self._lefts()(item)
 
     def _lefts(self) -> Callable[[str], int]:
+        """What is left of each item; nothing of one the level has not opened (T032)."""
         used = Counter(self.used)
         used.update(self.skewered)
-        return lambda item: self.stock.get(item, 0) - used[item]
+        is_open = self.progress.item if self.progress is not None else lambda item: True
+        return lambda item: self.stock.get(item, 0) - used[item] if is_open(item) else 0
 
     @property
     def makeable(self) -> list[str]:
@@ -363,6 +382,9 @@ class Visit:
         return [r for r in self.available if not short(self.catalogue, recipes[r], left)]
 
     def _in_stock(self, item: str) -> None:
+        """Locked if the level has not opened it (T032), OutOfStock if none is left."""
+        if self.progress is not None and not self.progress.item(item):
+            raise Locked(item, self.progress.unlocks.items[item])
         if (n := self.left(item)) is not None and n <= 0:
             raise OutOfStock(item)
 

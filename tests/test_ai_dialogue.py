@@ -38,6 +38,7 @@ from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Preferences
 from bar_cadenza.domain.encounter import Outcome
 from bar_cadenza.persistence.saves import CONTENT_VERSION
+from bar_cadenza.systems.progression import Progress, Unlocks
 from bar_cadenza.systems.visit import Visit, script_for_shift
 
 S = 1_000_000_000
@@ -52,8 +53,10 @@ def catalogue():
 
 def visit_with(catalogue, *said, lang="en", shift=1) -> Visit:
     """Shift 1: Margot, a recommendation; shift 2: Theo, a named daiquiri. Each message gets
-    the visit's own scripted reply."""
-    visit = Visit(catalogue, script_for_shift(catalogue, shift), shift, lang)
+    the visit's own scripted reply. At level 7 (T032): the beginner recipes open, the Negroni
+    (17), Sidecar (17) and Dry Martini (9) not yet."""
+    level = Progress(Unlocks(catalogue), 7)
+    visit = Visit(catalogue, script_for_shift(catalogue, shift), shift, lang, progress=level)
     for i, text in enumerate(said):
         visit.say(text, i * 2 * S)
         visit.update(i * 2 * S + S + S // 2)
@@ -237,7 +240,7 @@ def test_every_retrieved_fact_is_checked_again(catalogue):
 # --- recipe candidates ---
 def test_locked_recipes_never_reach_the_context(catalogue):
     request = request_for(catalogue, "Have you tried a Negroni? Or a Sidecar?")
-    assert catalogue.recipes["negroni"].unlock_level > 1
+    assert "negroni" not in request.available_recipe_ids  # locked at level 7 (T032)
     ids = {c.recipe_id for c in assemble(request, catalogue).candidate_recipes}
     assert ids <= set(request.available_recipe_ids)
     assert not ids & {"negroni", "sidecar", "dry_martini"}

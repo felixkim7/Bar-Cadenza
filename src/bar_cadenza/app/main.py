@@ -71,7 +71,7 @@ from bar_cadenza.persistence.saves import (
     write_save,
 )
 from bar_cadenza.scenes.shell import MainMenu
-from bar_cadenza.systems import economy
+from bar_cadenza.systems import economy, progression
 from bar_cadenza.systems.evaluation import Evaluation
 from bar_cadenza.systems.rapport import Rapport, assess, unjudgeable
 from bar_cadenza.systems.results import Result, from_row, settled, to_row
@@ -143,6 +143,8 @@ def load_catalogue(root: Path) -> Catalogue:
         raise StartupError(f"No recipes or guests (visits) found in {', '.join(CONTENT_DIRS)}")
     if catalogue.balance is None:
         raise StartupError(f"No balance data (T019) found in {', '.join(CONTENT_DIRS)}")
+    if found := progression.problems(catalogue):
+        raise StartupError("Invalid progression (T032):\n" + "\n".join(found))
     return catalogue
 
 
@@ -205,6 +207,10 @@ class App:
         self.results: dict[str, Result] = {}  # the save's visits' results (T030)
         self.judge: JobRunner | None = None  # judgements of conversations (T030)
         self.judging: dict[str, RapportRequest] = {}  # results being judged, by encounter
+        # T032: what each level opens; the XP earned; a developer's lowest level, for checks
+        self.unlocks = progression.Unlocks(catalogue)
+        self.xp = 0
+        self.min_level = int(os.environ.get("BAR_CADENZA_LEVEL", "1"))
         # T031: cents, and µl or garnish pieces per inventory item (D048); a new game's till played
         self.cash, self.stock = self._start()
         self.running = True
@@ -214,15 +220,44 @@ class App:
     # starts, when a visit ends and when a shift ends. Each returns the notice's locale key.
     def new_game(self, language: Language) -> str:
         self.session, self.save_path, self.visits = Session(language=language), None, []
-        self.results = {}
+        self.results, self.xp = {}, 0
         self._forget()
         self.cash, self.stock = self._start()
         return self.save_game(self.session)
 
     def _start(self) -> tuple[int, dict[str, int]]:
-        """A new game's cash and stock (T031)."""
-        balance = self.catalogue.balance
-        return balance.starting_cash, economy.starting_stock(self.catalogue)
+        """A new game's cash, and a pack of each item its level opens (T031, T032)."""
+        return self.catalogue.balance.starting_cash, self._packs()
+
+    def _packs(self) -> dict[str, int]:
+        """A pack of each item open at the level (T032)."""
+        return economy.packs_of(self.catalogue, self.progress.items_open())
+
+    @property
+    def level(self) -> int:
+        """The bartender's level from the XP earned (T032), at least BAR_CADENZA_LEVEL."""
+        found = progression.level_for(self.catalogue.progression, self.xp)
+        return min(max(found, self.min_level), len(self.catalogue.progression.levels))
+
+    @property
+    def progress(self) -> progression.Progress:
+        return progression.Progress(self.unlocks, self.level)
+
+    def _earn(self, xp: int) -> None:
+        """XP earned (T032): a level it reaches delivers a pack of each item it opens, once,
+        as the stock row an item gets when it first opens (saves.open_books)."""
+        before = self.level
+        self.xp += xp
+        if self.level == before:
+            return
+        new = {k: n for k, n in self._packs().items() if k not in self.stock}
+        if self.save_path is not None:
+            try:
+                self.cash, self.stock = open_books(self.save_path, self.cash, new)
+                return
+            except SaveError as exc:
+                log.warning("cannot save the new level's packs: %s", exc)
+        self.stock |= new
 
     def continue_game(self) -> str | None:
         """Load the newest save; None on success."""
@@ -238,19 +273,22 @@ class App:
         except (ValueError, TypeError) as exc:  # a result that does not parse
             log.warning("cannot load save: %s: a result (%s)", path, type(exc).__name__)
             return "save.unreadable"
-        # quitting before a judgement came: not judged (D044), with its tip (T031)
+        # quitting before a judgement came: not judged (D044), with its tip (T031) and XP (T032)
         late = {eid: settled(r) for eid, r in results.items() if r.pending}
+        xps = {eid: r.xp(self.catalogue.progression) for eid, r in late.items()}
         if late:
             try:
                 settle_results(
-                    path, {eid: r.tip(self.catalogue.balance) for eid, r in late.items()}
+                    path, {eid: r.tip(self.catalogue.balance) for eid, r in late.items()}, xps
                 )
             except SaveError as exc:
                 log.warning("cannot settle the results: %s", exc)
-        try:
-            books = open_books(path, *self._start())  # a save from before T031: a new game's
+        before, self.xp = self.xp, sum(r.xp or 0 for r in rows) + sum(xps.values())
+        try:  # a save from before T031: a new game's; an item its level opens: a pack (T032)
+            books = open_books(path, *self._start())
         except SaveError as exc:
             log.warning("cannot load save: %s", exc)
+            self.xp = before
             return f"save.{exc.reason}"
         self.session, self.visits, self.save_path = session, visits, path
         self.results, (self.cash, self.stock) = results | late, books
@@ -288,9 +326,9 @@ class App:
         it, with its result (T030): the drink's evaluation and the conversation's, sent to be
         judged unless it cannot be (`unjudgeable`, or no AI service). With it, once (T031):
         the sale (priced by the bottles the drink served was `poured` from, D048), the stock
-        it `used` (of that `wasted`), and the tip if it is not judged.
+        it `used` (of that `wasted`), and the tip and XP (T032) if it is not judged.
         Leaving mid-visit saves nothing: the visit starts over. Its summary goes after."""
-        eid, result, request, tip = visit.encounter_id, None, None, 0
+        eid, result, request, tip, xp = visit.encounter_id, None, None, 0, 0
         if eid not in self.session.visited:
             why = unjudgeable(visit) or (None if self.judge else "offline")
             if why is None:
@@ -306,14 +344,16 @@ class App:
                 eid, drink, rapport, request is not None, sale, worth(used), worth(wasted or {})
             )
             tip = result.tip(self.catalogue.balance) or 0
+            xp = result.xp(self.catalogue.progression) or 0
             self.visits.append(visit)
             self.results[eid] = result
         self.session.visited.add(eid)
-        notice = self.save_game(self.session, visit, result, tip, used)
+        notice = self.save_game(self.session, visit, result, tip, used, xp)
         if result is not None:  # after the save, which opens a new file's books first
             self.cash += result.sale + tip
             for item, units in used.items():
                 self.stock[item] = max(self.stock.get(item, 0) - units, 0)
+            self._earn(xp)
         if request is not None:
             self.judging[eid] = request
             self._judge(eid)
@@ -371,13 +411,14 @@ class App:
             return
         del self.judging[eid]
         self.results[eid] = done = replace(self.results[eid], rapport=rapport, pending=False)
-        tip = done.tip(self.catalogue.balance)
+        tip, xp = done.tip(self.catalogue.balance), done.xp(self.catalogue.progression)
         self.cash += tip
         if self.save_path is not None:
             try:
-                apply_judgement(self.save_path, to_row(done), tip)
+                apply_judgement(self.save_path, to_row(done), tip, xp)
             except SaveError as exc:
                 log.warning("cannot save the result: %s", exc)
+        self._earn(xp)
 
     def _note(self, eid: str, why: str | None) -> None:
         """Why a result's judgement failed so far (None: being asked again)."""
@@ -393,18 +434,20 @@ class App:
     def settle(self) -> None:
         """The player leaves the results screen (D044): a conversation still being judged is
         not judged, with its failure or 'late', and an answer after this changes nothing. Its
-        tip is paid (T031)."""
-        tips = {}
+        tip is paid (T031) and its XP earned (T032)."""
+        tips, xps = {}, {}
         for eid in self.judging:
             self.results[eid] = done = settled(self.results[eid])
             tips[eid] = done.tip(self.catalogue.balance)
+            xps[eid] = done.xp(self.catalogue.progression)
         self.cash += sum(tips.values())
         self._forget()
         if self.save_path is not None:
             try:
-                settle_results(self.save_path, tips)
+                settle_results(self.save_path, tips, xps)
             except SaveError as exc:
                 log.warning("cannot settle the results: %s", exc)
+        self._earn(sum(xps.values()))
 
     def buy(self, packs: Mapping[str, int]) -> str | None:
         """Buy `packs` (per item, D048) between shifts (T031), with the cash: never into debt.
@@ -518,6 +561,7 @@ class App:
         result: Result | None = None,
         tip: int = 0,
         used: Mapping[str, int] | None = None,
+        xp: int = 0,
     ) -> str:
         """On failure the game goes on with its progress in memory; it never claims a save. A
         new file starts with the cash and stock in memory (T031)."""
@@ -528,7 +572,7 @@ class App:
             elif visit is None:
                 write_save(self.save_path, snapshot)
             if visit is not None:
-                record_visit(self.save_path, visit, result and to_row(result), tip, used)
+                record_visit(self.save_path, visit, result and to_row(result), tip, used, xp)
         except SaveError as exc:
             log.warning("cannot save: %s", exc)
             return f"save.{exc.reason}"

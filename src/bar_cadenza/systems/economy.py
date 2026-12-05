@@ -134,9 +134,10 @@ def short(catalogue: Catalogue, recipe: RecipeDefinition, left: Callable[[str], 
     ]
 
 
-def starting_stock(catalogue: Catalogue) -> dict[str, int]:
-    """A new game's stock: one pack of every item."""
-    return {item: pack(catalogue, item).units for item in catalogue.items}
+def packs_of(catalogue: Catalogue, items: Iterable[str]) -> dict[str, int]:
+    """One pack of each of `items`: a new game's stock of what level 1 opens, and each item's
+    free pack when a level opens it (T032)."""
+    return {item: pack(catalogue, item).units for item in items}
 
 
 def low(catalogue: Catalogue, stock: Mapping[str, int]) -> dict[str, int]:

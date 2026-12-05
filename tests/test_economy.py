@@ -29,10 +29,10 @@ from bar_cadenza.systems.economy import (
     dollars,
     name,
     pack,
+    packs_of,
     price,
     sale,
     short,
-    starting_stock,
     tip,
     worth,
 )
@@ -48,7 +48,7 @@ def catalogue():
 
 def stocked(catalogue, shift=1, **changes) -> Visit:
     """A visit with a new game's stock, `changes` (item=units) made to it."""
-    stock = starting_stock(catalogue) | changes
+    stock = packs_of(catalogue, catalogue.items) | changes
     return Visit(catalogue, script_for_shift(catalogue, shift), shift, "en", stock=stock)
 
 
@@ -259,7 +259,7 @@ def test_a_save_from_before_t031_gets_a_new_games_books(new_app, monkeypatch):
     db.close()
     monkeypatch.undo()
     assert app.continue_game() is None
-    assert app.cash == 20_000 and app.stock == starting_stock(app.catalogue)
+    assert app.cash == 20_000 and app.stock == packs_of(app.catalogue, app.catalogue.items)
     assert app.results[EID].sale == 0 and not app.results[EID].pending
     assert ledger(path) == [("start", None, 20_000)]  # no money before T031
     db = sqlite3.connect(path)
@@ -378,7 +378,7 @@ def test_each_bottle_is_an_item_counted_and_priced_on_its_own(catalogue):
     assert name(catalogue, "house_lime_juice") == catalogue.ingredients["lime_juice"].name
     assert [pack(catalogue, g).cents for g in gins] == [3600, 2600, 3800, 1500]
     assert pack(catalogue, "house_lime_juice") == catalogue.balance.packs["juice"]
-    stock = starting_stock(catalogue)
+    stock = packs_of(catalogue, catalogue.items)
     assert set(stock) == set(catalogue.items) and stock["johnnie_walker_blue"] == 700_000
     blue, black = ({"johnnie_walker_blue": 22_500}, {"johnnie_walker_black": 22_500})
     assert price(catalogue, "blood_and_sand", blue) == 3850  # Blue Label: far dearer

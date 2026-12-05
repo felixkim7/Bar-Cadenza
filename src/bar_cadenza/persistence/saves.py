@@ -140,6 +140,11 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
             units INTEGER NOT NULL CHECK (units >= 0)
         ) STRICT""",
     ),
+    (  # T032: the XP a visit earned, written with its result's becoming final, once. None
+        # while being judged, and for a visit from before T032, so an older save starts at
+        # level 1 (D043). The stock row an item gets when it opens is its free pack.
+        "ALTER TABLE results ADD COLUMN xp INTEGER CHECK (xp >= 0)",
+    ),
 )
 MAX_ATTEMPTS = 3  # a summary refused this often is given up (its visit stays)
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -162,6 +167,7 @@ class ResultRow(NamedTuple):
     sale: int = 0  # cents (T031)
     used: int = 0
     wasted: int = 0
+    xp: int | None = None  # as stored (T032); written apart, with the tip
 
 
 class Books(NamedTuple):
@@ -240,11 +246,12 @@ def record_visit(
     result: ResultRow | None = None,
     tip: int = 0,
     used: Mapping[str, int] | None = None,
+    xp: int = 0,
 ) -> bool:
     """Store a finished visit once (DATA_MODELS: idempotent, keyed by encounter_id), and, if
     the AI answered in it, its summary to make (T027), its result (T030), and its sale, its
-    `tip` if the result is final and the stock it `used` (T031), in the same transaction.
-    Returns False if it was already stored, which changes nothing."""
+    `tip` and `xp` if the result is final (T031, T032) and the stock it `used`, in the same
+    transaction. Returns False if it was already stored, which changes nothing."""
     try:
         with _transaction(path) as db:
             _upgrade(db, path)
@@ -280,9 +287,15 @@ def record_visit(
             if added and result is not None:
                 db.execute(
                     "INSERT INTO results (encounter_id, craft, fit, findings, status, score, band,"
-                    " why, judgement, rubric, sale, used, wasted, updated_at)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (*result[:4], "pending" if result.pending else "final", *result[5:], now),
+                    " why, judgement, rubric, sale, used, wasted, xp, updated_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        *result[:4],
+                        "pending" if result.pending else "final",
+                        *result[5:13],
+                        None if result.pending else xp,
+                        now,
+                    ),
                 )
                 _pay(db, "sale", visit.encounter_id, result.sale, now)
                 _pay(db, "tip", visit.encounter_id, 0 if result.pending else tip, now)
@@ -303,7 +316,7 @@ def load_results(path: Path) -> list[ResultRow]:
             _upgrade(db, path)
             rows = db.execute(
                 "SELECT encounter_id, craft, fit, findings, status = 'pending', score, band, why,"
-                " judgement, rubric, coalesce(sale, 0), coalesce(used, 0), coalesce(wasted, 0)"
+                " judgement, rubric, coalesce(sale, 0), coalesce(used, 0), coalesce(wasted, 0), xp"
                 " FROM results ORDER BY rowid"
             ).fetchall()
         return [ResultRow(*row[:4], bool(row[4]), *row[5:]) for row in rows]
@@ -311,19 +324,19 @@ def load_results(path: Path) -> list[ResultRow]:
         raise SaveError("unreadable", path, exc) from exc
 
 
-def apply_judgement(path: Path, result: ResultRow, tip: int = 0) -> bool:
-    """Make a result being judged final with its judgement, and pay its `tip` (T031), once;
-    False (nothing changed) if it is not being judged: settled already, judged or another
-    save's."""
+def apply_judgement(path: Path, result: ResultRow, tip: int = 0, xp: int = 0) -> bool:
+    """Make a result being judged final with its judgement, and pay its `tip` (T031) and
+    `xp` (T032), once; False (nothing changed) if it is not being judged: settled already,
+    judged or another save's."""
     try:
         with _transaction(path) as db:
             _upgrade(db, path)
             now = _now()
             done = db.execute(
                 "UPDATE results SET status = 'final', score = ?, band = ?, why = ?,"
-                " judgement = ?, rubric = ?, updated_at = ?"
+                " judgement = ?, rubric = ?, xp = ?, updated_at = ?"
                 " WHERE encounter_id = ? AND status = 'pending'",
-                (*result[5:10], now, result.encounter_id),
+                (*result[5:10], xp, now, result.encounter_id),
             ).rowcount
             if done:
                 _pay(db, "tip", result.encounter_id, tip, now)
@@ -338,9 +351,12 @@ def judgement_failed(path: Path, encounter_id: str, why: str | None) -> None:
          " AND status = 'pending'", (why, _now(), encounter_id))  # fmt: skip
 
 
-def settle_results(path: Path, tips: Mapping[str, int] | None = None) -> None:
+def settle_results(
+    path: Path, tips: Mapping[str, int] | None = None, xps: Mapping[str, int] | None = None
+) -> None:
     """Every result still being judged becomes final, not judged (D044): its failure, or
-    'late'; each pays its tip in `tips` (T031). A judgement after this changes nothing."""
+    'late'; each pays its tip in `tips` (T031) and earns its XP in `xps` (T032). A
+    judgement after this changes nothing."""
     try:
         with _transaction(path) as db:
             _upgrade(db, path)
@@ -348,6 +364,10 @@ def settle_results(path: Path, tips: Mapping[str, int] | None = None) -> None:
             pending = db.execute("SELECT encounter_id FROM results WHERE status = 'pending'")
             for (eid,) in pending.fetchall():
                 _pay(db, "tip", eid, (tips or {}).get(eid, 0), now)
+                db.execute(
+                    "UPDATE results SET xp = ? WHERE encounter_id = ?",
+                    ((xps or {}).get(eid, 0), eid),
+                )
             db.execute(
                 "UPDATE results SET status = 'final', why = coalesce(why, 'late'),"
                 " updated_at = ? WHERE status = 'pending'",

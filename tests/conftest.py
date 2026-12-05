@@ -34,14 +34,11 @@ def saved_codes(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def level_one(monkeypatch):
-    """The tests play at level 1, so they cover locked recipes; the game unlocks every recipe
-    until levels exist (T032, D041)."""
-    from bar_cadenza.systems import visit
-    from bar_cadenza.systems.recipe_book import RecipeBook
-
-    monkeypatch.setattr(visit, "LEVEL", 1)
-    monkeypatch.setattr(RecipeBook.__init__, "__defaults__", (1, None))  # level, left
+def last_level(monkeypatch):
+    """The game plays at the last level unless a test sets one, so every recipe and bottle
+    is open as before levels (T032); a test of locks sets BAR_CADENZA_LEVEL or passes a
+    Progress itself."""
+    monkeypatch.setenv("BAR_CADENZA_LEVEL", "20")
 
 
 def house(catalogue):

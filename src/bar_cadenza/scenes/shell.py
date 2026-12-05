@@ -644,7 +644,7 @@ class PreShift:
         ]
         self.buttons = ButtonList(items, CENTER_X, 330)
         stock = lambda iid: app.stock.get(iid, 0)  # noqa: E731
-        book = RecipeBook(app.catalogue, app.session.language, left=stock)
+        book = RecipeBook(app.catalogue, app.session.language, app.progress, stock)
         self.book = BookView(app, book, shop=True)
         self.book_open = self.searching = False
         self.pointer = (0, 0)
@@ -807,6 +807,7 @@ class Bar:
                 app.sim.sim_ns,
                 earlier,
                 app.stock,  # what the visit uses is taken off once it is saved (T031)
+                app.progress,  # what the level has opened (T032)
             )
         )
         live = app.runner and self.visit
@@ -863,7 +864,7 @@ class Bar:
         ]
         self.pause_buttons = ButtonList(pause_items, CENTER_X, 300)
         self.router = InputRouter(self.field, FIELD_RECT, self.buttons, {})
-        book = RecipeBook(app.catalogue, session.language, left=self._left)
+        book = RecipeBook(app.catalogue, session.language, app.progress, self._left)
         self.book = BookView(app, book, self._live)
         self.book_open = False
         self.notice: str | None = app.ai_notice if self.visit else "bar.no_guest"

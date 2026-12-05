@@ -23,6 +23,7 @@ from bar_cadenza.domain.encounter import (
 from bar_cadenza.persistence.saves import load_save
 from bar_cadenza.scenes.shell import Bar, MainMenu, PreShift, Results
 from bar_cadenza.systems.pouring import JIGGER_UL, POUR_RATE_UL_PER_S
+from bar_cadenza.systems.progression import Progress, Unlocks
 from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
 from bar_cadenza.systems.visit import REPLY_DELAY_NS, Visit, script_for_shift
 
@@ -165,8 +166,11 @@ def test_her_reaction_follows_the_drink(catalogue, recipe_id, ingredients, shake
 
 
 def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalogue):
-    v = new_visit(catalogue)
-    locked = {r for r, d in catalogue.recipes.items() if d.unlock_level > 1}
+    unlocks = Unlocks(catalogue)
+    v = glass_on(
+        Visit(catalogue, script_for_shift(catalogue, 1), 1, "en", progress=Progress(unlocks, 1))
+    )
+    locked = {r for r, level in unlocks.recipes.items() if level > 1}
     assert locked and not locked & set(v.available) and "negroni" in locked
     with pytest.raises(ValueError):
         v.choose_recipe("negroni")  # locked: the book shows it, the card can't take it

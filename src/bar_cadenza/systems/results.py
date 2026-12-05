@@ -13,10 +13,10 @@ import json
 from dataclasses import dataclass, replace
 
 from bar_cadenza.ai.rapport import PROMPT_VERSION, RapportReply
-from bar_cadenza.domain.catalogue import Balance
+from bar_cadenza.domain.catalogue import Balance, Progression
 from bar_cadenza.domain.encounter import Outcome
 from bar_cadenza.persistence.saves import ResultRow
-from bar_cadenza.systems import economy
+from bar_cadenza.systems import economy, progression
 from bar_cadenza.systems.evaluation import Evaluation, Finding
 from bar_cadenza.systems.rapport import Rapport, not_judged
 
@@ -37,6 +37,13 @@ class Result:
             return None
         pleased = self.drink is not None and self.drink.outcome is Outcome.PLEASED
         return economy.tip(balance, self.sale, self.rapport.band, pleased)
+
+    def xp(self, p: Progression) -> int | None:
+        """The XP it earns (T032); None while being judged."""
+        if self.pending:
+            return None
+        outcome = self.drink.outcome if self.drink is not None else Outcome.NOT_SERVED
+        return progression.visit_xp(p, outcome, self.rapport.band)
 
 
 def settled(result: Result) -> Result:

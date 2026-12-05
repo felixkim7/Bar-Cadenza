@@ -204,6 +204,7 @@ def test_only_the_listed_fields_are_stored(tmp_path, monkeypatch):
             "sale",
             "used",
             "wasted",
+            "xp",
         ],
         "saves": ["save_id", "language", "content_version", "created_at", "updated_at"],
         "stock": ["ingredient_id", "units"],

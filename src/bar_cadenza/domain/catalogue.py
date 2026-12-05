@@ -393,6 +393,80 @@ class Balance(Record):
         return self
 
 
+# What a level can open besides inventory items and recipes (T032): the bar's tools, each a
+# technique of its own. A new one needs its interaction in code first, then one line here.
+Tool = Literal["shaker", "mixing_glass", "bar_spoon", "crushed_ice", "muddler", "blender", "picks"]
+
+
+class ByOutcome(Record):
+    """Points for how a visit's drink went (T032)."""
+
+    pleased: int
+    poor_fit: int
+    poorly_made: int
+    unfinished: int
+    not_served: int
+
+
+class ByBand(Record):
+    """Points for the conversation's band (T029); not judged is neutral."""
+
+    low: int
+    neutral: int
+    high: int
+
+
+class Stage(Record):
+    """A relationship stage (T032), reached at `bond` points with a guest."""
+
+    stage_id: ID
+    name: Localized
+    bond: int = Field(ge=0)
+
+
+class Level(Record):
+    """A bartender level (T032): the total XP that reaches it, and what it opens. Items are
+    the inventory's (D048: bottles by product, else the ingredient). What no level lists
+    opens by the rules of systems/progression.py."""
+
+    level: int = Field(ge=1)
+    xp: int = Field(ge=0)
+    items: tuple[ID, ...] = ()
+    tools: tuple[Tool, ...] = ()
+    recipes: tuple[ID, ...] = ()
+
+
+class Progression(Record):
+    """Levels, XP, bands and relationships (T032, systems/progression.py). Provisional until
+    calibrated (O009)."""
+
+    intermediate_from: int = Field(ge=2)  # the first intermediate level; before it, beginner
+    advanced_from: int = Field(ge=3)
+    visit_xp: ByOutcome  # XP for the drink
+    talk_xp: ByBand  # XP for the conversation
+    visit_bond: ByOutcome  # relationship points with the guest, likewise
+    talk_bond: ByBand
+    stages: tuple[Stage, ...] = Field(min_length=1)
+    levels: tuple[Level, ...] = Field(min_length=1)
+    provenance: Text
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "Progression":
+        if [lv.level for lv in self.levels] != list(range(1, len(self.levels) + 1)):
+            raise ValueError("levels must be numbered 1, 2, … in order")
+        xp = [lv.xp for lv in self.levels]
+        if xp[0] != 0 or any(a >= b for a, b in zip(xp, xp[1:])):
+            raise ValueError("level 1 needs 0 XP and each later level more than the one before")
+        if not self.intermediate_from < self.advanced_from <= len(self.levels):
+            raise ValueError("intermediate_from < advanced_from <= the last level")
+        bonds = [s.bond for s in self.stages]
+        if bonds[0] != 0 or any(a >= b for a, b in zip(bonds, bonds[1:])):
+            raise ValueError("the first stage needs 0 bond and each later stage more")
+        if len({s.stage_id for s in self.stages}) != len(self.stages):
+            raise ValueError("stage_ids must be unique")
+        return self
+
+
 class ContentFile(Record):
     schema_version: Literal[1]
     example_only: bool = False  # content/examples: never part of the game's catalogue
@@ -403,6 +477,7 @@ class ContentFile(Record):
     visits: tuple[VisitScript, ...] = ()
     bottles: tuple[BottleDefinition, ...] = ()
     balance: Balance | None = None  # in one file only
+    progression: Progression | None = None  # in one file only (T032)
 
 
 ID_FIELDS = {
@@ -424,6 +499,7 @@ class Catalogue:
     visits: dict[str, VisitScript]
     bottles: dict[str, BottleDefinition] = field(default_factory=dict)
     balance: Balance | None = None  # the game needs one (app.main.load_catalogue)
+    progression: Progression | None = None  # likewise (T032)
 
     @cached_property
     def items(self) -> dict[str, str]:
@@ -458,6 +534,7 @@ def build_catalogue(files: Mapping[str, str | bytes], *, allow_examples=False) -
     problems: list[str] = []
     found: dict[str, dict[str, tuple[str, Any]]] = {kind: {} for kind in ID_FIELDS}
     balance: tuple[str, Balance] | None = None
+    progression: tuple[str, Progression] | None = None
     for name, text in files.items():
         try:
             content = ContentFile.model_validate_json(text, strict=True)
@@ -480,9 +557,14 @@ def build_catalogue(files: Mapping[str, str | bytes], *, allow_examples=False) -
             problems.append(f"{name}: duplicate balance, also in {balance[0]}")
         elif content.balance:
             balance = (name, content.balance)
+        if content.progression and progression:
+            problems.append(f"{name}: duplicate progression, also in {progression[0]}")
+        elif content.progression:
+            progression = (name, content.progression)
     catalogue = Catalogue(
         **{k: {i: rec for i, (_, rec) in v.items()} for k, v in found.items()},
         balance=balance and balance[1],
+        progression=progression and progression[1],
     )
     problems += [f"{found[kind][rid][0]}: {msg}" for kind, rid, msg in _references(catalogue)]
     if problems:

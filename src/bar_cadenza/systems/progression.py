@@ -1,0 +1,231 @@
+"""Levels, unlocks and relationships (T032), from content/catalog/progression.json. No pygame.
+
+The bartender's level comes from XP, earned once for each finished visit when its result is
+final (persistence/saves.py): `visit_xp` for how the drink went and `talk_xp` for the
+conversation's band (not judged is neutral), never for how much was said. Each level needs
+the total XP the file gives it. Levels fall in three bands: beginner, intermediate from
+`intermediate_from` and advanced from `advanced_from`.
+
+A level opens inventory items (each bottle by its product, D048), tools and recipes. What no
+level lists opens by rule:
+- an item: one level after the latest listed item of its ingredient (at most the last
+  level); if none of them is listed, at the start of the band of the lowest recipe tier
+  (`unlock_level`: 1 beginner, 2 intermediate, 3 on advanced) using the ingredient, else 1;
+- a tool: at level 1;
+- a recipe: at the first level of its tier's band where each ingredient it takes (its
+  muddled pieces and garnish too) has an item open, and each tool it needs is open.
+An ingredient is open once any of its items is. A recipe can be made once its level is
+reached and there is enough of it among the open items (systems/visit.py).
+
+A relationship is each guest's own (`bond`): points for every finished visit with them, for
+the drink and the conversation alike, never below 0; the level never changes it. Its stage
+is the last one whose points are reached.
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from functools import cached_property
+from typing import Literal, get_args
+
+from bar_cadenza.domain.catalogue import (
+    Catalogue,
+    Method,
+    Preferences,
+    Progression,
+    RecipeDefinition,
+    Stage,
+    Technique,
+    Tool,
+)
+from bar_cadenza.domain.encounter import Outcome, VisitRecord
+from bar_cadenza.systems import economy
+
+Band = Literal["beginner", "intermediate", "advanced"]
+
+
+def tools_needed(recipe: RecipeDefinition) -> set[str]:
+    """The tools a recipe is made with."""
+    need = set()
+    if recipe.method is Method.SHAKE:
+        need.add("shaker")
+    if recipe.method is Method.STIR:
+        need.add("mixing_glass")
+    if Technique.STIR in recipe.steps:
+        need.add("bar_spoon")
+    if recipe.method is Method.BLEND:
+        need.add("blender")
+    if recipe.muddled:
+        need.add("muddler")
+    if recipe.ice == "crushed":
+        need.add("crushed_ice")
+    return need
+
+
+def band(p: Progression, level: int) -> Band:
+    if level >= p.advanced_from:
+        return "advanced"
+    return "intermediate" if level >= p.intermediate_from else "beginner"
+
+
+def tier_start(p: Progression, tier: int) -> int:
+    """The first level of a recipe tier's band."""
+    return 1 if tier <= 1 else p.intermediate_from if tier == 2 else p.advanced_from
+
+
+def level_for(p: Progression, xp: int) -> int:
+    return max(lv.level for lv in p.levels if lv.xp <= xp)
+
+
+def visit_xp(p: Progression, outcome: Outcome, talk: str) -> int:
+    """XP for a finished visit: its drink's outcome and its conversation's band."""
+    return max(0, getattr(p.visit_xp, outcome.value) + getattr(p.talk_xp, talk))
+
+
+def bond(
+    p: Progression, visits: Iterable[VisitRecord], bands: Mapping[str, str], character_id: str
+) -> int:
+    """A guest's relationship points: each of their finished visits in order, its band from
+    `bands` (encounter ID -> band; neutral if not there), never below 0."""
+    points = 0
+    for v in visits:
+        if v.character_id == character_id:
+            talk = bands.get(v.encounter_id, "neutral")
+            points = max(
+                0, points + getattr(p.visit_bond, v.outcome.value) + getattr(p.talk_bond, talk)
+            )
+    return points
+
+
+def stage(p: Progression, points: int) -> Stage:
+    return [s for s in p.stages if s.bond <= points][-1]
+
+
+@dataclass(frozen=True)
+class Unlocks:
+    """The level that opens each item, tool and recipe (listed, else by rule)."""
+
+    catalogue: Catalogue
+
+    @cached_property
+    def items(self) -> dict[str, int]:
+        c = self.catalogue
+        p, listed = c.progression, {i: lv.level for lv in c.progression.levels for i in lv.items}
+        tiers: dict[str, int] = {}  # each ingredient's lowest recipe tier
+        for recipe in c.recipes.values():
+            for iid in economy.needs(recipe):
+                tiers[iid] = min(tiers.get(iid, recipe.unlock_level), recipe.unlock_level)
+        out = {}
+        for item, iid in c.items.items():
+            if item in listed:
+                out[item] = listed[item]
+            elif siblings := [listed[k] for k in c.items_of[iid] if k in listed]:
+                out[item] = min(max(siblings) + 1, len(p.levels))
+            else:
+                out[item] = tier_start(p, tiers[iid]) if iid in tiers else 1
+        return out
+
+    @cached_property
+    def ingredients(self) -> dict[str, int]:
+        """The level an ingredient opens at: its first item's."""
+        c = self.catalogue
+        return {iid: min(self.items[k] for k in items) for iid, items in c.items_of.items()}
+
+    @cached_property
+    def tools(self) -> dict[str, int]:
+        listed = {t: lv.level for lv in self.catalogue.progression.levels for t in lv.tools}
+        return {t: listed.get(t, 1) for t in get_args(Tool)}
+
+    def ready(self, recipe: RecipeDefinition) -> int:
+        """The first level with everything the recipe takes open."""
+        found = [self.ingredients[i] for i in economy.needs(recipe)]
+        return max([1, *found, *(self.tools[t] for t in tools_needed(recipe))])
+
+    @cached_property
+    def recipes(self) -> dict[str, int]:
+        c = self.catalogue
+        listed = {r: lv.level for lv in c.progression.levels for r in lv.recipes}
+        return {
+            rid: listed.get(rid) or max(tier_start(c.progression, r.unlock_level), self.ready(r))
+            for rid, r in c.recipes.items()
+        }
+
+    def waiting(self, rid: str, level: int) -> list[tuple[str, str, int]]:
+        """What the recipe still waits for at `level`: (kind, ID, the level it opens), kind
+        'ingredient' or 'tool', soonest first; empty when only its own level holds it back."""
+        recipe = self.catalogue.recipes[rid]
+        found = [("ingredient", i, self.ingredients[i]) for i in economy.needs(recipe)]
+        found += [("tool", t, self.tools[t]) for t in sorted(tools_needed(recipe))]
+        return sorted((w for w in found if w[2] > level), key=lambda w: w[2])
+
+
+@dataclass(frozen=True)
+class Progress:
+    """What is open at the player's `level`."""
+
+    unlocks: Unlocks
+    level: int
+
+    def item(self, item: str) -> bool:
+        return self.unlocks.items[item] <= self.level
+
+    def tool(self, tool: str) -> bool:
+        return self.unlocks.tools[tool] <= self.level
+
+    def recipe(self, rid: str) -> bool:
+        return self.unlocks.recipes[rid] <= self.level
+
+    def items_open(self) -> list[str]:
+        return [i for i, lv in self.unlocks.items.items() if lv <= self.level]
+
+
+def fits(recipe: RecipeDefinition, said: Preferences) -> bool:
+    """Whether a recipe suits what a guest said, as the evaluation's fit would see it: one
+    of the spirits asked for, a liked flavour, nothing disliked or avoided."""
+    takes = set(economy.needs(recipe))
+    flavors = set(recipe.flavor_tags)
+    return (
+        (not said.favorite_spirits or bool(takes & set(said.favorite_spirits)))
+        and (not said.likes or bool(flavors & set(said.likes)))
+        and not flavors & set(said.dislikes)
+        and not takes & set(said.avoid)
+    )
+
+
+def problems(c: Catalogue) -> list[str]:
+    """What is wrong with the progression in a catalogue, each naming its level: an unknown
+    or twice-listed ID, a recipe listed before what it takes opens, or a guest's first visit
+    whose order cannot be made at level 1."""
+    p = c.progression
+    if p is None:
+        return ["no progression (T032)"]
+    found, seen = [], set()
+    for lv in p.levels:
+        for kind, ids, known in (
+            ("item", lv.items, c.items),
+            ("tool", lv.tools, get_args(Tool)),
+            ("recipe", lv.recipes, c.recipes),
+        ):
+            for i in ids:
+                if i not in known:
+                    found.append(f"level {lv.level}: unknown {kind} {i!r}")
+                elif (kind, i) in seen:
+                    found.append(f"level {lv.level}: {kind} {i!r} is listed twice")
+                seen.add((kind, i))
+    if found:
+        return found
+    unlocks = Unlocks(c)
+    for lv in p.levels:
+        for rid in lv.recipes:
+            if (ready := unlocks.ready(c.recipes[rid])) > lv.level:
+                what = ", ".join(w[1] for w in unlocks.waiting(rid, lv.level))
+                found.append(f"level {lv.level}: recipe {rid!r} needs {what} (level {ready})")
+    first = [r for r, lv in unlocks.recipes.items() if lv == 1]
+    for vid, visit in c.visits.items():
+        if visit.visit != 1:
+            continue
+        if visit.recipe_id is not None:
+            if unlocks.recipes.get(visit.recipe_id) != 1:
+                found.append(f"visit {vid!r}: orders {visit.recipe_id!r}, not open at level 1")
+        elif not any(fits(c.recipes[r], visit.revealed) for r in first):
+            found.append(f"visit {vid!r}: no level-1 recipe fits what the guest asks for")
+    return found

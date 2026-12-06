@@ -6,14 +6,17 @@ the night started with."""
 import dataclasses
 
 import pytest
+from conftest import glass_on
+from test_ai_live import send, wait_for
 from test_results import DRINK
-from test_visit import click
+from test_visit import click, make
 
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.encounter import Outcome, VisitRecord
 from bar_cadenza.domain.session import Session
-from bar_cadenza.persistence.saves import load_save
+from bar_cadenza.persistence import saves
+from bar_cadenza.persistence.saves import create_save, load_save, record_visit
 from bar_cadenza.scenes.shell import Bar, MainMenu, PreShift, Results
 from bar_cadenza.systems.economy import dollars
 from bar_cadenza.systems.visit import guests_for_shift, next_guest
@@ -159,3 +162,103 @@ def test_the_night_opens_on_its_summary_and_details_shows_each_guest(new_app):
     assert scene.page == "details" and dict(scene.buttons.items)["page"] == "Summary"
     click(app, "page")
     assert scene.page == "summary" and dict(scene.buttons.items)["page"] == "Details"
+
+
+def part(app, mode: str = "offline", served: bool = True) -> str:
+    """At the bar: a word with the guest (their reply comes), their drink made and served if
+    `served` (Margot's recommendation a Gimlet, open at level 1), then goodbye; the next
+    guest's 6 s go by. Returns the visit's script."""
+    v = app.scene.visit
+    send(app, "Long day?")
+    if mode == "mock":  # the mock backend answers on the runner's threads
+        wait_for(app, lambda: v.lines[-1].speaker == "guest")
+    else:
+        app.frame([], S)
+        app.frame([], S)
+    if served:
+        glass_on(v)
+        assert make(v, v.order.recipe_id or "gimlet", app.sim.sim_ns) is Outcome.PLEASED
+    v.leave()
+    app.frame([], 0)
+    for _ in range(6):
+        app.frame([], S)
+    return v.script.visit_id
+
+
+def reload(app) -> None:
+    """Quit to the menu and Continue, as after a restart: all from the save."""
+    app.session = None
+    app.go(MainMenu(app))
+    click(app, "continue")
+
+
+def kept(app) -> tuple:
+    return (app.cash, dict(app.stock), app.xp, app.level, len(app.visits), app.session.shift)
+
+
+@pytest.mark.parametrize("mode", ["offline", "mock"])
+def test_m4_nights_earn_unlock_bring_guests_back_and_survive_reloads(new_app, mode):
+    """M4: several shifts produce earnings and unlocks and a returning guest; save and reload
+    keep everything, never paying twice; offline and with the AI (the mock backend)."""
+    app = new_app
+    app.cheat_level = None  # the level earned
+    if mode == "mock":
+        app.connect({"BAR_CADENZA_AI_MODE": "mock"})
+    app.new_game("en")
+    start = app.cash
+    app.go(PreShift(app))
+    click(app, "open")
+    first = [part(app, mode, served=g != "finn_dune") for g in GUESTS]  # Finn has no drink
+    assert first == [f"{g}_first_visit" for g in GUESTS]
+    if mode == "mock":  # each conversation judged as each guest left
+        wait_for(app, lambda: not any(r.pending for r in app.results.values()))
+        assert all(r.rapport.score is not None for r in app.results.values())
+    click(app, "close")
+    rows = {row[0]: row for row in app.scene.summary_rows()}
+    assert rows["Margot Hale"][3] == rows["Theo Park"][3] == "Stranger → Acquaintance"
+    assert rows["Finn Dune"][3] == "Stranger (1 / 2)"  # nothing served: bond 1
+    night = sum(r.sale + r.tip(app.catalogue.balance) for r in app.results.values())
+    assert app.cash == start + night > start  # sales and tips, once
+    assert app.xp == 50 + 50 + 10
+    click(app, "next")
+    assert isinstance(app.scene, PreShift) and app.level == 2  # 110 XP: level 2 opens
+    assert app.scene.level_up and "monkey_shoulder" in app.stock  # its packs, once
+    assert app.progress.recipe("cape_codder")  # a level-2 recipe
+
+    before = kept(app)
+    reload(app)  # between nights
+    assert isinstance(app.scene, PreShift) and kept(app) == before
+    click(app, "open")
+    assert part(app, mode) == "margot_hale_return"  # she comes back, as an Acquaintance
+    before = kept(app)
+    reload(app)  # mid-night: back at the bar for the next guest, at the night's level
+    assert isinstance(app.scene, Bar) and kept(app) == before and app.level == 2
+    assert part(app, mode) == "theo_park_return"
+    assert part(app, mode, served=False) == "finn_dune_casual"  # a Stranger still
+    click(app, "close")
+    assert len(app.scene.summary_rows()) == 3  # the reload kept the night's first guest
+    click(app, "next")
+    before = kept(app)
+    reload(app)
+    assert kept(app) == before and app.session.shift == 3  # nothing paid twice
+
+
+def test_a_save_from_the_released_package_plays_on_with_three_guests(new_app, monkeypatch):
+    """D043: a save the 2026-12-02 package wrote (schema 4; Margot on shift 1, Theo on 2, the
+    next shift stored) opens at level 1 before its next night, which brings all three."""
+    app = new_app
+    app.cheat_level = None
+    monkeypatch.setattr(saves, "MIGRATIONS", saves.MIGRATIONS[:4])
+    monkeypatch.setattr(saves, "SCHEMA_VERSION", 4)
+    path = create_save(app.saves, Session("en", 3))
+    for shift, guest in ((1, "margot_hale"), (2, "theo_park")):
+        record_visit(path, dataclasses.replace(record(shift, guest), mode="offline"))
+    monkeypatch.undo()
+    app.go(MainMenu(app))
+    click(app, "continue")
+    assert isinstance(app.scene, PreShift) and app.session.shift == 3 and app.level == 1
+    click(app, "open")
+    night = [part(app, served=False) for _ in GUESTS]
+    assert night == ["margot_hale_return", "theo_park_return", "finn_dune_first_visit"]
+    click(app, "close")
+    assert load_save(path).shift == 4

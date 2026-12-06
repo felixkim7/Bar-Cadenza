@@ -71,9 +71,41 @@
       {"from_level": 12, "pattern": ["front_back", "diagonal"]},
       {"from_level": 14, "takes": ["egg_white", "heavy_cream", "whole_milk"], "levels": 2},
       {"from_level": 15, "tier": 3, "levels": 2},
-      {"from_level": 17, "takes": ["lemon_juice", "lime_juice"], "strength": "vigorous"},
+      {
+        "from_level": 17,
+        "recipes": [
+          "amaretto_sour", "army_and_navy", "aviation", "bacardi_cocktail", "bees_knees",
+          "between_the_sheets", "blinker", "blue_kamikaze", "blue_margarita", "boston_sour",
+          "bourbon_renewal", "brandy_sour", "brown_derby", "calvados_sidecar", "camerons_kick",
+          "champs_elysees", "clover_club", "daiquiri", "division_bell", "final_ward",
+          "fitzgerald", "french_pearl", "frisco", "gimlet", "gin_sour", "gold_rush",
+          "green_ghost", "hemingway_special", "industry_sour", "jack_rose", "jagerita",
+          "japanese_slipper", "kamikaze", "last_word", "lemon_drop", "london_calling",
+          "margarita", "mexican_firing_squad", "mezcal_margarita", "monte_cassino",
+          "naked_and_famous", "new_york", "paper_plane", "pink_lady", "pisco_sour", "rum_sour",
+          "sidecar", "siesta", "south_side", "tommys_margarita", "trinidad_sour", "ward_eight",
+          "whisky_sour", "white_lady"
+        ],
+        "strength": "vigorous"
+      },
       {"from_level": 18, "takes": ["egg_white", "heavy_cream"], "strength": "vigorous", "levels": 3},
-      {"from_level": 18, "tier": 3, "takes": ["lemon_juice", "lime_juice"], "strength": "vigorous", "levels": 3},
+      {
+        "from_level": 18, "tier": 3,
+        "recipes": [
+          "amaretto_sour", "army_and_navy", "aviation", "bacardi_cocktail", "bees_knees",
+          "between_the_sheets", "blinker", "blue_kamikaze", "blue_margarita", "boston_sour",
+          "bourbon_renewal", "brandy_sour", "brown_derby", "calvados_sidecar", "camerons_kick",
+          "champs_elysees", "clover_club", "daiquiri", "division_bell", "final_ward",
+          "fitzgerald", "french_pearl", "frisco", "gimlet", "gin_sour", "gold_rush",
+          "green_ghost", "hemingway_special", "industry_sour", "jack_rose", "jagerita",
+          "japanese_slipper", "kamikaze", "last_word", "lemon_drop", "london_calling",
+          "margarita", "mexican_firing_squad", "mezcal_margarita", "monte_cassino",
+          "naked_and_famous", "new_york", "paper_plane", "pink_lady", "pisco_sour", "rum_sour",
+          "sidecar", "siesta", "south_side", "tommys_margarita", "trinidad_sour", "ward_eight",
+          "whisky_sour", "white_lady"
+        ],
+        "strength": "vigorous", "levels": 3
+      },
       {"from_level": 20, "recipes": [], "pattern": ["circular"], "levels": 0}
     ],
     "shake_cost": {"beginner": 3, "intermediate": 3, "advanced": 5},
@@ -94,7 +126,8 @@
           "simply_orange"
         ],
         "tools": [
-          "shaker"
+          "shaker",
+          "crushed_ice"
         ],
         "recipes": [
           "daiquiri",
@@ -145,9 +178,7 @@
           "fernet_branca",
           "moet_chandon"
         ],
-        "tools": [
-          "crushed_ice"
-        ],
+        "tools": [],
         "recipes": [
           "bees_knees",
           "black_russian",

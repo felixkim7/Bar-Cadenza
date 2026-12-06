@@ -41,6 +41,9 @@ def load(tmp_path):
     data = json.loads(levels.read_text(encoding="utf-8"))
     for level in data["progression"]["levels"]:
         level["recipes"] = [r for r in level["recipes"] if r not in gone]
+    for rule in data["progression"]["shake_styles"]:  # nor the shake styles name them
+        if rule.get("recipes"):
+            rule["recipes"] = [r for r in rule["recipes"] if r not in gone]
     levels.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
     def load(*changes, write=False, encoding="utf-8-sig"):

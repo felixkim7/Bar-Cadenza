@@ -109,7 +109,7 @@ def test_twenty_levels_in_three_bands_each_dearer_than_the_last(catalogue):
         *("gordons", "bacardi_carta_blanca", "smirnoff", "simply_orange", "singha_soda"),
         *("house_lime_juice", "house_lemon_juice", "house_simple_syrup", "lime_wedge"),
     }
-    assert first.tools == ("shaker",)
+    assert first.tools == ("shaker", "crushed_ice")  # crushed ice from 1 (the user's request)
     unlocks = Unlocks(catalogue)  # everything has its level
     assert unlocks.items.keys() == catalogue.items.keys()
     assert unlocks.recipes.keys() == catalogue.recipes.keys()
@@ -321,8 +321,8 @@ def test_what_the_level_has_not_opened_is_not_at_the_bar(new_app):
     garnishes = {k for k in bar.router.holds if k.startswith("garnish:")}
     assert shelves == {"shelf:gordons", "shelf:bacardi_carta_blanca", "shelf:smirnoff"}
     assert garnishes == {"garnish:lime_wedge"}
-    assert {"ice:big", "ice:small"} <= set(bar.router.holds)
-    assert not {"ice:crushed", "pick:ball", "pick:ring"} & set(bar.router.holds)  # tools too
+    assert {"ice:big", "ice:small", "ice:crushed"} <= set(bar.router.holds)  # all from 1
+    assert not {"pick:ball", "pick:ring"} & set(bar.router.holds)  # tools too
     key(app, pygame.K_UP, VIEW_NS)
     app.frame([], 0)
     tools = {"vessel:mixing_glass", "vessel:blender", "spoon", "muddler"}
@@ -355,7 +355,6 @@ def test_a_locked_bottle_or_tool_pressed_says_when_it_opens(new_app):
     assert bar.visit.bottle is None
     assert press("spoon") == "Opens at level 2: Bar spoon." and not bar.visit.spoon
     assert press("muddler") == "Opens at level 4: Muddler." and not bar.visit.muddler
-    assert press("ice:crushed") == "Opens at level 3: Crushed ice." and bar.visit.ice is None
     assert press("pick:ball") == "Opens at level 7: Cocktail picks." and bar.visit.pick is None
     bar._apply(("hold", "shelf:gordons"))  # open: in hand
     assert bar.visit.bottle == "gin"
@@ -443,7 +442,11 @@ def test_shake_styles_are_asked_from_level_8_as_the_table_says(catalogue):
     assert asked("daiquiri", 7) == {} and asked("negroni", 20) == {}  # beginner; not shaken
     assert asked("daiquiri", 8) == {"strength": "standard"}  # not gentle
     assert asked("daiquiri", 12) == {"strength": "standard", "pattern": FRONT}  # not up-down
-    assert asked("daiquiri", 17) == {"strength": "vigorous", "pattern": FRONT}  # a citrus sour
+    assert asked("daiquiri", 17) == {"strength": "vigorous", "pattern": FRONT}  # a sour
+    for not_sour in ("mai_tai", "cosmopolitan", "gin_fizz"):  # lime or lemon, but no sours
+        assert asked(not_sour, 17)["strength"] == "standard"  # (the user's request)
+    assert asked("brown_derby", 17)["strength"] == "vigorous"  # grapefruit: a sour
+    assert asked("mai_tai", 18)["levels"] == 2  # tier 3, not a sour: two levels from 15
     assert asked("pisco_sour", 10) == {"strength": "vigorous"}  # egg white
     assert asked("pisco_sour", 14)["levels"] == 2 and asked("pisco_sour", 18)["levels"] == 3
     assert r["last_word"].unlock_level == 3

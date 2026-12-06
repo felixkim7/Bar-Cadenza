@@ -249,6 +249,19 @@ class App:
     def progress(self) -> progression.Progress:
         return progression.Progress(self.unlocks, self.level)
 
+    def bands(self) -> dict[str, str]:
+        """Each finished visit's conversation band, by encounter ID, once its result is final
+        (T032: a guest's bond counts one still being judged as neutral)."""
+        return {eid: r.rapport.band for eid, r in self.results.items() if not r.pending}
+
+    def stage(self, character_id: str) -> tuple:
+        """The player's relationship with a guest (T032): (its stage, the bond points, the
+        next stage's points or None at the last)."""
+        p = self.catalogue.progression
+        points = progression.bond(p, self.visits, self.bands(), character_id)
+        later = [s.bond for s in p.stages if s.bond > points]
+        return progression.stage(p, points), points, later[0] if later else None
+
     def cheat(self, step: int) -> None:
         """The level cheat, for testing (Ctrl+Shift+↑/↓; BAR_CADENZA_LEVEL at launch): one
         level up or down at once, the screen and the guest's visit included, with a pack of

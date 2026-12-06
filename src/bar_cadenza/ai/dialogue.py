@@ -139,6 +139,8 @@ class DialogueContext(Record):
     told_tastes: Preferences
     order: str | None  # the recipe the guest named; None: they asked for a recommendation
     visit_number: int  # the guest's nth visit, this one included (T028)
+    # the script it plays (T032: a visit's scripts differ by stage); never sent to the model
+    visit_id: ID | None = Field(default=None, exclude=True)
     memory_summary: str
     memories: tuple[Remembered, ...]
     recent_turns: tuple[Turn, ...]

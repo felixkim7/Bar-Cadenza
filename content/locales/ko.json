@@ -405,5 +405,7 @@
   "eval.shake_strength": "셰이크: {shaken} (필요: {style})",
   "eval.shake_pattern": "셰이크: {shaken} (필요: {style})",
   "eval.shake_levels": "셰이크: {n}단 (필요: {need}단)",
-  "eval.wrong_brand": "다른 병으로 따름 (필요: {bottle})"
+  "eval.wrong_brand": "다른 병으로 따름 (필요: {bottle})",
+  "journal.stage": "관계: {stage} ({bond} / {next})",
+  "journal.stage_max": "관계: {stage}"
 }

@@ -865,7 +865,8 @@ class Bar:
         self.app = app
         t, session = app.t, app.session
         self.opened_ns = self._last_ns = app.sim.sim_ns
-        script = script_for_shift(app.catalogue, session.shift, app.visits)  # returns (T028)
+        # returns (T028), by the guest's relationship stage (T032)
+        script = script_for_shift(app.catalogue, session.shift, app.visits, app.bands())
         cid = script.character_id
         done = encounter_id(session.shift, cid) in session.visited
         earlier = [v for v in app.visits if v.character_id == cid and v.shift < session.shift]

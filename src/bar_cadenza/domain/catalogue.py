@@ -266,7 +266,9 @@ class VisitScript(Record):
     A guest's scripts are numbered by `visit` (T028): the first meeting plays visit 1, each
     return the next one, and the last one again once they run out. A first visit opens with
     the profile's `opening`, a return with `greeting`; `revealed` is what that line tells the
-    player, and `adjustments` the changes to a named recipe it asks for (T019). Each player
+    player, and `adjustments` the changes to a named recipe it asks for (T019). A return may
+    need a relationship `stage` with the guest (T032): of a visit's scripts, the one for the
+    highest stage the guest has reached plays (systems/visit.py). Each player
     message gets the guest's next line. Served, the guest drinks it over `drink_ms` of game
     time and leaves only once it is finished (T022, B021): at a pause in the talk, as the
     reply once the lines after serving have run out, or a few exchanges later; lines that run
@@ -276,6 +278,7 @@ class VisitScript(Record):
     character_id: ID
     visit: int = Field(default=1, ge=1)  # the guest's nth visit this is for (T028)
     greeting: Greeting | None = None  # a return's opening; required from visit 2
+    stage: ID | None = None  # a return's: the relationship stage it needs (T032); None: any
     recipe_id: ID | None = None  # a named order; None asks the player for a recommendation
     revealed: Preferences = Preferences()
     adjustments: tuple[Adjustment, ...] = ()
@@ -296,6 +299,8 @@ class VisitScript(Record):
             raise ValueError("adjustments change a named order; set recipe_id")
         if (self.visit > 1) != (self.greeting is not None):
             raise ValueError("a return (visit 2 on) has a greeting, a first visit none")
+        if self.visit == 1 and self.stage is not None:
+            raise ValueError("a first visit needs no stage")
         return self
 
 
@@ -687,13 +692,19 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
             yield "bottles", bid, f"bottle {bid!r}: the ID of another ingredient"
     for cid, character in c.characters.items():
         yield from preferences("characters", cid, f"character {cid!r}: ", character.preferences)
-    numbers: dict[str, list[int]] = {}
+    numbers: dict[str, list[tuple[int, str | None]]] = {}  # (visit, stage) per guest
     for visit in c.visits.values():
-        numbers.setdefault(visit.character_id, []).append(visit.visit)
+        numbers.setdefault(visit.character_id, []).append((visit.visit, visit.stage))
     for vid, visit in c.visits.items():
         where = f"visit {vid!r}: "
-        if sorted(seen := numbers[visit.character_id]) != list(range(1, len(seen) + 1)):
-            yield "visits", vid, where + "the guest's visits must be numbered 1, 2, … once each"
+        seen = numbers[visit.character_id]
+        gaps = sorted({n for n, _ in seen}) != list(range(1, len({n for n, _ in seen}) + 1))
+        if gaps or len(set(seen)) != len(seen):  # a visit's scripts differ by stage (T032)
+            yield (
+                "visits",
+                vid,
+                where + "the guest's visits must be numbered 1, 2, …, once each for each stage",
+            )
         if (guest := c.characters.get(visit.character_id)) is None:
             yield "visits", vid, where + f"unknown character {visit.character_id!r}"
         for line in () if guest is None else (*visit.before_serving, *visit.after_serving):

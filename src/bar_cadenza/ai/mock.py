@@ -14,13 +14,19 @@ from bar_cadenza.persistence.saves import CONTENT_VERSION
 
 class MockGuest:
     def __init__(self, catalogue: Catalogue) -> None:
+        self.visits = catalogue.visits
         self.scripts = {(v.character_id, v.visit): v for v in catalogue.visits.values()}
 
     def reply(self, context: DialogueContext) -> DialogueReply:
         """The script's next line for the stage (before or after serving) not said yet; once
         they run out, its waiting or lingering line. A recommendation guest takes a recipe the
         bartender's last message names, if it is a candidate."""
-        script = self.scripts[context.guest.character_id, context.visit_number]  # T028
+        script = (
+            self.visits.get(context.visit_id or "")
+            or self.scripts[  # T028, T032
+                context.guest.character_id, context.visit_number
+            ]
+        )
         lang = context.language
         served = context.drink.stage == "served"
         heard = {t.text for t in context.recent_turns if t.speaker == "guest"}

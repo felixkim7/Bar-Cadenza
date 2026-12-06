@@ -626,3 +626,77 @@ def test_the_card_takes_and_names_the_bottle_a_line_names(new_app):
     assert bar._bottle_for("gin") == "hendricks_gin"
     rows = [text for *_, text, iid in recipe_lines(app, bar.visit) if iid == "gin"]
     assert rows == ["□ 60 ml Hendrick's Gin"]
+
+
+# --- round 4: return visits by relationship stage (D052) ---
+def met(*visits) -> list[VisitRecord]:
+    """Visit records: (shift, guest, outcome), each guest's drink as they order it."""
+    drinks = {"margot_hale": "bees_knees", "theo_park": "daiquiri"}
+    return [VisitRecord(f"shift{n}-{g}", n, g, drinks[g], o) for n, g, o in visits]
+
+
+def test_a_story_return_needs_acquaintance_and_a_casual_one_plays_until_then(catalogue):
+    def script(shift, visits, bands=None):
+        return script_for_shift(catalogue, shift, visits, bands).visit_id
+
+    let_down = met((1, "margot_hale", Outcome.POOR_FIT))  # 0 + a neutral talk 1: Stranger
+    assert script(3, let_down) == "margot_hale_casual"
+    assert script(3, let_down, {"shift1-margot_hale": "high"}) == "margot_hale_return"  # 0 + 2
+    pleased = met((1, "margot_hale", Outcome.PLEASED))  # 1 + 1: Acquaintance
+    assert script(3, pleased) == "margot_hale_return"
+    assert script(3, pleased, {"shift1-margot_hale": "low"}) == "margot_hale_casual"  # 1 + 0
+    again = met((1, "margot_hale", Outcome.POOR_FIT), (3, "margot_hale", Outcome.PLEASED))
+    assert script(3, again) == "margot_hale_casual"  # this shift's own visit does not count
+    assert script(5, again) == "margot_hale_return"  # 1 + 2 since
+    theo = met((2, "theo_park", Outcome.UNFINISHED))  # -1 + 1
+    assert script(4, theo) == "theo_park_casual" and script(2, theo) == "theo_park_first_visit"
+    visit = Visit(catalogue, catalogue.visits["theo_park_casual"], 4, "en", earlier=theo)
+    assert visit.lines[0].text == catalogue.visits["theo_park_casual"].greeting.otherwise.en
+    assert (visit.order.kind, visit.recipe_id) == ("named", "daiquiri")
+    status, body = mock_backend(catalogue)(
+        build_request(visit, 0, "a" * 32).model_dump_json().encode()
+    )
+    said = json.loads(body)["reply"]["utterance"]
+    assert status == 200 and said == catalogue.visits["theo_park_casual"].before_serving[0].en
+
+
+def test_a_returns_stage_is_checked_at_startup(catalogue):
+    story, casual = catalogue.visits["margot_hale_return"], "margot_hale_casual"
+
+    def with_visits(visits):
+        return problems(dataclasses.replace(catalogue, visits=visits))
+
+    unknown = {**catalogue.visits, story.visit_id: story.model_copy(update={"stage": "pal"})}
+    assert with_visits(unknown) == ["visit 'margot_hale_return': unknown stage 'pal'"]
+    alone = {k: v for k, v in catalogue.visits.items() if k != casual}
+    assert with_visits(alone) == [
+        "visit 'margot_hale_return': needs 'acquaintance', but no return needs no stage"
+    ]
+    first = catalogue.visits["margot_hale_first_visit"].model_dump() | {"stage": "acquaintance"}
+    with pytest.raises(ValidationError, match="a first visit needs no stage"):
+        type(story).model_validate(first)
+
+
+def test_the_bond_picks_the_return_after_a_reload_and_the_journal_shows_it(new_app):
+    app = new_app
+    app.cheat_level = None
+    app.new_game("en")
+    app.finish_visit(*met((1, "margot_hale", Outcome.POOR_FIT)))  # offline: neutral, final
+    stage_, points, then = app.stage("margot_hale")
+    assert (stage_.stage_id, points, then) == ("stranger", 1, 2)
+    t = app.t
+    assert t("journal.stage", stage="Stranger", bond=1, next=2) == "Relationship: Stranger (1 / 2)"
+    app.save_game(Session("en", shift=3))
+    assert app.continue_game() is None
+    app.go(Bar(app))
+    assert app.scene.visit.script.visit_id == "margot_hale_casual"
+    app.finish_visit(*met((3, "margot_hale", Outcome.PLEASED)))
+    assert app.stage("margot_hale")[:2] == (catalogue_stage(app, "acquaintance"), 3)
+    app.save_game(Session("en", shift=5))
+    assert app.continue_game() is None
+    app.go(Bar(app))
+    assert app.scene.visit.script.visit_id == "margot_hale_return"
+
+
+def catalogue_stage(app, stage_id):
+    return next(s for s in app.catalogue.progression.stages if s.stage_id == stage_id)

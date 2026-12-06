@@ -23,7 +23,8 @@ the file's `shake_styles`; judged in systems/evaluation.py).
 
 A relationship is each guest's own (`bond`): points for every finished visit with them, for
 the drink and the conversation alike, never below 0; the level never changes it. Its stage
-is the last one whose points are reached.
+is the last one whose points are reached. A return visit's script may need a stage
+(systems/visit.py, `script_for_shift`); one that needs none plays until then.
 """
 
 from collections.abc import Iterable, Mapping
@@ -126,6 +127,11 @@ def bond(
 
 def stage(p: Progression, points: int) -> Stage:
     return [s for s in p.stages if s.bond <= points][-1]
+
+
+def needs(p: Progression | None, stage_id: str | None) -> int:
+    """The bond a visit script's stage needs; 0 for none (or no progression)."""
+    return next((s.bond for s in p.stages if s.stage_id == stage_id), 0) if p else 0
 
 
 @dataclass(frozen=True)
@@ -240,7 +246,8 @@ def fits(recipe: RecipeDefinition, said: Preferences) -> bool:
 def problems(c: Catalogue) -> list[str]:
     """What is wrong with the progression in a catalogue, each naming its level: an unknown
     or twice-listed ID, a recipe listed before what it takes opens, or a guest's first visit
-    whose order cannot be made at level 1; and a shake style's unknown ID."""
+    whose order cannot be made at level 1; a shake style's unknown ID; a return's unknown
+    stage, or one that needs a stage with no return before it that needs none."""
     p = c.progression
     if p is None:
         return ["no progression (T032)"]
@@ -275,6 +282,15 @@ def problems(c: Catalogue) -> list[str]:
             if (ready := unlocks.ready(c.recipes[rid])) > lv.level:
                 what = ", ".join(w[1] for w in unlocks.waiting(rid, lv.level))
                 found.append(f"level {lv.level}: recipe {rid!r} needs {what} (level {ready})")
+    stages = {s.stage_id for s in p.stages}
+    for vid, visit in c.visits.items():
+        if visit.stage is not None and visit.stage not in stages:
+            found.append(f"visit {vid!r}: unknown stage {visit.stage!r}")
+        elif visit.stage is not None and not any(
+            v.character_id == visit.character_id and 1 < v.visit <= visit.visit and not v.stage
+            for v in c.visits.values()
+        ):
+            found.append(f"visit {vid!r}: needs {visit.stage!r}, but no return needs no stage")
     first = [r for r, lv in unlocks.recipes.items() if lv == 1]
     for vid, visit in c.visits.items():
         if visit.visit != 1:

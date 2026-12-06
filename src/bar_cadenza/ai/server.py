@@ -36,6 +36,7 @@ from bar_cadenza.ai.dialogue import (
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Catalogue, Expression, Fact, Preferences, RecipeDefinition
 from bar_cadenza.domain.session import Language
+from bar_cadenza.systems import progression
 from bar_cadenza.systems.recipe_book import fold
 
 PROMPT_VERSION = "customer_dialogue_v2"  # prompts/<version>.txt; a change is a new version
@@ -66,20 +67,28 @@ def eligible_facts(
     character_id: str,
     served: bool,
     told: Collection[str] = (),
-    visit: int = 1,
+    visit_id: str | None = None,
 ) -> list[Fact]:
-    """The facts the guest may tell now, on their `visit`th visit: stable facts always; a
-    private fact once it is told, or once a line of the guest's scripts reveals it: an
-    earlier visit's (T028), or this visit's at a stage it has reached (before serving from
-    the start, after serving once served). A later visit's secret never comes up early.
+    """The facts the guest may tell now, in the visit playing the script `visit_id` (None:
+    their first visit's): stable facts always; a private fact once it is told, or once a line
+    reveals it: of an earlier visit's script for no higher a relationship stage (T028, T032),
+    or of this script at a part of the visit it has reached (before serving from the start,
+    after serving once served). A later visit's secret, or a higher stage's, never comes up
+    early: a casual return does not tell the story return's.
     ponytail: derived from the authored scripts; an explicit condition per fact when
     generated guests (T034) need one."""
     guest = catalogue.characters[character_id]
     own = [v for v in catalogue.visits.values() if v.character_id == character_id]
-    now = max((s.visit for s in own if s.visit <= visit), default=1)
-    stages = [s.before_serving for s in own if s.visit <= now]
-    stages += [s.after_serving for s in own if s.visit < now or s.visit == now and served]
-    opened = {f for lines in stages for line in lines for f in line.reveals} | set(told)
+    script = catalogue.visits.get(visit_id) if visit_id else None
+    script = script or min(own, key=lambda v: v.visit, default=None)
+    lines = []
+    if script is not None:
+        p, bar = catalogue.progression, progression.needs(catalogue.progression, script.stage)
+        for s in own:
+            if s.visit < script.visit and progression.needs(p, s.stage) <= bar:
+                lines += [*s.before_serving, *s.after_serving]
+        lines += [*script.before_serving, *(script.after_serving if served else ())]
+    opened = {f for line in lines for f in line.reveals} | set(told)
     return [*guest.stable_facts, *(f for f in guest.private_facts if f.fact_id in opened)]
 
 
@@ -179,7 +188,7 @@ def assemble(
     told = set(request.told_facts)
     served = request.drink.stage == "served"
     visit = script.visit if script else 1
-    eligible = eligible_facts(catalogue, guest.character_id, served, told, visit)
+    eligible = eligible_facts(catalogue, guest.character_id, served, told, request.visit_id)
     pool = [
         GuestFact(fact_id=f.fact_id, text=getattr(f.text, lang), told=f.fact_id in told)
         for f in eligible
@@ -207,6 +216,7 @@ def assemble(
         told_tastes=tastes,
         order=getattr(catalogue.recipes[order].name, lang) if order else None,
         visit_number=visit,
+        visit_id=script.visit_id if script else None,
         memory_summary=request.memory_summary,
         memories=request.memories,
         recent_turns=request.recent_turns,

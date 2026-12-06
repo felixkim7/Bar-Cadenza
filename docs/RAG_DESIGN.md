@@ -26,7 +26,7 @@ At startup the backend checks the artifact against the content it ships: the sam
 
 ## One request
 
-1. **Eligibility first (B023).** `eligible_facts` decides in code which of the guest's facts they may tell now. Facts not eligible are not searched, not ranked, and never in the prompt.
+1. **Eligibility first (B023).** `eligible_facts` decides in code which of the guest's facts they may tell now. Facts not eligible are not searched, not ranked, and never in the prompt. Since T032 it follows the script the visit plays: a private fact opens from this script's lines as the visit reaches them, or from an earlier visit's script that needs no higher a relationship stage, so a casual return never tells the story return's secret (B033).
 2. **Facts.** The bartender's last message is embedded once, and the eligible facts in the save's language are ranked by cosine distance. The search is limited to those IDs. At most 4 are kept and each hit is checked again against the eligible set. With nothing said yet, the facts keep their authored order and no embedding is paid.
 3. **Recipes.** Only recipes the bartender can make are candidates. Ranking, at most 3 kept:
    1. the recipe the guest named;

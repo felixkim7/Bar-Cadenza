@@ -87,6 +87,7 @@ from bar_cadenza.domain.encounter import (
     VisitRecord,
 )
 from bar_cadenza.domain.session import Language
+from bar_cadenza.systems import progression
 from bar_cadenza.systems.economy import ingredient, pour_from, short
 from bar_cadenza.systems.evaluation import Evaluation, evaluate, mixed_ms, targets
 from bar_cadenza.systems.ice import ICE_UL, ICED, IceKind, add_ice, dilute
@@ -133,18 +134,33 @@ class Locked(InvalidTransition):
 
 
 def script_for_shift(
-    catalogue: Catalogue, shift: int, visits: Sequence[VisitRecord] = ()
+    catalogue: Catalogue,
+    shift: int,
+    visits: Sequence[VisitRecord] = (),
+    bands: Mapping[str, str] | None = None,
 ) -> VisitScript:
     """Guests take turns by shift, in the order of their first visits' IDs (with one guest,
     they come every night). A guest met before in `visits` (the save's) plays their next
-    script, and the last one again once those run out (T028)."""
+    script, and the last one again once those run out (T028), of those whose relationship
+    stage the guest has reached (T032: their bond from those visits, each one's conversation
+    band from `bands` by encounter ID, neutral if not there); of a visit's scripts, the one
+    for the highest stage reached."""
     firsts = sorted(
         (v for v in catalogue.visits.values() if v.visit == 1), key=lambda v: v.visit_id
     )
     guest = firsts[(shift - 1) % len(firsts)].character_id
-    met = sum(v.character_id == guest and v.shift < shift for v in visits)
-    own = [v for v in catalogue.visits.values() if v.character_id == guest and v.visit <= met + 1]
-    return max(own, key=lambda v: v.visit)
+    before = [v for v in visits if v.shift < shift]
+    met = sum(v.character_id == guest for v in before)
+    p = catalogue.progression
+    points = progression.bond(p, before, bands or {}, guest) if p else 0
+    own = [
+        v
+        for v in catalogue.visits.values()
+        if v.character_id == guest
+        and v.visit <= met + 1
+        and progression.needs(p, v.stage) <= points
+    ]
+    return max(own, key=lambda v: (v.visit, progression.needs(p, v.stage)))
 
 
 def encounter_id(shift: int, character_id: str) -> str:

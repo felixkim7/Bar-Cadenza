@@ -405,5 +405,7 @@
   "eval.shake_strength": "Shake: {shaken} (asked: {style})",
   "eval.shake_pattern": "Shake: {shaken} (asked: {style})",
   "eval.shake_levels": "Shake: {n}-level (asked: {need}-level)",
-  "eval.wrong_brand": "Poured from another bottle than {bottle}"
+  "eval.wrong_brand": "Poured from another bottle than {bottle}",
+  "journal.stage": "Relationship: {stage} ({bond} / {next})",
+  "journal.stage_max": "Relationship: {stage}"
 }

@@ -126,6 +126,7 @@
       "visit_id": "margot_hale_return",
       "character_id": "margot_hale",
       "visit": 2,
+      "stage": "acquaintance",
       "greeting": {
         "pleased": {
           "en": "You again! I've thought about that drink all week. Same as last time, please.",
@@ -210,6 +211,92 @@
         "ko": "막차 시간이에요. 곧 또 봬요."
       },
       "provenance": "Provisional return-visit script (T028), for the user to review: played from the guest's second visit on, and again once it is their last. The greeting follows how the last visit went; if its drink pleased the guest, they order it again by name. The shorter return: her drink lasts 2.5 minutes of game time."
+    },
+    {
+      "visit_id": "margot_hale_casual",
+      "character_id": "margot_hale",
+      "visit": 2,
+      "greeting": {
+        "pleased": {
+          "en": "Evening. That drink last time was just right. The same again, please.",
+          "ko": "안녕하세요. 지난번 그 한 잔이 딱 좋았어요. 같은 걸로 한 번 더 주세요."
+        },
+        "otherwise": {
+          "en": "Evening. Let's give it another go. Gin, something bright, nothing bitter.",
+          "ko": "안녕하세요. 한 번 더 해 봐요. 진으로, 상큼한 걸로, 쓴맛은 빼고요."
+        }
+      },
+      "revealed": {
+        "likes": [
+          "citrus"
+        ],
+        "dislikes": [
+          "bitter"
+        ],
+        "favorite_spirits": [
+          "gin"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "A quieter week, for once. Only two callers asked for my manager. I am the manager.",
+          "ko": "웬일로 조용한 한 주였어요. 상사 바꿔 달라는 전화가 두 번밖에 없었어요. 제가 그 상사인데 말이죠."
+        },
+        {
+          "en": "I've been hemming curtains for my neighbour. She pays in dumplings. It's a fair rate.",
+          "ko": "옆집 커튼 밑단을 줄여 주고 있어요. 수고비는 만두로 받고요. 꽤 괜찮은 거래예요."
+        }
+      ],
+      "waiting": {
+        "en": "No rush. Anywhere that isn't my desk is a nice place to sit.",
+        "ko": "천천히 하세요. 제 책상만 아니면 어디든 앉아 있기 좋아요."
+      },
+      "discarded": {
+        "en": "Starting over? Measure twice, cut once. I say that a lot.",
+        "ko": "다시 하세요? 두 번 재고 한 번 자르라잖아요. 제가 자주 하는 말이에요."
+      },
+      "nudge": {
+        "en": "…Still with me? I'll take that as concentration.",
+        "ko": "…아직 듣고 계세요? 집중하시는 걸로 알게요."
+      },
+      "reactions": {
+        "pleased": {
+          "en": "That's lovely. Just what I needed after this week.",
+          "ko": "좋네요. 이번 주 끝에 딱 필요했던 맛이에요."
+        },
+        "poor_fit": {
+          "en": "Nicely done, but it isn't quite me.",
+          "ko": "잘 만드셨는데, 제 취향은 아니네요."
+        },
+        "poorly_made": {
+          "en": "Hm. Something's not sitting right with this one.",
+          "ko": "음. 이번 건 뭔가 잘 안 맞네요."
+        },
+        "unfinished": {
+          "en": "Hm. It tastes like it isn't quite done yet.",
+          "ko": "음. 아직 덜 된 맛이네요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "Someone on my team brought in a cake for no reason at all. Best thing that's happened at work all month.",
+          "ko": "팀원 하나가 아무 이유 없이 케이크를 사 왔어요. 이번 달 회사에서 있었던 일 중에 제일 좋았어요."
+        },
+        {
+          "en": "Anyway. Thank you. It's nice to be somewhere nobody needs anything from me.",
+          "ko": "아무튼요. 고마워요. 아무도 저한테 뭘 바라지 않는 곳에 있으니 좋네요."
+        }
+      ],
+      "lingering": {
+        "en": "I'll just finish this slowly.",
+        "ko": "이건 천천히 다 마시고 갈게요."
+      },
+      "drink_ms": 120000,
+      "farewell": {
+        "en": "Right, the last train won't wait. Good night.",
+        "ko": "자, 막차는 안 기다려 주니까요. 좋은 밤 보내세요."
+      },
+      "provenance": "Provisional casual return (T032 round 4, D052), Claude's draft for the user to review: played on a return while her bond is below Acquaintance (her story return needs it). Small talk only: no secret, no new fact. The greeting and the order follow the last visit, as in any return. Her drink lasts 2 minutes of game time."
     }
   ]
 }

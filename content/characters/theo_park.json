@@ -103,6 +103,7 @@
       "visit_id": "theo_park_return",
       "character_id": "theo_park",
       "visit": 2,
+      "stage": "acquaintance",
       "greeting": {
         "pleased": {
           "en": "Same as last time! Tart, classic, and tonight I've got a whole twenty minutes.",
@@ -177,6 +178,83 @@
         "ko": "버스 시간이에요. 또 고마워요. 갈비 아직 메뉴에 있으니까 한번 들러요."
       },
       "provenance": "Provisional return-visit script (T028), for the user to review: played from the guest's second visit on, and again once it is their last. The greeting follows how the last visit went; if its drink pleased the guest, they order it again by name. The short visit: his drink lasts 90 s; it tells the secret no first-visit line tells."
+    },
+    {
+      "visit_id": "theo_park_casual",
+      "character_id": "theo_park",
+      "visit": 2,
+      "greeting": {
+        "pleased": {
+          "en": "Same as last time, please! I've got about ten minutes.",
+          "ko": "지난번이랑 같은 걸로 주세요! 한 십 분쯤 있어요."
+        },
+        "otherwise": {
+          "en": "A daiquiri, please. Tart, classic, nothing frozen. A quick one again tonight.",
+          "ko": "다이키리 한 잔 주세요. 새콤하게, 클래식으로, 프로즌 말고요. 오늘도 짧게 있다 갈게요."
+        }
+      },
+      "recipe_id": "daiquiri",
+      "revealed": {
+        "likes": [
+          "sour"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "Brutal service tonight. Two birthday tables and a sous chef who thinks he's on television.",
+          "ko": "오늘 영업 장난 아니었어요. 생일 테이블이 두 개에, 자기가 방송 나오는 줄 아는 수셰프까지요."
+        },
+        {
+          "en": "I burned the same finger twice. Different pans. Some lessons take a while.",
+          "ko": "같은 손가락을 두 번 데었어요. 팬은 달랐고요. 어떤 건 배우는 데 시간이 좀 걸리네요."
+        }
+      ],
+      "waiting": {
+        "en": "No rush. Okay, a small rush. The bus, you know.",
+        "ko": "천천히 하세요. 아, 조금만 서둘러 주세요. 버스 때문에요."
+      },
+      "discarded": {
+        "en": "Starting over? I do that all night. Go for it.",
+        "ko": "다시 하세요? 저는 밤새 그래요. 하세요."
+      },
+      "nudge": {
+        "en": "…You went quiet. Busy back there too?",
+        "ko": "…조용해지셨네요. 거기도 바쁘세요?"
+      },
+      "reactions": {
+        "pleased": {
+          "en": "That's it. Tart, cold, perfect.",
+          "ko": "바로 이거예요. 새콤하고 차갑고, 완벽해요."
+        },
+        "poor_fit": {
+          "en": "Good drink, but it's not what I ordered.",
+          "ko": "맛있긴 한데, 제가 시킨 건 아니네요."
+        },
+        "poorly_made": {
+          "en": "Close, but something's off. I know that feeling.",
+          "ko": "거의 다 됐는데 뭔가 어긋났어요. 그 기분 저도 알아요."
+        },
+        "unfinished": {
+          "en": "Hm. Tastes like it came off the heat too soon.",
+          "ko": "음. 불에서 너무 일찍 내린 맛이에요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "Chef let me plate the specials tonight. Sounds small, but she never lets anyone near her plates.",
+          "ko": "오늘 셰프님이 스페셜 메뉴 플레이팅을 맡겨 주셨어요. 별거 아닌 것 같아도, 원래 자기 접시엔 아무도 손 못 대게 하시거든요."
+        }
+      ],
+      "lingering": {
+        "en": "A few more sips, then I'm off.",
+        "ko": "몇 모금만 더 하고 갈게요."
+      },
+      "drink_ms": 90000,
+      "farewell": {
+        "en": "That's my bus. Thanks, see you next time.",
+        "ko": "버스 왔네요. 고마워요, 다음에 또 봬요."
+      },
+      "provenance": "Provisional casual return (T032 round 4, D052), Claude's draft for the user to review: played on a return while his bond is below Acquaintance (his story return needs it). Small talk only: no secret, no new fact. The greeting and the order follow the last visit, as in any return. The short visit: his drink lasts 90 s."
     }
   ]
 }

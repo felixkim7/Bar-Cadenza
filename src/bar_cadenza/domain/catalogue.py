@@ -79,10 +79,61 @@ class Localized(Record):
     ko: Text
 
 
+AskKind = Literal["amount", "method", "ice", "garnish", "addition"]
+AskWay = Literal[
+    *("more", "less", "without", "shake", "stir", "build", "blend", "rocks", "up"),
+    *("extra", "another", "splash", "dash"),
+]
+WAYS: dict[str, tuple[str, ...]] = {  # each kind's ways (D046, D054)
+    "amount": ("more", "less", "without"),
+    "method": ("shake", "stir", "build", "blend"),
+    "ice": ("rocks", "up"),
+    "garnish": ("without", "extra", "another"),
+    "addition": ("splash", "dash"),
+}
+MAX_ASKED = 3  # requests about one drink, at most (D054)
+
+
+class Adjustment(Record):
+    """A change the guest asked for to their named drink (T019; its kinds since T033B, D046,
+    D054): an `amount` of one of its ingredients (`way` more, less or without, or a script's
+    exact `volume_ul`, 0 leaving it out), the `method` (shake, stir, build or blend), the
+    `ice` (rocks or up), the `garnish` (without, extra, or `another`: `ingredient_id`), or a
+    small `addition` of an ingredient it does not take (a splash or a dash). Whether it fits
+    the recipe is checked in systems/requests.py."""
+
+    kind: AskKind = "amount"
+    way: AskWay | None = None
+    ingredient_id: ID | None = None
+    volume_ul: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _shape(self) -> "Adjustment":
+        if self.way is not None and self.way not in WAYS[self.kind]:
+            raise ValueError(f"a {self.kind} request is {' or '.join(WAYS[self.kind])}")
+        named = self.kind in ("amount", "addition") or self.way == "another"
+        if named != (self.ingredient_id is not None):
+            raise ValueError(
+                f"a {self.kind} request {'needs' if named else 'takes no'} ingredient_id"
+            )
+        if self.kind == "amount" and (self.way is None) == (self.volume_ul is None):
+            raise ValueError("an amount is a way (more, less, without) or an exact volume_ul")
+        if self.kind != "amount" and (self.way is None or self.volume_ul is not None):
+            raise ValueError(f"a {self.kind} request is a way, without volume_ul")
+        return self
+
+    @property
+    def key(self) -> tuple[str, str | None]:
+        """What it changes: two requests about the same thing contradict each other."""
+        return self.kind, self.ingredient_id if self.kind in ("amount", "addition") else None
+
+
 class ScriptLine(Localized):
-    """A guest's line and the facts about them it tells the player (T023)."""
+    """A guest's line and the facts about them it tells the player (T023), and the changes
+    to their named drink it asks for (`asks`, T033B): they count from when it is said."""
 
     reveals: tuple[ID, ...] = ()
+    asks: tuple[Adjustment, ...] = ()
 
 
 class Fact(Record):
@@ -247,13 +298,6 @@ class Reactions(Record):
     unfinished: Localized
 
 
-class Adjustment(Record):
-    """An explicit change the guest asked for: the new target volume (0 leaves it out)."""
-
-    ingredient_id: ID
-    volume_ul: int = Field(ge=0)
-
-
 class Greeting(Record):
     """A returning guest's opening line (T028), by how their last visit went."""
 
@@ -293,10 +337,15 @@ class VisitScript(Record):
     farewell: Localized
     provenance: Text
 
+    def asked(self) -> tuple[Adjustment, ...]:
+        """Every request the script makes: its order's, then its lines' (T033B)."""
+        lines = (*self.before_serving, *self.after_serving)
+        return (*self.adjustments, *(a for line in lines for a in line.asks))
+
     @model_validator(mode="after")
     def _adjusts_a_named_order(self) -> "VisitScript":
-        if self.adjustments and self.recipe_id is None:
-            raise ValueError("adjustments change a named order; set recipe_id")
+        if self.asked() and self.recipe_id is None:
+            raise ValueError("adjustments and asks change a named order; set recipe_id")
         if (self.visit > 1) != (self.greeting is not None):
             raise ValueError("a return (visit 2 on) has a greeting, a first visit none")
         if self.visit == 1 and self.stage is not None:
@@ -393,6 +442,15 @@ class Balance(Record):
     tip_high: int = Field(ge=0, le=100)
     tip_poor_drink: int = Field(ge=0, le=100)
     restock_below: int = Field(ge=0, le=100)
+    # guests' requests (T033B, D046, D054): a vague "more" and "less" in % of the recipe's
+    # amount, a splash and a dash in µl, each (least, most); what an ignored request costs
+    # (fit); the most a miss of what was asked costs (craft)
+    asked_more: tuple[int, int] = (50, 100)
+    asked_less: tuple[int, int] = (25, 50)
+    splash_ul: tuple[int, int] = (15_000, 30_000)
+    dash_ul: tuple[int, int] = (1_000, 2_000)
+    ignored_request: int = Field(default=25, ge=0)
+    asked_max: int = Field(default=30, ge=0)
     # the night (T033, D053): the written guests' order of arrival (a guest not listed comes
     # after, by the ID of their first visit), how many come a night (at most all of them),
     # and how long after one leaves the next comes in (game time)
@@ -407,6 +465,12 @@ class Balance(Record):
             raise ValueError("rapport_low is over rapport_high")
         if unpriced := set(get_args(Category)) - self.packs.keys():
             raise ValueError(f"no pack for {sorted(unpriced)}")
+        for name in ("asked_more", "asked_less", "splash_ul", "dash_ul"):  # (least, most)
+            least, most = getattr(self, name)
+            if not 0 <= least <= most:
+                raise ValueError(f"{name} is not (least, most) from 0")
+        if self.asked_less[1] > 100:
+            raise ValueError("asked_less is over 100%: use without")
         return self
 
 

@@ -71,7 +71,7 @@ from bar_cadenza.persistence.saves import (
     write_save,
 )
 from bar_cadenza.scenes.shell import MainMenu
-from bar_cadenza.systems import economy, progression
+from bar_cadenza.systems import economy, progression, requests
 from bar_cadenza.systems.evaluation import Evaluation
 from bar_cadenza.systems.rapport import Rapport, assess, unjudgeable
 from bar_cadenza.systems.results import Result, from_row, settled, to_row
@@ -149,6 +149,14 @@ def load_catalogue(root: Path) -> Catalogue:
         raise StartupError("Invalid progression (T032):\n" + "\n".join(found))
     if found := [g for g in catalogue.balance.guest_order if g not in catalogue.characters]:
         raise StartupError(f"Invalid balance (T033): guest_order names unknown guests {found}")
+    found = [
+        f"visit {vid!r}: {problem}"
+        for vid, v in catalogue.visits.items()
+        if v.recipe_id
+        for problem in requests.problems(catalogue, catalogue.recipes[v.recipe_id], v.asked())
+    ]
+    if found:
+        raise StartupError("Invalid requests in the visit scripts (T033B):\n" + "\n".join(found))
     return catalogue
 
 

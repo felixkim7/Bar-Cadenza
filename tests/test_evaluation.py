@@ -134,26 +134,29 @@ def test_every_recipe_made_by_the_book_scores_full_marks(catalogue):
 def test_a_requested_less_sweet_variant_is_judged_against_what_was_asked(catalogue):
     recipe = catalogue.recipes["bees_knees"]
     less_sweet = named("bees_knees", ("honey_syrup", 15_000))
-    assert targets(recipe, less_sweet)["honey_syrup"] == 15_000
-    assert targets(recipe, named("bees_knees"))["honey_syrup"] == 22_500  # the house amount
+    assert targets(recipe)["honey_syrup"] == 22_500  # the card's: the house amount (D054)
 
     asked_for = made(catalogue, "bees_knees", {"honey_syrup": 15_000})
     result = evaluate(catalogue, recipe, asked_for, less_sweet)
-    assert (result.craft, result.findings) == (100, ())  # no deduction for the house syrup
+    assert (result.craft, result.fit, result.findings) == (100, 100, ())
 
     house = made(catalogue, "bees_knees")  # the house 22.5 ml, though less was asked for
     result = evaluate(catalogue, recipe, house, less_sweet)
-    (found,) = result.findings
-    assert found.kind == "over_asked" and found.points == 15
-    assert found.values == {"ingredient": "honey_syrup", "target": 15.0, "ml": 7.5}
+    (found,) = result.findings  # ignored: a fit finding only (D054), not craft's too
+    assert (found.part, found.kind, found.points) == ("fit", "ignored_amount", 25)
+    assert found.values == {"ingredient": "honey_syrup", "target": 15.0}
+    assert result.craft == 100
+    too_little = made(catalogue, "bees_knees", {"honey_syrup": 5_000})  # some third way
+    (found,) = evaluate(catalogue, recipe, too_little, less_sweet).findings
+    assert (found.kind, found.points) == ("under_asked", 27)  # 8 ml past the tolerance
+    assert found.values == {"ingredient": "honey_syrup", "target": 15.0, "ml": 10.0}
     assert found.events == ("e4",)  # the honey's pour
     assert evaluate(catalogue, recipe, house, named("bees_knees")).findings == ()
 
-    # an adjustment applies only to the drink named: another recipe keeps its own targets
+    # an adjustment applies only to the drink named: another recipe is judged as it is
     daiquiri = catalogue.recipes["daiquiri"]
-    assert targets(daiquiri, less_sweet) == {
-        i.ingredient_id: i.volume_ul for i in daiquiri.ingredients
-    }
+    other = evaluate(catalogue, daiquiri, made(catalogue, "daiquiri"), less_sweet)
+    assert [f.kind for f in other.findings] == ["wrong_recipe"]
 
 
 def test_any_recommendation_that_fits_what_she_said_is_accepted(catalogue, margot):
@@ -196,7 +199,10 @@ def test_missing_and_extra_ingredients_are_explained(catalogue, margot):
 
     gin_named = named("bees_knees", ("honey_syrup", 0))  # "no honey, please"
     result = evaluate(catalogue, recipe, made(catalogue, "bees_knees"), gin_named)
-    assert kinds(result) == ["left_out"] and result.findings[0].points == 15
+    assert kinds(result) == ["ignored_without"] and result.findings[0].points == 25  # D054
+    some = made(catalogue, "bees_knees", {"honey_syrup": 11_000})  # some, not the house's
+    result = evaluate(catalogue, recipe, some, gin_named)
+    assert kinds(result) == ["left_out"] and result.findings[0].points == 11
 
 
 def test_hidden_preferences_never_cost_points(catalogue):

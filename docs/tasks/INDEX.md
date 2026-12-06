@@ -39,7 +39,7 @@ All tasks start not_started. Follow dependency order; document any safe deferral
 | [T031](T031.md) | P6 | Inventory and economy ledger | T030 | done |
 | [T032](T032.md) | P6 | Level and relationship progression | T031 | done |
 | [T033](T033.md) | P6 | Complete multi-shift game loop | T032 | in_progress |
-| [T033B](T033B.md) | P6 | Guest-requested drink adjustments in live dialogue | T033 | not_started |
+| [T033B](T033B.md) | P6 | Guest-requested drink adjustments in live dialogue | T033 | in_progress |
 | [T034](T034.md) | P7 | Character creation policy and profile generator | T033 | not_started |
 | [T035](T035.md) | P7 | Portrait strategy and asset compatibility | T034, T009 | not_started |
 | [T036](T036.md) | P7 | Background guest preparation and scheduling | T035 | not_started |

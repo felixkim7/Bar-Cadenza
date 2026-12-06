@@ -354,8 +354,9 @@ class Visit:
 
     @property
     def targets(self) -> dict[str, int]:
-        """µl per ingredient for the chosen recipe, as the guest asked for it (T019)."""
-        return targets(self.recipe, self.order)
+        """µl per ingredient for the chosen recipe: the house recipe's, never what the guest
+        asked for (D054: the player has to catch it in the conversation)."""
+        return targets(self.recipe)
 
     def can_pour_into(self, vessel: str, now_ns: int) -> bool:
         """The shaker takes a pour, a tipped jigger or ice only while it is open (D029); the

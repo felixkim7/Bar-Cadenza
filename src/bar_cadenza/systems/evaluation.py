@@ -1,8 +1,10 @@
 """Deterministic drink evaluation (T019, SCORING): craft and preference fit. No pygame.
 
 Craft compares what was actually done (the drink's recorded events) with the house recipe,
-changed by any adjustment the guest asked for in a named order: a less sweet Bee's Knees is
-judged against the syrup the guest asked for, not the house amount. Fit compares the drink
+changed by what the guest asked for in a named order (T019; since T033B the kinds of request,
+judged once each by systems/requests.py, D054): a less sweet Bee's Knees is judged against
+the syrup the guest asked for, not the house amount, and a request made the house way is a
+fit finding of its own instead. Fit compares the drink
 with what the guest revealed in the order, never with the character's private preferences,
 so nothing the player had no chance to learn costs points. A named order must be the drink
 named (and avoid what the guest said to avoid); a recommendation is any recipe that suits
@@ -36,6 +38,7 @@ from typing import get_args
 from bar_cadenza.domain.catalogue import Balance, Catalogue, RecipeDefinition, Strength, Technique
 from bar_cadenza.domain.encounter import Drink, Order, Outcome, PreparationEvent
 from bar_cadenza.systems import progression
+from bar_cadenza.systems.requests import Scoring, judge
 from bar_cadenza.systems.shaking import drink_style
 
 MIXING = (Technique.SHAKE, Technique.STIR, Technique.BLEND)
@@ -78,17 +81,10 @@ def mixed_ms(drink: Drink | None, technique: Technique | None = None) -> int:
     )
 
 
-def targets(recipe: RecipeDefinition, order: Order) -> dict[str, int]:
-    """µl per ingredient the drink should have: the recipe's, with the guest's adjustments
-    when it is the recipe they named (an adjustment to 0 leaves it out)."""
-    volumes = {i.ingredient_id: i.volume_ul for i in recipe.ingredients}
-    volumes |= {a.ingredient_id: a.volume_ul for a in asked(recipe, order)}
-    return {iid: ul for iid, ul in volumes.items() if ul}
-
-
-def asked(recipe: RecipeDefinition, order: Order) -> tuple:
-    """The adjustments that apply to `recipe`: only to the recipe the guest named."""
-    return order.adjustments if order.recipe_id == recipe.recipe_id else ()
+def targets(recipe: RecipeDefinition) -> dict[str, int]:
+    """µl per ingredient the house recipe takes (what the recipe card shows: never what the
+    guest asked, D054)."""
+    return {i.ingredient_id: i.volume_ul for i in recipe.ingredients}
 
 
 def evaluate(
@@ -101,9 +97,11 @@ def evaluate(
     """Judge the served `drink`, made as `recipe`, for `order`, at the player's `level`
     (None: no shake style asked)."""
     b = catalogue.balance
-    found = (*_craft(b, recipe, drink, order), *_shaken(catalogue, recipe, drink, level))
+    s = judge(catalogue, recipe, drink, order)  # what the guest asked (T033B)
+    found = (*_craft(b, s, drink), *_shaken(catalogue, s.recipe, drink, level))
     craft = [f for f in found if f.points or f.kind in UNFINISHED]
-    fit = [f for f in _fit(catalogue, b, recipe, drink, order) if f.points]
+    ignored = [Finding("fit", kind, b.ignored_request, v) for kind, v in s.ignored]
+    fit = [f for f in (*_fit(catalogue, b, recipe, drink, order), *ignored) if f.points]
     craft_score = max(0, 100 - sum(f.points for f in craft))
     fit_score = max(0, 100 - sum(f.points for f in fit))
     if any(f.kind in UNFINISHED for f in craft):
@@ -117,9 +115,10 @@ def evaluate(
     return Evaluation(craft_score, fit_score, outcome, (*craft, *fit))
 
 
-def _craft(b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order) -> Iterator[Finding]:
-    added, want = drink.additions, targets(recipe, order)
-    changed = {a.ingredient_id for a in asked(recipe, order)}
+def _craft(b: Balance, s: Scoring, drink: Drink) -> Iterator[Finding]:
+    """Against the scoring recipe: an amount asked for as a range is met anywhere in it,
+    and missed from its nearer edge; a miss of what was asked costs at most `asked_max`."""
+    recipe, added, want, changed = s.recipe, drink.additions, s.targets, s.asked
     events = _evidence(drink)
 
     def poured(iid: str) -> tuple[str, ...]:
@@ -127,13 +126,16 @@ def _craft(b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order) -> 
 
     for iid, target in want.items():  # each ingredient against its target
         got = added.get(iid, 0)
-        values = {"ingredient": iid, "target": _ml(target), "ml": _ml(abs(got - target))}
+        least, most = s.ranges.get(iid, (target, target))
+        edge = min(max(got, least), most)  # the nearer end of what was asked
+        values = {"ingredient": iid, "target": _ml(edge), "ml": _ml(abs(got - edge))}
         if not got:
-            yield Finding("craft", "missing", b.missing, values)
+            yield Finding("craft", "missing", b.missing, values | {"target": _ml(target)})
             continue
-        beyond = abs(got - target) - max(target * b.volume_tolerance, b.volume_tolerance_ul)
-        cost = _capped(b.off_target_per_percent * 100 * beyond / target, b.off_target_max)
-        kind = ("over" if got > target else "under") + ("_asked" if iid in changed else "")
+        beyond = abs(got - edge) - max(edge * b.volume_tolerance, b.volume_tolerance_ul)
+        cap = b.asked_max if iid in changed else b.off_target_max
+        cost = _capped(b.off_target_per_percent * 100 * beyond / edge, cap)
+        kind = ("over" if got > edge else "under") + ("_asked" if iid in changed else "")
         yield Finding("craft", kind, cost, values, poured(iid))
     named = recipe.brands()  # poured from another bottle than the one its line names (D052)
     for iid, bottle in named.items():
@@ -149,7 +151,9 @@ def _craft(b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order) -> 
     for iid, got in added.items():  # anything else that went in
         if iid not in want:
             kind = "left_out" if iid in changed else "extra"  # asked to leave it out
-            cost = _capped(b.extra_per_ml * got / 1000, b.extra_max)
+            cost = _capped(
+                b.extra_per_ml * got / 1000, b.asked_max if iid in changed else b.extra_max
+            )
             yield Finding("craft", kind, cost, {"ingredient": iid, "ml": _ml(got)}, poured(iid))
 
     spilled = sum(drink.spills.values())
@@ -198,12 +202,12 @@ def _craft(b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order) -> 
         yield Finding("craft", "ice_served_up", b.ice_served_up, {}, iced)
     elif not iced and recipe.ice in ("cubes", "crushed"):
         yield Finding("craft", "no_ice_in_glass", b.no_ice_in_glass)
-    if drink.glass_id != recipe.glass_id:
+    if drink.glass_id != recipe.glass_id and not s.any_glass:  # asked on the rocks or up
         values = {"glass": drink.glass_id, "want": recipe.glass_id}
         yield Finding("craft", "wrong_glass", b.wrong_glass, values)
     if recipe.garnish_id and recipe.garnish_id not in drink.garnishes:
         yield Finding("craft", "missing_garnish", b.missing_garnish, {"garnish": recipe.garnish_id})
-    for garnish in drink.garnishes:
+    for garnish in dict.fromkeys(drink.garnishes):  # up to 3 pieces of one (D054)
         if garnish != recipe.garnish_id:
             on = events(lambda e, g=garnish: e.action is Technique.GARNISH and e.ingredient_id == g)
             yield Finding("craft", "wrong_garnish", b.wrong_garnish, {"garnish": garnish}, on)
@@ -287,7 +291,7 @@ def _fit(
     noticed = {iid for iid, ul in added.items() if ul >= b.noticeable_ul}
     from_extras: dict[str, list[str]] = {}
     pieces = set(drink.dropped) - recipe.muddled.keys()
-    for iid in [*sorted(noticed - targets(recipe, order).keys()), *sorted(pieces)]:
+    for iid in [*sorted(noticed - targets(recipe).keys()), *sorted(pieces)]:
         for tag in catalogue.ingredients[iid].flavor_tags:
             from_extras.setdefault(tag, []).append(iid)
     flavors = {*recipe.flavor_tags, *from_extras}

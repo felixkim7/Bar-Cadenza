@@ -45,7 +45,7 @@ from bar_cadenza.domain.encounter import (
 from bar_cadenza.systems.economy import dollars, pour_from
 from bar_cadenza.systems.economy import low as low_stock
 from bar_cadenza.systems.economy import name as item_name
-from bar_cadenza.systems.evaluation import Finding, asked
+from bar_cadenza.systems.evaluation import Finding
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
 from bar_cadenza.systems.pouring import Pour
 from bar_cadenza.systems.progression import band, bond, level_for, shake_style
@@ -3665,8 +3665,7 @@ def recipe_lines(
         ]
     recipe, drink = visit.recipe, visit.drink
     added = drink.additions if drink else {}
-    targets = visit.targets
-    changed = {a.ingredient_id for a in asked(recipe, visit.order)}
+    targets = visit.targets  # the house recipe's: never what the guest asked (D054)
     if visit.served:
         targets |= {iid: 0 for iid in added if iid not in targets}  # not in the recipe
 
@@ -3734,8 +3733,6 @@ def recipe_lines(
     for iid, target in targets.items():
         mark = "→" if iid == visit.bottle else "■" if iid in added else "□"
         row = f"{mark} {target / 1000:g} ml {getattr(item_name(catalogue, named.get(iid, iid)), lang)}"
-        if iid in changed:
-            row += f" ({t('bar.as_asked')})"
         lines.append((small, BALSAMICO, row, iid))
     dropped = Counter(drink.dropped if drink else ())
     for g, n in recipe.muddled.items():  # the pieces muddled in (T017C); not a bottle's row
@@ -3776,6 +3773,8 @@ def finding_text(app: App, found: Finding) -> str:
             return shake_part(app.t, value)
         if key == "bottle":  # a recipe line's brand (D052)
             return getattr(item_name(catalogue, value), lang)
+        if key in ("method", "made"):  # a method asked for, and the one made (T033B)
+            return app.t(f"ask.{value}")
         return f"{value:g}" if isinstance(value, float) else value
 
     return app.t(f"eval.{found.kind}", **{k: name(k, v) for k, v in found.values.items()})

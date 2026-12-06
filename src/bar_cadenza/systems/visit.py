@@ -104,6 +104,7 @@ from bar_cadenza.systems.pouring import (
     Vessel,
 )
 from bar_cadenza.systems.progression import Progress
+from bar_cadenza.systems.requests import problems
 from bar_cadenza.systems.shaking import Shake, ShakerTop
 from bar_cadenza.systems.stirring import Stir
 
@@ -508,9 +509,8 @@ class Visit:
         elif self.finished(now_ns) and (enough or reply.intent == "finish_visit"):
             self.leave()
         else:
-            proposal = reply.order_proposal
-            if proposal and self.order.kind == "recommendation" and self.drink is None:
-                self.choose_recipe(proposal.recipe_id)  # on the card; scored as a recommendation
+            if reply.order_proposal:
+                self._settle_on(reply.order_proposal.recipe_id)
             self._speak(reply.utterance, reply.new_revelations, now_ns, mood=reply.expression_id)
             self._ask(reply.requests, live=True)  # checked on both sides already (T033B)
         return True
@@ -602,8 +602,9 @@ class Visit:
             self.encounter.read_reply()
 
     def leave(self) -> VisitRecord:
-        """The guest says goodbye and goes; the visit is over and the glass is cleared away
-        (T022). Closing the bar ends it this way too."""
+        """The guest says goodbye and goes; the visit is over (T022). Closing the bar ends it
+        this way too. A drink not served is thrown out with its glass; a served one's glass
+        stays on the counter, empty, until the bar is cleared (`clear_bar`)."""
         if not self.gone:
             self._guest_says(self.script.farewell, wait=False)
             self.shake = self.stir = self.pour = self.target = None  # nobody waits
@@ -612,7 +613,8 @@ class Visit:
             if self.drink and not self.served:  # left unfinished: thrown out (T020)
                 self.drink.glass_id = self.glass_id
                 self.encounter.move_drink(DrinkState.DISCARDED)
-            self.glass_id, self.vessels["glass"] = None, Vessel("glass", 0)
+            if not self.served:
+                self.glass_id, self.vessels["glass"] = None, Vessel("glass", 0)
             self.encounter.move(Phase.DEPARTING)
             self.encounter.move(Phase.CLOSED)
         return self.record
@@ -1276,6 +1278,56 @@ class Visit:
         new = [a for a in asks if a.key not in have and (not live or self._can_follow(a))]
         new = new[: max(MAX_ASKED - len(have), 0)]
         self.order = self.order.model_copy(update={"adjustments": (*self.order.adjustments, *new)})
+
+    @property
+    def tidy(self) -> bool:
+        """Whether the bar is clear: nothing in hand, the shaker open, the mixing tools empty,
+        and no glass left behind by a guest who has gone."""
+        tools = ("jigger", "shaker", "mixing_glass", "blender")
+        empty = all(
+            not (v.contents or v.ice_ul or v.pieces) for k, v in self.vessels.items() if k in tools
+        )
+        held = self.bottle or self.ice or self.garnish or self.pick or self.tipping or self.source
+        held = held or self.spoon or self.muddler
+        return (
+            empty
+            and not held
+            and not self.shaker_top.strainer.on
+            and not (self.gone and self.glass_id)
+        )
+
+    def clear_bar(self, now_ns: int) -> bool:
+        """Clear the bar once the drink is served (the user's request 2026-12-07): what is in
+        hand put down, the jigger, shaker, mixing glass and blender emptied, the shaker open;
+        the glass too once the guest has gone (one still drinking keeps theirs). What stayed
+        behind was counted as wasted when the drink was served. False before serving."""
+        if not self.served:
+            return False
+        self.put_down()
+        glass, kept = self.glass_id, self.vessels["glass"]
+        self._clear_counter()
+        if not self.gone:
+            self.glass_id, self.vessels["glass"] = glass, kept
+        return True
+
+    def _settle_on(self, recipe_id: str) -> None:
+        """The guest settles on a recipe the AI proposed, checked on both sides (T025). One
+        who asked for a recommendation: it is pinned to the card if no drink is started, and
+        the order stays a recommendation for scoring. One who named a drink and agrees to the
+        bartender's suggestion of another (the user's request 2026-12-07): their order becomes
+        that drink until it is served, keeping only the requests that fit it, and the card
+        follows if no drink is started."""
+        if recipe_id not in self.available or self.served:
+            return
+        if self.order.kind == "named" and recipe_id != self.order.recipe_id:
+            recipe = self.catalogue.recipes[recipe_id]
+            kept = [a for a in self.order.adjustments if not problems(self.catalogue, recipe, [a])]
+            self.order = self.order.model_copy(
+                update={"recipe_id": recipe_id, "adjustments": tuple(kept)}
+            )
+            self._asks = self._asks and recipe_id == self.script.recipe_id
+        if self.drink is None:
+            self.choose_recipe(recipe_id)  # on the card
 
     def _can_follow(self, ask: Adjustment) -> bool:
         """Whether a garnish or an addition asked for is open and in stock (an amount, a

@@ -9,6 +9,7 @@ import time
 import uuid
 
 import pytest
+from test_evaluation import made
 
 from bar_cadenza.ai.client import accept, build_request, transport
 from bar_cadenza.ai.dialogue import (
@@ -19,6 +20,7 @@ from bar_cadenza.ai.dialogue import (
     DrinkSnapshot,
     ErrorCode,
     GuestFact,
+    OrderProposal,
 )
 from bar_cadenza.ai.jobs import JobRequest, JobRunner
 from bar_cadenza.ai.mock import MockGuest, mock_backend
@@ -35,9 +37,10 @@ from bar_cadenza.ai.server import (
 )
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
-from bar_cadenza.domain.catalogue import Preferences
-from bar_cadenza.domain.encounter import Outcome
+from bar_cadenza.domain.catalogue import Adjustment, Preferences
+from bar_cadenza.domain.encounter import Outcome, VisitRecord
 from bar_cadenza.persistence.saves import CONTENT_VERSION
+from bar_cadenza.systems.evaluation import evaluate
 from bar_cadenza.systems.progression import Progress, Unlocks
 from bar_cadenza.systems.visit import Visit, script_for_shift
 
@@ -108,8 +111,8 @@ def test_valid_replies_parse_in_both_languages(catalogue):
         (reply(score=100), "schema"),  # a score, XP or money has no field to travel in
         (reply(xp=50, money=999), "schema"),
         (reply(expression_id="smug"), "schema"),
-        (reply(intent="order"), "schema"),  # an order intent needs a proposal
-        (reply(order_proposal={"recipe_id": "gin_rickey"}), "schema"),  # and only it
+        # an "order" with no proposal is read as chat (2026-12-07); a proposal needs "order"
+        (reply(order_proposal={"recipe_id": "gin_rickey"}), "schema"),
         (reply(intent="order", order_proposal={"recipe_id": "negroni"}), "not a candidate"),
         (reply(intent="order", order_proposal={"recipe_id": "made_up"}), "not a candidate"),
         (reply(new_revelations=["theo_cook"]), "may tell"),
@@ -419,3 +422,78 @@ def _collect(runner: JobRunner, revisions: dict, seconds: float = 2.0) -> list:
         results += runner.poll(revisions.get)
         time.sleep(0.005)
     return results
+
+
+# --- a named order switched to the bartender's suggestion (the user's request 2026-12-07) ---
+def margot_back(catalogue):
+    """Margot's return after a Gimlet that pleased her: she orders it again by name."""
+    first = VisitRecord(
+        "shift1-margot_hale", 1, "margot_hale", "gimlet", Outcome.PLEASED, mode="live"
+    )
+    visit = Visit(catalogue, catalogue.visits["margot_hale_return"], 2, "ko", earlier=[first])
+    assert (visit.order.kind, visit.order.recipe_id) == ("named", "gimlet")
+    return visit
+
+
+def agreed(visit, recipe_id="gin_rickey"):
+    revision = visit.say("그럼 진 리키로 해드릴게요!", 0, scripted=False)
+    proposal = DialogueReply(
+        utterance="좋아요, 진 리키로 할게요.",
+        expression_id="pleased",
+        intent="order",
+        order_proposal=OrderProposal(recipe_id=recipe_id),
+    )
+    visit.answer(revision, S, proposal)
+
+
+def test_a_guest_who_named_a_drink_can_switch_to_the_bartenders_suggestion(catalogue):
+    visit = margot_back(catalogue)
+    agreed(visit)
+    assert (visit.order.kind, visit.order.recipe_id, visit.recipe_id) == (
+        "named",
+        "gin_rickey",
+        "gin_rickey",
+    )
+    rickey = catalogue.recipes["gin_rickey"]
+    result = evaluate(catalogue, rickey, made(catalogue, "gin_rickey"), visit.order)
+    assert "wrong_recipe" not in [f.kind for f in result.findings]  # judged as agreed
+
+    started = margot_back(catalogue)  # the gimlet's gin already in: the card stays
+    started.pick_bottle("gin")
+    started.aim("glass" if started.glass_id else "jigger", 0)
+    started.start_pour(0)
+    started.end_pour(S // 2)
+    agreed(started)
+    assert started.order.recipe_id == "gin_rickey" and started.recipe_id == "gimlet"
+
+    asked = margot_back(catalogue)  # a request about the gimlet that the rickey cannot take
+    asked.order = asked.order.model_copy(
+        update={"adjustments": (Adjustment(way="less", ingredient_id="simple_syrup"),)}
+    )
+    agreed(asked)
+    assert asked.order.recipe_id == "gin_rickey" and asked.order.adjustments == ()
+
+
+def test_the_backend_offers_a_named_guest_another_drink_and_repairs_an_empty_order(catalogue):
+    visit = margot_back(catalogue)
+    visit.say("오늘은 다른 거 드셔 보실래요?", 0, scripted=False)
+    visit.answer(visit.encounter.revision, S, DialogueReply(
+        utterance="전에 말씀하신 진 리키는 어떨까요?", expression_id="thoughtful", intent="chat"
+    ))  # fmt: skip
+    visit.say("네! 그럼 그걸로 해드릴게요!", 2 * S, scripted=False)  # no drink named here
+    context = assemble(build_request(visit, 2 * S, SAVE), catalogue)
+    ids = [c.recipe_id for c in context.candidate_recipes]
+    assert ids[0] == "gimlet" and "gin_rickey" in ids  # she named it a line before
+    assert context.order_id == "gimlet" and "order_id" not in json.loads(render(context)[1])
+    switch = parse_reply(
+        reply(utterance="좋아요.", intent="order", order_proposal={"recipe_id": "gin_rickey"}),
+        context,
+    )
+    assert switch.order_proposal.recipe_id == "gin_rickey"
+    with pytest.raises(AIError, match="not a candidate"):  # her own order is no proposal
+        parse_reply(
+            reply(utterance="좋아요.", intent="order", order_proposal={"recipe_id": "gimlet"}),
+            context,
+        )
+    empty = parse_reply(reply(utterance="좋아요.", intent="order", order_proposal=None), context)
+    assert (empty.intent, empty.order_proposal) == ("chat", None)  # read as a plain line

@@ -878,6 +878,7 @@ class Bar:
         self._last_ns = app.sim.sim_ns
         self.opened_ns = app.sim.sim_ns if opened_ns is None else opened_ns
         self.next_ns: int | None = None  # when the night's next guest comes in (T033)
+        self.coming = False  # a guest has gone and another comes tonight, once the bar is clear
         cid = next_guest(app.catalogue, session.shift, session.visited)  # None: all have been
         # returns (T028), by the guest's relationship stage (T032)
         script = cid and script_for(app.catalogue, cid, session.shift, app.visits, app.bands())
@@ -1621,8 +1622,27 @@ class Bar:
         if self.visit is None:
             return "bar.no_guest"
         if self.visit.gone:
-            return "bar.guest_left" if self.next_ns else "bar.last_guest"
+            return self._gone_notice()
         return "bar.already_served" if self.visit.served else None
+
+    def _gone_notice(self) -> str:
+        """Once the guest has gone: the next comes soon, or once the bar is cleared, or they
+        were the night's last."""
+        if not self.coming:
+            return "bar.last_guest"
+        return "bar.guest_left" if self.next_ns else "bar.clear_first"
+
+    def bar_tidy(self) -> bool:
+        """Nothing left out: the visit's counter clear (Visit.tidy) and no bottle fetched."""
+        return (self.visit is None or self.visit.tidy) and not (self.spirit or self.others)
+
+    def clear_bar(self) -> None:
+        """Clear the bar (the user's request 2026-12-07): the visit's counter, and the bottles
+        fetched to it go back to their places."""
+        if self.visit is None or not self.visit.clear_bar(self.app.sim.sim_ns):
+            return
+        self.spirit, self.others = None, []
+        self.notice = "bar.cleared"
 
     def _button(self, action: str) -> None:
         visit, now = self.visit, self.app.sim.sim_ns
@@ -1630,6 +1650,9 @@ class Bar:
             if self.here:
                 self.app.finish_visit(visit.leave(), *self._spent())
             self.app.go(Results(self.app))
+            return
+        if action == "clear":  # once the drink is served
+            self.clear_bar()
             return
         if action == "recipe":  # the recipe book (T018)
             if self.book_open and self.book.tab == "recipes":
@@ -1734,9 +1757,11 @@ class Bar:
         if visit and visit.gone and visit.encounter.encounter_id not in app.session.visited:
             # goodbye said: the visit is a safe checkpoint, saved once
             self.save_notice = app.finish_visit(visit.record, *self._spent())
-            if next_guest(app.catalogue, app.session.shift, app.session.visited):  # (T033)
-                self.next_ns = now + app.catalogue.balance.next_guest_ms * NS_PER_MS
-            self.notice = "bar.guest_left" if self.next_ns else "bar.last_guest"
+            self.coming = bool(next_guest(app.catalogue, app.session.shift, app.session.visited))
+            self.notice = self._gone_notice()
+        if self.coming and self.next_ns is None and self.bar_tidy():  # (T033)
+            self.next_ns = now + app.catalogue.balance.next_guest_ms * NS_PER_MS
+            self.notice = "bar.guest_left"  # the next guest comes in once the bar is clear
         if self.next_ns is not None and now >= self.next_ns:  # the night's next guest (T033)
             tab = self.book.tab if self.book_open else None
             self.app.go(Bar(self.app, self.opened_ns, tab))
@@ -1896,6 +1921,11 @@ class Bar:
         on = visit is not None and visit.shaker_top.strainer.on
         i = [action for action, _ in items].index("shaker")
         items[i] = ("shaker", self.app.t(f"bar.{'open' if on else 'close'}_shaker"))
+        served = visit is not None and visit.served  # Serve becomes Clear the bar (2026-12-07)
+        i = next(i for i, (action, _) in enumerate(items) if action in ("serve", "clear"))
+        items[i] = (
+            ("clear", self.app.t("bar.clear")) if served else ("serve", self.app.t("bar.serve"))
+        )
         if items[-1][0] == "discard":
             items.pop()
         if self.here and visit.drink and not visit.served:

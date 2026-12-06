@@ -51,7 +51,8 @@ def test_the_long_visit_ends_at_a_pause_once_her_drink_is_finished(catalogue):
     assert not v.gone
     v.update(served + drink + pause)
     assert v.gone and v.lines[-1].text == v.script.farewell.en
-    assert v.glass_id is None and not v.vessels["glass"].total_ul  # the glass cleared away
+    assert v.glass_id and not v.tidy  # her empty glass stays until the bar is cleared
+    assert v.clear_bar(served + drink + pause) and v.glass_id is None and v.tidy
     record = VisitRecord(
         "shift1-margot_hale",
         1,
@@ -114,7 +115,7 @@ def test_once_she_has_gone_nothing_happens(catalogue):
     v.say("One more thing—", served + S)
     revision = v.encounter.revision
     record = v.leave()  # the bar closes before her reply, her drink half drunk
-    assert v.glass_id is None
+    assert v.glass_id  # served: the glass stays on the counter until it is cleared
     lines = list(v.lines)
     v.update(served + 20 * 60 * S)  # her reply would be due, then a long silence
     assert v.lines == lines and lines[-1].text == v.script.farewell.en  # no reply, no nudge
@@ -158,11 +159,11 @@ def test_in_the_bar_his_glass_empties_and_the_visit_ends_once(new_app, monkeypat
         app.frame([], S)
     pause = app.catalogue.balance.closing_pause_ms * MS
     assert app.sim.sim_ns == v.served_ns + drink + pause  # gone at the pause after the last sip
-    assert v.lines[-1].text == getattr(v.script.farewell, lang) and v.glass_id is None
+    assert v.lines[-1].text == getattr(v.script.farewell, lang) and v.glass_id  # it stays
     assert bar.notice == "bar.last_guest" and bar.save_notice == "save.done"
 
     app.frame([E(pygame.TEXTINPUT, text="Wait!"), E(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)], S)
-    click(app, "serve")
+    click(app, "shaker")  # Serve is Clear the bar once served (2026-12-07)
     for _ in range(30):
         app.frame([], S)
     assert bar.notice == "bar.last_guest" and v.lines[-1].text == getattr(v.script.farewell, lang)

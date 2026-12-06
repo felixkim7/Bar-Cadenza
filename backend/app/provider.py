@@ -77,9 +77,9 @@ class ProviderError(RuntimeError):
 def reply_schema(context: DialogueContext) -> dict:
     """The reply's JSON schema for this turn (strict mode: every field required, no others;
     `null` for no proposal)."""
-    # a guest who named their drink proposes none (T033B: the model said "order" with no
-    # proposal for Finn's named Mule, a reply the contract refuses)
-    recipes = [c.recipe_id for c in context.candidate_recipes] if context.order is None else []
+    # a guest who named their drink may switch to another the bartender suggests (T033B),
+    # never to the one they named
+    recipes = [c.recipe_id for c in context.candidate_recipes if c.recipe_id != context.order_id]
     untold = [f.fact_id for f in context.facts if not f.told]
     proposal = {
         "type": "object",

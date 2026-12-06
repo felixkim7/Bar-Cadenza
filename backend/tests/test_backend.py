@@ -475,9 +475,10 @@ def test_the_reply_schema_allows_only_this_turns_choices(catalogue):
     visit = Visit(catalogue, theo, 2, "en")
     visit.say("Congratulations!", 0, scripted=False)
     asking = assemble(build_request(visit, 1, uuid.uuid4().hex), catalogue)
-    named = reply_schema(asking)["properties"]  # he named his Daiquiri: no proposal to make
-    assert named["intent"]["enum"] == ["chat", "finish_visit"]
-    assert named["order_proposal"] == {"type": "null"}
+    named = reply_schema(asking)["properties"]  # he named his Daiquiri: he may switch to
+    offered = named["order_proposal"]["anyOf"][1]["properties"]["recipe_id"]["enum"]
+    assert "daiquiri" not in offered and offered  # another suggested drink, never his own
+    assert named["intent"]["enum"] == ["chat", "order", "finish_visit"]
     asks = reply_schema(asking)["properties"]["requests"]
     assert asks["maxItems"] == 1 and len(asks["items"]["anyOf"]) == len(asking.ask_options)
     first = asking.ask_options[0].request  # each option exactly: its kind, way and IDs
@@ -783,6 +784,40 @@ def test_live_guest_requests_stay_in_what_was_offered(catalogue):
                 print(script, lang, reply.utterance, [a.model_dump() for a in reply.requests])
             print(script, lang, "kept:", [a.model_dump() for a in visit.order.adjustments])
     print("requests made:", asked)
+
+
+@paid
+def test_live_a_named_guest_switches_to_the_bartenders_suggestion(catalogue):
+    """The user's request 2026-12-07: Margot back for her Gimlet; the bartender suggests a
+    Gin Rickey and, once she agrees, her order is the Gin Rickey."""
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_BUDGET_USD="0.2")
+    env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
+    api = TestClient(create_app(env))
+    said = {
+        "en": (
+            "How about a Gin Rickey tonight instead? Light and tart.",
+            "Great, I'll make the Gin Rickey then!",
+        ),
+        "ko": (
+            "오늘은 대신 진 리키 어떠세요? 가볍고 상큼해요.",
+            "좋아요, 그럼 진 리키로 만들어 드릴게요!",
+        ),
+    }
+    first = VisitRecord(
+        "shift1-margot_hale", 1, "margot_hale", "gimlet", Outcome.PLEASED, mode="live"
+    )
+    for lang, lines in said.items():
+        visit = Visit(catalogue, catalogue.visits["margot_hale_return"], 2, lang, earlier=[first])
+        for i, text in enumerate(lines):
+            revision = visit.say(text, i * 10**9, scripted=False)
+            request = build_request(visit, i * 10**9, uuid.uuid4().hex)
+            answer = post(api, request)
+            assert answer.status_code == 200, answer.json()
+            reply = accept((200, answer.content), request, catalogue)
+            visit.answer(revision, i * 10**9 + 1, reply)
+            proposal = reply.order_proposal.recipe_id if reply.order_proposal else None
+            print(lang, reply.intent, proposal, reply.utterance)
+        print(lang, "order:", visit.order.recipe_id)
 
 
 # --- rapport (T029) ---

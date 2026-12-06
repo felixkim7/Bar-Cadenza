@@ -181,11 +181,13 @@ class Visit:
         earlier: Sequence[VisitRecord] = (),
         stock: Mapping[str, int] | None = None,
         progress: Progress | None = None,
+        stage: str | None = None,
     ) -> None:
         """`earlier`: this guest's finished visits in the save, oldest first (T028); `stock`:
         the bar's at the start (µl, or garnish pieces, per ingredient; T031), None for no
         limits; `progress`: what is open at the player's level (T032), None for everything.
-        A named order the level has not opened yet is asked as a recommendation."""
+        A named order the level has not opened yet is asked as a recommendation. `stage`: the
+        player's relationship stage with the guest (T032), told to the live dialogue."""
         self.catalogue, self.script, self.shift, self.language = catalogue, script, shift, language
         self.stock = None if stock is None else dict(stock)
         self.guest = catalogue.characters[script.character_id]
@@ -211,6 +213,8 @@ class Visit:
         self.lines: list[Line] = []
         # what the guest told in earlier visits (T028): known, never told again
         self.known = tuple(dict.fromkeys(f for v in earlier for f in v.facts))
+        self.meeting = len(earlier) + 1  # how many times the guest has come, this time too
+        self.stage = stage
         self.facts: list[str] = []  # the guest's fact IDs told so far in this visit (T023)
         self.fact_lines: dict[str, int] = {}  # each told fact's line, its evidence (T027)
         self.busy_lines: list[int] = []  # the player's, said while making the drink (T029)

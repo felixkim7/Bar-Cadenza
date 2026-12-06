@@ -30,6 +30,7 @@ from bar_cadenza.ai.dialogue import (
     ErrorResponse,
     GuestFact,
     Profile,
+    Relationship,
     check_reply,
     parse,
 )
@@ -39,7 +40,7 @@ from bar_cadenza.domain.session import Language
 from bar_cadenza.systems import progression
 from bar_cadenza.systems.recipe_book import fold
 
-PROMPT_VERSION = "customer_dialogue_v2"  # prompts/<version>.txt; a change is a new version
+PROMPT_VERSION = "customer_dialogue_v3"  # prompts/<version>.txt; a change is a new version
 MAX_BODY = 64 * 1024  # bytes of one request
 MAX_FACTS = 4  # character records per turn (handoff section 5; tune with fixtures)
 MAX_CANDIDATES = 3  # recipe candidates per turn
@@ -180,6 +181,14 @@ def assemble(
     script = catalogue.visits.get(request.visit_id) if request.visit_id else None
     if request.visit_id and (script is None or script.character_id != request.character_id):
         problems.append(f"visit {request.visit_id!r} is not the guest's")
+    elif script and request.visit_number and request.visit_number < script.visit:
+        problems.append(f"visit {request.visit_id!r} is not for a visit {request.visit_number}")
+    p = catalogue.progression
+    stage = next((s for s in p.stages if s.stage_id == request.stage), None) if p else None
+    if request.stage and stage is None:
+        problems.append(f"unknown stage {request.stage!r}")
+    elif stage and script and progression.needs(p, script.stage) > stage.bond:
+        problems.append(f"visit {request.visit_id!r} needs more than stage {stage.stage_id!r}")
     if problems:
         raise AIError(ErrorCode.INVALID_CONTEXT, "; ".join(problems))
 
@@ -187,7 +196,7 @@ def assemble(
     said = next((t.text for t in reversed(request.recent_turns) if t.speaker == "bartender"), "")
     told = set(request.told_facts)
     served = request.drink.stage == "served"
-    visit = script.visit if script else 1
+    visit = request.visit_number or (script.visit if script else 1)  # the real count (T032)
     eligible = eligible_facts(catalogue, guest.character_id, served, told, request.visit_id)
     pool = [
         GuestFact(fact_id=f.fact_id, text=getattr(f.text, lang), told=f.fact_id in told)
@@ -217,6 +226,7 @@ def assemble(
         order=getattr(catalogue.recipes[order].name, lang) if order else None,
         visit_number=visit,
         visit_id=script.visit_id if script else None,
+        relationship=Relationship(stage=stage.stage_id, manner=stage.manner) if stage else None,
         memory_summary=request.memory_summary,
         memories=request.memories,
         recent_turns=request.recent_turns,

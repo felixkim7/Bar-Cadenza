@@ -35,7 +35,7 @@ At startup the backend checks the artifact against the content it ships: the sam
    4. the guest's tastes, equals in an order of the visit's own (D042).
 
    Recipes with an ingredient the guest avoids are left out.
-4. **Prompt.** The trusted instructions (`prompts/customer_dialogue_v1.txt`) go separately from the context JSON: profile, eligible facts, recent lines, summary, candidates and drink. The reply schema sent to the model lists only this turn's candidate recipe IDs and untold eligible fact IDs.
+4. **Prompt.** The trusted instructions (`prompts/customer_dialogue_v1.txt`; v2 since T028, v3 since T032) go separately from the context JSON: profile, eligible facts, recent lines, summary, candidates and drink, and since T032 the relationship (the guest's stage and how to talk at it). The reply schema sent to the model lists only this turn's candidate recipe IDs and untold eligible fact IDs.
 
 ## Bounds and costs
 

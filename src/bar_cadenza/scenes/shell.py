@@ -669,7 +669,8 @@ class Settings:
 
 
 class PreShift:
-    """Before opening: the cash (T031); Open the bar, the Guest journal (the recipe book over
+    """Before opening, once the last shift is over: the level rises to the XP's (T032), and the
+    cash (T031); Open the bar, the Guest journal (the recipe book over
     this screen at its Guests tab, T023, or Ctrl+J; Ctrl+F at its recipes) or Buy inventory (at
     its Stock tab, where stock is bought; T031); typing goes to the search of the recipes
     and the stock. Esc or a click outside it closes it; nothing can be pinned until the bar
@@ -678,6 +679,7 @@ class PreShift:
     def __init__(self, app: App, notice: str | None = None) -> None:
         self.app, self.notice = app, notice
         self.level_up = None  # what the levels reached since the last shift opened (T032)
+        app.rise()  # between shifts: the level the XP has reached
         if app.level > app.seen_level:
             self.level_up = app.unlocks.opened(app.seen_level, app.level)
         app.seen_level = app.level
@@ -882,6 +884,7 @@ class Bar:
                 earlier,
                 app.stock,  # what the visit uses is taken off once it is saved (T031)
                 app.progress,  # what the level has opened (T032)
+                app.stage(cid)[0].stage_id,  # how well the guest knows the bartender (T032)
             )
         )
         live = app.runner and self.visit

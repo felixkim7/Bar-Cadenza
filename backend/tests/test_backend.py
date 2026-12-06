@@ -730,7 +730,7 @@ def test_live_return_visit_in_korean_and_english(catalogue):
         request = return_request(catalogue, lang)
         answer = post(api, request)
         assert answer.status_code == 200, answer.json()
-        assert answer.json()["prompt_version"] == "customer_dialogue_v2"
+        assert answer.json()["prompt_version"] == "customer_dialogue_v3"
         print(lang, accept((200, answer.content), request, catalogue).model_dump_json())
 
 

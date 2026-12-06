@@ -69,7 +69,7 @@ def test_the_long_visit_ends_at_a_pause_once_her_drink_is_finished(catalogue):
 
 
 def test_the_short_visit_ends_with_his_reply_once_his_lines_have_run_out(catalogue):
-    v = new_visit(catalogue, shift=2)
+    v = new_visit(catalogue, seat=1)
     assert v.guest.character_id == "theo_park" and v.order.recipe_id == "daiquiri"
     assert v.script.drink_ms == 90_000
     served = serve(v)
@@ -130,7 +130,8 @@ def test_once_she_has_gone_nothing_happens(catalogue):
 @pytest.mark.parametrize("lang", ["en", "ko"])
 def test_in_the_bar_his_glass_empties_and_the_visit_ends_once(new_app, monkeypatch, lang):
     app = new_app
-    app.session = Session(language=lang, shift=2)
+    # Theo the night's last guest (T033): Margot and Finn seen to
+    app.session = Session(lang, 1, visited={"shift1-margot_hale", "shift1-finn_dune"})
     app.go(Bar(app))
     app.frame([], 0)
     bar, saved = app.scene, []
@@ -158,17 +159,17 @@ def test_in_the_bar_his_glass_empties_and_the_visit_ends_once(new_app, monkeypat
     pause = app.catalogue.balance.closing_pause_ms * MS
     assert app.sim.sim_ns == v.served_ns + drink + pause  # gone at the pause after the last sip
     assert v.lines[-1].text == getattr(v.script.farewell, lang) and v.glass_id is None
-    assert bar.notice == "bar.guest_left" and bar.save_notice == "save.done"
+    assert bar.notice == "bar.last_guest" and bar.save_notice == "save.done"
 
     app.frame([E(pygame.TEXTINPUT, text="Wait!"), E(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)], S)
     click(app, "serve")
     for _ in range(30):
         app.frame([], S)
-    assert bar.notice == "bar.guest_left" and v.lines[-1].text == getattr(v.script.farewell, lang)
+    assert bar.notice == "bar.last_guest" and v.lines[-1].text == getattr(v.script.farewell, lang)
     assert saved == [
         VisitRecord(
-            "shift2-theo_park",
-            2,
+            "shift1-theo_park",
+            1,
             "theo_park",
             "daiquiri",
             Outcome.PLEASED,

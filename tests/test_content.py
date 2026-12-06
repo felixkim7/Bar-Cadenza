@@ -54,13 +54,34 @@ def test_every_recipe_can_be_made_at_the_bar(catalogue):
     assert listed <= catalogue.recipes.keys()
     book = RecipeBook(catalogue, "en")  # every level open
     assert [r for r in catalogue.recipes if not book.makeable(r)] == []
-    assert len(catalogue.recipes) == 255 and len(catalogue.characters) == 2  # agreed (D042, D051)
+    assert (
+        len(catalogue.recipes) == 255 and len(catalogue.characters) == 3
+    )  # agreed (D042, D051, D053)
+
+
+def test_the_guests_come_in_the_balances_order_and_an_unknown_one_is_refused(tmp_path):
+    """T033: guest_order names the written guests' order of arrival; a guest it does not
+    know stops startup."""
+    shutil.copytree(ROOT / "content", tmp_path / "content")
+    path = tmp_path / "content/catalog/balance.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["balance"]["guest_order"] == ["margot_hale", "theo_park", "finn_dune"]
+    data["balance"]["guest_order"].append("nobody")
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(StartupError, match=r"guest_order names unknown guests \['nobody'\]"):
+        load_catalogue(tmp_path)
 
 
 def test_the_offline_guest_uses_existing_art_and_states_her_tastes(catalogue):
     guest = catalogue.characters[GUEST]
     check_art(catalogue, load_manifest(ROOT / MANIFEST))  # portraits, glasses, bottles
-    assert set(guest.expressions) == {"pleased", "disappointed"}
+    assert set(guest.expressions) == {
+        "pleased",
+        "disappointed",
+        "concerned",
+        "thoughtful",
+        "speaking",
+    }
     assert guest.preferences.dislikes and guest.opening.ko and guest.opening.en
 
 

@@ -51,12 +51,14 @@ def catalogue():
     return load_catalogue(resource_root())
 
 
-def visit_with(catalogue, *said, lang="en", shift=1) -> Visit:
-    """Shift 1: Margot, a recommendation; shift 2: Theo, a named daiquiri. Each message gets
+def visit_with(catalogue, *said, lang="en", shift=1, seat=0) -> Visit:
+    """Seat 0: Margot, a recommendation; seat 1: Theo, a named daiquiri (T033: the night's
+    guests in their order). Each message gets
     the visit's own scripted reply. At level 7 (T032): the beginner recipes open, the Negroni
     (17), Sidecar (17) and Dry Martini (9) not yet."""
     level = Progress(Unlocks(catalogue), 7)
-    visit = Visit(catalogue, script_for_shift(catalogue, shift), shift, lang, progress=level)
+    script = script_for_shift(catalogue, shift, seat=seat)
+    visit = Visit(catalogue, script, shift, lang, progress=level)
     for i, text in enumerate(said):
         visit.say(text, i * 2 * S)
         visit.update(i * 2 * S + S + S // 2)
@@ -198,7 +200,7 @@ def test_unrevealed_facts_never_reach_any_prompt_path(catalogue):
             assert getattr(studio, lang) not in part and "margot_studio" not in part
         served = assemble(margot.model_copy(update={"drink": SERVED}), catalogue)
         assert "margot_studio" in {f.fact_id for f in served.facts}  # after serving: eligible
-        theo = request_for(catalogue, ask, lang=lang, shift=2)
+        theo = request_for(catalogue, ask, lang=lang, seat=1)
         theo = theo.model_copy(update={"drink": SERVED})
         for part in render(assemble(theo, catalogue)):  # no line ever reveals it
             assert "theo_business_school" not in part
@@ -368,12 +370,12 @@ def test_mock_speaks_the_script_over_the_wire_in_both_languages(catalogue):
 def test_mock_takes_a_named_candidate_only_on_a_recommendation(catalogue):
     guest = MockGuest(catalogue)
 
-    def proposal(*said, shift=1):
-        return guest.reply(assemble(request_for(catalogue, *said, shift=shift), catalogue))
+    def proposal(*said, seat=0):
+        return guest.reply(assemble(request_for(catalogue, *said, seat=seat), catalogue))
 
     assert proposal("Shall I make you a Gin Rickey?").order_proposal.recipe_id == "gin_rickey"
     assert proposal("How about a Negroni?").intent == "chat"  # locked
-    assert proposal("Want a Gin Rickey instead?", shift=2).intent == "chat"  # Theo named his
+    assert proposal("Want a Gin Rickey instead?", seat=1).intent == "chat"  # Theo named his
 
 
 def test_mock_runs_through_the_job_runner_and_stale_replies_are_dropped(catalogue):

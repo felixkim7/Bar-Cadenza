@@ -46,7 +46,7 @@ recommendation for scoring); and they leave only once the drink is finished (B02
 greeting, the reaction to the drink, nudges, discard remarks and the farewell stay scripted;
 a reply that fails is answered by the script's next line.
 
-Returning guests (T028): a guest met before plays their next script (`script_for_shift`),
+Returning guests (T028): a guest met before plays their next script (`script_for`),
 greets by how the last visit went and, if its drink pleased them, orders it again by name.
 What they told before counts as told (`known`), so it is not told again.
 
@@ -62,7 +62,7 @@ stock does not count, and a named order it has not opened is asked as a recommen
 """
 
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 
 from bar_cadenza.ai.dialogue import DialogueReply
 from bar_cadenza.domain.catalogue import (
@@ -115,6 +115,10 @@ RIMS = ("tajin_rim", "sugar_rim", "salt_rim")  # coatings: only on the glass's r
 PICKS = ("ball", "ring")  # the cocktail picks (T017C)
 ON_A_PICK = 3  # garnishes skewered on one pick, at most
 SIPS = 8  # the served glass empties a sip at a time (T022)
+# The guest looks to be speaking a line for this long, by its length (T033).
+# ponytail: one rate for ko and en; tune by language after playtests if it reads wrong.
+SPEAK_NS_PER_CHAR = 60 * NS_PER_MS
+SPEAK_NS = (1_200 * NS_PER_MS, 5_000 * NS_PER_MS)  # at least, at most
 
 
 class OutOfStock(InvalidTransition):
@@ -133,22 +137,40 @@ class Locked(InvalidTransition):
         self.item, self.level = item, level
 
 
-def script_for_shift(
+def guests_for_shift(catalogue: Catalogue, shift: int) -> list[str]:
+    """The night's guests in their order of arrival (T033, D053): the balance's
+    `guests_per_shift` of the written guests, at most all of them, taking turns night after
+    night in `guest_order` (then any other by the ID of their first visit); with as many
+    seats as guests, every guest comes every night in that order."""
+    order = catalogue.balance.guest_order if catalogue.balance else ()
+    firsts = sorted(
+        (v for v in catalogue.visits.values() if v.visit == 1),
+        key=lambda v: (order.index(v.character_id) if v.character_id in order else len(order),
+                       v.visit_id),
+    )  # fmt: skip
+    seats = min(catalogue.balance.guests_per_shift if catalogue.balance else 1, len(firsts))
+    return [firsts[((shift - 1) * seats + i) % len(firsts)].character_id for i in range(seats)]
+
+
+def next_guest(catalogue: Catalogue, shift: int, visited: Collection[str]) -> str | None:
+    """The night's next guest not yet seen to (`visited`: encounter IDs), or None once the
+    night has had them all (T033)."""
+    guests = guests_for_shift(catalogue, shift)
+    return next((g for g in guests if encounter_id(shift, g) not in visited), None)
+
+
+def script_for(
     catalogue: Catalogue,
+    guest: str,
     shift: int,
     visits: Sequence[VisitRecord] = (),
     bands: Mapping[str, str] | None = None,
 ) -> VisitScript:
-    """Guests take turns by shift, in the order of their first visits' IDs (with one guest,
-    they come every night). A guest met before in `visits` (the save's) plays their next
+    """The guest's script for `shift`: met before in `visits` (the save's), their next
     script, and the last one again once those run out (T028), of those whose relationship
     stage the guest has reached (T032: their bond from those visits, each one's conversation
     band from `bands` by encounter ID, neutral if not there); of a visit's scripts, the one
     for the highest stage reached."""
-    firsts = sorted(
-        (v for v in catalogue.visits.values() if v.visit == 1), key=lambda v: v.visit_id
-    )
-    guest = firsts[(shift - 1) % len(firsts)].character_id
     before = [v for v in visits if v.shift < shift]
     met = sum(v.character_id == guest for v in before)
     p = catalogue.progression
@@ -161,6 +183,18 @@ def script_for_shift(
         and progression.needs(p, v.stage) <= points
     ]
     return max(own, key=lambda v: (v.visit, progression.needs(p, v.stage)))
+
+
+def script_for_shift(
+    catalogue: Catalogue,
+    shift: int,
+    visits: Sequence[VisitRecord] = (),
+    bands: Mapping[str, str] | None = None,
+    seat: int = 0,
+) -> VisitScript:
+    """The script of the night's guest in `seat` (0: the first to arrive; `script_for`)."""
+    guest = guests_for_shift(catalogue, shift)[seat]
+    return script_for(catalogue, guest, shift, visits, bands)
 
 
 def encounter_id(shift: int, character_id: str) -> str:
@@ -224,7 +258,8 @@ class Visit:
         self._active_ns = now_ns  # the talk's last line or keystroke, for a pause (T022)
         self._after = 0  # the player's messages since the drink was finished (T022)
         self._unprompted = 0  # nudges and discard remarks said (T022)
-        self.expression = "neutral"
+        self.expression = "neutral"  # the mood of the guest's newest line
+        self._spoke = (now_ns, 0)  # when the newest line was said, and its length (`face`)
         self.outcome: Outcome | None = None  # set when served
         self.served_ns: int | None = None  # when it was handed over (T022)
         self.evaluation: Evaluation | None = None  # how the served drink was judged
@@ -470,9 +505,22 @@ class Visit:
             proposal = reply.order_proposal
             if proposal and self.order.kind == "recommendation" and self.drink is None:
                 self.choose_recipe(proposal.recipe_id)  # on the card; scored as a recommendation
-            self.expression = reply.expression_id
-            self._speak(reply.utterance, reply.new_revelations, now_ns)
+            self._speak(reply.utterance, reply.new_revelations, now_ns, mood=reply.expression_id)
         return True
+
+    def face(self, now_ns: int, typing: bool = False) -> str:
+        """How the guest looks now (T033): the newest line's mood unless it is neutral; else
+        speaking while that line is being said (`SPEAK_NS_PER_CHAR`), listening (the
+        thoughtful portrait, ASSET_SPEC) while the player types or a reply is on its way, else
+        neutral."""
+        if self.expression not in ("neutral", "speaking"):
+            return self.expression
+        said_ns, length = self._spoke
+        if now_ns - said_ns < min(max(length * SPEAK_NS_PER_CHAR, SPEAK_NS[0]), SPEAK_NS[1]):
+            return "speaking"
+        if typing or self.encounter.talk is Talk.REQUEST_PENDING:
+            return "thoughtful"
+        return "neutral"
 
     def update(self, now_ns: int, typing: bool = False, seeing: bool = True) -> None:
         """Advance to `now_ns`: the pour, the guest's wait for a reply while the player's
@@ -1095,8 +1143,9 @@ class Visit:
         level = self.progress.level if self.progress else None  # the shake style asked (T032)
         self.evaluation = evaluate(self.catalogue, self.recipe, drink, self.order, level)
         self.outcome, self.served_ns = self.evaluation.outcome, now_ns
-        self.expression = "pleased" if self.outcome is Outcome.PLEASED else "disappointed"
-        self._guest_says(getattr(self.script.reactions, self.outcome.value), now_ns)
+        mood = {Outcome.PLEASED: "pleased", Outcome.UNFINISHED: "concerned"}  # (T033)
+        reaction = getattr(self.script.reactions, self.outcome.value)
+        self._guest_says(reaction, now_ns, mood=mood.get(self.outcome, "disappointed"))
         self._next_line = 0
         self.encounter.move(Phase.VISITING)
         return self.outcome
@@ -1197,15 +1246,25 @@ class Visit:
             )
         )
 
-    def _guest_says(self, line: Localized, now_ns: int | None = None, wait=True) -> None:
-        """The guest's scripted line, in the save's language."""
-        self._speak(getattr(line, self.language), getattr(line, "reveals", ()), now_ns, wait)
+    def _guest_says(
+        self, line: Localized, now_ns: int | None = None, wait=True, mood: str | None = None
+    ) -> None:
+        """The guest's scripted line, in the save's language; unless `mood` is given, said
+        with concern if it tells a private fact, else neutral (T033)."""
+        reveals = getattr(line, "reveals", ())
+        if mood is None:
+            private = {f.fact_id for f in self.guest.private_facts}
+            mood = "concerned" if private.intersection(reveals) else "neutral"
+        self._speak(getattr(line, self.language), reveals, now_ns, wait, mood)
 
-    def _speak(self, text: str, reveals, now_ns: int | None = None, wait=True) -> None:
-        """The guest says `text`, telling the facts `reveals`; unless they are leaving (`wait`
-        False), they wait for a reply from it, if not waiting already (T021)."""
+    def _speak(
+        self, text: str, reveals, now_ns: int | None = None, wait=True, mood: str = "neutral"
+    ) -> None:
+        """The guest says `text` with `mood`, telling the facts `reveals`; unless they are
+        leaving (`wait` False), they wait for a reply from it, if not waiting already (T021)."""
         now_ns = self._now if now_ns is None else now_ns
         self.lines.append(Line("guest", text))
+        self.expression, self._spoke = mood, (now_ns, len(text))
         for fact in reveals:
             if fact not in self.facts and fact not in self.known:
                 self.facts.append(fact)

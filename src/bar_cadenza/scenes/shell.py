@@ -54,6 +54,7 @@ from bar_cadenza.systems.stirring import DEAD_ZONE, FULL_SPEED
 from bar_cadenza.systems.visit import (
     DROPPED_IN,
     MUDDLED_IN,
+    NS_PER_MS,
     ON_A_PICK,
     RIMS,
     STIRRED_IN,
@@ -61,8 +62,8 @@ from bar_cadenza.systems.visit import (
     Locked,
     OutOfStock,
     Visit,
-    encounter_id,
-    script_for_shift,
+    next_guest,
+    script_for,
 )
 from bar_cadenza.ui.bar_view import (
     SCREEN,
@@ -540,8 +541,8 @@ class MainMenu:
         elif action == "new_game":
             self.app.go(LanguageSelect(self.app))
         elif action == "continue":
-            if (notice := self.app.continue_game()) is None:
-                self.app.go(PreShift(self.app))
+            if (notice := self.app.continue_game()) is None:  # mid-night: the bar (T033)
+                self.app.go(Bar(self.app) if self.app.night_begun() else PreShift(self.app))
             self.notice = notice
         elif action == "settings":
             self.app.go(Settings(self.app, self))
@@ -825,6 +826,11 @@ class Bar:
     talking, mixing and serving stay independent. Plus the D022 pause menu; F3 shows the
     state readout.
 
+    A night (T033, D053): the night's guests come one after another (systems/visit.py
+    `guests_for_shift`); once one has gone and been saved, the next comes in `next_guest_ms`
+    later, to a fresh bar whose clock goes on. After the last, or at any time, Close the bar
+    ends the night (a guest still there leaves; those yet to come do not come tonight).
+
     Pouring (T014, B015): pick a bottle (a recipe card row or a bottle on the counter), then
     any vessel (jigger, shaker or glass). The view zooms in on that vessel and the bottle comes
     over; holding the vessel tilts the bottle and pours, releasing sets it upright, and Finish
@@ -863,18 +869,21 @@ class Bar:
     The guest journal (T023, ui/journal.py) is the book's Guests tab, or Ctrl+J: typing stays
     in the chat field, and the facts the guest at the bar reveals show as they are said."""
 
-    def __init__(self, app: App) -> None:
+    def __init__(self, app: App, opened_ns: int | None = None, tab: str | None = None) -> None:
+        """The night's next guest comes in (T033): the bar opened at `opened_ns` (its clock
+        goes on), the recipe book still open at its `tab`."""
         self.app = app
         t, session = app.t, app.session
-        self.opened_ns = self._last_ns = app.sim.sim_ns
+        self._last_ns = app.sim.sim_ns
+        self.opened_ns = app.sim.sim_ns if opened_ns is None else opened_ns
+        self.next_ns: int | None = None  # when the night's next guest comes in (T033)
+        cid = next_guest(app.catalogue, session.shift, session.visited)  # None: all have been
         # returns (T028), by the guest's relationship stage (T032)
-        script = script_for_shift(app.catalogue, session.shift, app.visits, app.bands())
-        cid = script.character_id
-        done = encounter_id(session.shift, cid) in session.visited
+        script = cid and script_for(app.catalogue, cid, session.shift, app.visits, app.bands())
         earlier = [v for v in app.visits if v.character_id == cid and v.shift < session.shift]
         self.visit = (
             None
-            if done
+            if cid is None
             else Visit(
                 app.catalogue,
                 script,
@@ -1012,10 +1021,12 @@ class Bar:
         self.chat_scroll = 0  # rows the conversation is scrolled back from its newest (T021)
         self._chat_rows = 0  # its rows when last drawn, to keep the view put as lines arrive
         self.sounding: set[str] = set()  # the sounds going on (T042)
-        self._moved_at, self._moved_ns = self.pointer, self.opened_ns  # the pointer's last move
-        self._heard = self._hearable(self.opened_ns)
+        self._moved_at, self._moved_ns = self.pointer, self._last_ns  # the pointer's last move
+        self._heard = self._hearable(self._last_ns)
         self._sync_field()
         self._sync_holds()
+        if tab:
+            self.open_book(tab)
 
     @property
     def paused(self) -> bool:
@@ -1600,12 +1611,16 @@ class Bar:
         visit = self.visit
         return visit.evaluation, visit.busy_lines, visit.used, visit.wasted, visit.served_from
 
+    def face(self, now: int) -> str:
+        """How the guest looks (Visit.face): listening while a draft is in the chat field."""
+        return self.visit.face(now, bool(self.field.text or self.field.composition))
+
     def _drink_blocked(self) -> str | None:
         """Why the drink controls do nothing now, if they don't."""
         if self.visit is None:
             return "bar.no_guest"
         if self.visit.gone:
-            return "bar.guest_left"
+            return "bar.guest_left" if self.next_ns else "bar.last_guest"
         return "bar.already_served" if self.visit.served else None
 
     def _button(self, action: str) -> None:
@@ -1714,10 +1729,17 @@ class Bar:
                 self._answered(result, result.request.revision, now)  # the AI's (T025)
             seeing = "transcript" not in self.shrunk and not self.chat_scroll
             self.visit.update(now, bool(self.field.text or self.field.composition), seeing)
-            if self.visit.gone:  # goodbye said: the visit is a safe checkpoint
-                self.notice = "bar.guest_left"
-                visit = self.visit
-                self.save_notice = self.app.finish_visit(visit.record, *self._spent())
+        visit, app = self.visit, self.app
+        if visit and visit.gone and visit.encounter.encounter_id not in app.session.visited:
+            # goodbye said: the visit is a safe checkpoint, saved once
+            self.save_notice = app.finish_visit(visit.record, *self._spent())
+            if next_guest(app.catalogue, app.session.shift, app.session.visited):  # (T033)
+                self.next_ns = now + app.catalogue.balance.next_guest_ms * NS_PER_MS
+            self.notice = "bar.guest_left" if self.next_ns else "bar.last_guest"
+        if self.next_ns is not None and now >= self.next_ns:  # the night's next guest (T033)
+            tab = self.book.tab if self.book_open else None
+            self.app.go(Bar(self.app, self.opened_ns, tab))
+            return
         if self.tip and now - self.tip.start_ns >= TIP_NS:
             self.tip = None  # the jigger is back in its place
         if self._blend_press is not None and self.here and self.visit.blend_ns is None:
@@ -2392,7 +2414,7 @@ class Bar:
             if asset.layer == "customer":  # the guest's own portrait, while present
                 if not self.here:
                     continue
-                image_id = visit.guest.expressions.get(visit.expression, visit.guest.portrait_id)
+                image_id = visit.guest.expressions.get(self.face(now), visit.guest.portrait_id)
             if image_id == away or (self.tip and image_id == self.tip.art):
                 continue  # drawn where it is being poured
             if image_id in hidden:
@@ -3493,8 +3515,8 @@ class Bar:
         if self.here and self.app.runner and self.app.ai_state in ("connecting", "unreachable"):
             lines.append(app.t(f"ai.{self.app.ai_state}"))  # a cold start (T026)
         # An expression without a portrait is said in words.
-        if self.here and visit.expression not in ("neutral", *visit.guest.expressions):
-            lines.append(app.t(f"bar.mood.{visit.expression}", name=name))
+        if self.here and (face := self.face(now)) not in ("neutral", *visit.guest.expressions):
+            lines.append(app.t(f"bar.mood.{face}", name=name))
         notice = self.notice
         seconds, how = self.stirred if notice == "bar.stirred" else self.shaken
         if notice == "bar.blended":

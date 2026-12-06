@@ -123,7 +123,8 @@
           "singha_soda",
           "lime_wedge",
           "smirnoff",
-          "simply_orange"
+          "simply_orange",
+          "bundaberg_ginger_beer"
         ],
         "tools": [
           "shaker",
@@ -135,7 +136,8 @@
           "gimlet",
           "gin_fizz",
           "screwdriver",
-          "vodka_soda"
+          "vodka_soda",
+          "moscow_mule"
         ]
       },
       {
@@ -196,7 +198,6 @@
         "items": [
           "jack_daniels",
           "giffard_cassis",
-          "bundaberg_ginger_beer",
           "vita_coco",
           "drambuie",
           "lillet_blanc",
@@ -210,7 +211,6 @@
           "jack_and_coke",
           "kir_royale",
           "lillet_tonic",
-          "moscow_mule",
           "port_and_tonic",
           "rusty_nail",
           "scotch_and_coconut_water",

@@ -30,7 +30,10 @@
       "portrait_id": "character_test_patron_neutral",
       "expressions": {
         "pleased": "character_margot_pleased",
-        "disappointed": "character_margot_disappointed"
+        "disappointed": "character_margot_disappointed",
+        "concerned": "character_margot_concerned",
+        "thoughtful": "character_margot_listening",
+        "speaking": "character_margot_speaking"
       },
       "provenance": "Provisional authored guest (T012), rewritten as a present-day guest (D027, 2026-11-30) to match the user's patron art. Name, age and story are proposals for the user to review."
     }

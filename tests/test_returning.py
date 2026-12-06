@@ -33,16 +33,17 @@ def first(outcome=Outcome.PLEASED, recipe="bees_knees", facts=("margot_team_lead
 
 
 def test_guests_take_turns_and_a_returning_one_plays_the_next_script():
-    theo = VisitRecord("shift2-theo_park", 2, "theo_park", "daiquiri", Outcome.PLEASED)
+    theo = VisitRecord("shift1-theo_park", 1, "theo_park", "daiquiri", Outcome.PLEASED)
     met = [first(), theo]
-    assert [script_for_shift(CATALOGUE, s, met).visit_id for s in (1, 2, 3, 4)] == [
-        "margot_hale_first_visit",  # the same script again for shift 1 itself
-        "theo_park_first_visit",
-        "margot_hale_return",
-        "theo_park_return",
-    ]
-    again = [*met, VisitRecord("shift3-margot_hale", 3, "margot_hale", None, Outcome.NOT_SERVED)]
-    assert script_for_shift(CATALOGUE, 5, again).visit_id == "margot_hale_return"  # the last
+
+    def night(shift, visits):  # all three a night, in the balance's guest_order (T033)
+        return [script_for_shift(CATALOGUE, shift, visits, seat=i).visit_id for i in range(3)]
+
+    firsts = ["margot_hale_first_visit", "theo_park_first_visit", "finn_dune_first_visit"]
+    assert night(1, met) == firsts  # the same scripts again for night 1 itself
+    assert night(2, met) == ["margot_hale_return", "theo_park_return", "finn_dune_first_visit"]
+    again = [*met, VisitRecord("shift2-margot_hale", 2, "margot_hale", None, Outcome.NOT_SERVED)]
+    assert script_for_shift(CATALOGUE, 3, again).visit_id == "margot_hale_return"  # the last
 
 
 @pytest.mark.parametrize("lang", ["en", "ko"])
@@ -120,7 +121,7 @@ def test_after_a_reload_a_return_whose_reply_fails_keeps_to_the_saved_story(new_
     app = new_app
     app.new_game("en")
     app.finish_visit(first())
-    app.save_game(Session("en", shift=3))
+    app.save_game(Session("en", shift=4))  # Margot's turn again
     assert app.continue_game() is None  # as after a restart: all from the save
     app.runner = JobRunner(failing)
     try:

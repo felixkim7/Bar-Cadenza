@@ -393,6 +393,12 @@ class Balance(Record):
     tip_high: int = Field(ge=0, le=100)
     tip_poor_drink: int = Field(ge=0, le=100)
     restock_below: int = Field(ge=0, le=100)
+    # the night (T033, D053): the written guests' order of arrival (a guest not listed comes
+    # after, by the ID of their first visit), how many come a night (at most all of them),
+    # and how long after one leaves the next comes in (game time)
+    guest_order: tuple[ID, ...] = ()
+    guests_per_shift: int = Field(default=1, ge=1)
+    next_guest_ms: int = Field(default=0, ge=0)
     provenance: Text
 
     @model_validator(mode="after")

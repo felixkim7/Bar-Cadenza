@@ -68,7 +68,7 @@ from bar_cadenza.systems.progression import (
     visit_xp,
 )
 from bar_cadenza.systems.recipe_book import RecipeBook
-from bar_cadenza.systems.visit import Locked, Visit, script_for_shift
+from bar_cadenza.systems.visit import Locked, Visit, script_for, script_for_shift
 
 ROOT = resource_root()
 
@@ -103,11 +103,13 @@ def test_twenty_levels_in_three_bands_each_dearer_than_the_last(catalogue):
     assert [level_for(p, x) for x in (0, 59, 60, 5279, 5280, 10**6)] == [1, 1, 2, 19, 20, 20]
     first = p.levels[0]
     assert set(first.recipes) == {
-        *("daiquiri", "gimlet", "gin_fizz", "gin_rickey", "screwdriver", "vodka_soda")
+        *("daiquiri", "gimlet", "gin_fizz", "gin_rickey", "screwdriver", "vodka_soda"),
+        "moscow_mule",  # Finn's first order (D052, D053)
     }
     assert set(first.items) == {
         *("gordons", "bacardi_carta_blanca", "smirnoff", "simply_orange", "singha_soda"),
         *("house_lime_juice", "house_lemon_juice", "house_simple_syrup", "lime_wedge"),
+        "bundaberg_ginger_beer",  # for Finn's Moscow Mule (D052, D053)
     }
     assert first.tools == ("shaker", "crushed_ice")  # crushed ice from 1 (the user's request)
     unlocks = Unlocks(catalogue)  # everything has its level
@@ -218,7 +220,7 @@ def test_a_level_opening_an_item_opens_the_recipes_waiting_on_it(catalogue):
 
 def test_a_named_order_the_level_has_not_opened_is_asked_as_a_recommendation(catalogue):
     u = Unlocks(catalogue)
-    theo = script_for_shift(catalogue, 2).model_copy(update={"recipe_id": "negroni"})
+    theo = script_for_shift(catalogue, 1, seat=1).model_copy(update={"recipe_id": "negroni"})
     early = Visit(catalogue, theo, 2, "en", progress=Progress(u, 1))
     assert early.order.kind == "recommendation" and early.order.recipe_id is None
     assert early.recipe_id in early.available
@@ -231,7 +233,7 @@ def test_xp_is_earned_once_and_saved_and_a_new_level_brings_its_packs(new_app):
     app.cheat_level = None  # the level earned
     app.new_game("en")
     first = economy.packs_of(app.catalogue, Progress(app.unlocks, 1).items_open())
-    assert app.level == 1 and app.stock == first and len(first) == 9
+    assert app.level == 1 and app.stock == first and len(first) == 10
     app.finish_visit(visit(1, "offline"), DRINK)  # pleased, not judged: 40 + 10
     app.finish_visit(visit(1, "offline"), DRINK)  # the same visit again: nothing
     assert (app.xp, app.level) == (50, 1)
@@ -242,6 +244,7 @@ def test_xp_is_earned_once_and_saved_and_a_new_level_brings_its_packs(new_app):
     second = economy.packs_of(app.catalogue, Progress(app.unlocks, 2).items_open())
     assert app.stock == second  # a pack of each item level 2 opens, the rest untouched
     assert [r.xp for r in load_results(app.save_path)] == [50, 50]
+    app.save_game(Session("en", shift=3))  # those nights are over (T033)
     app.xp, app.stock = 0, {}
     assert app.continue_game() is None
     assert (app.xp, app.level) == (100, 2) and app.stock == second  # no pack twice
@@ -641,21 +644,21 @@ def met(*visits) -> list[VisitRecord]:
 
 
 def test_a_story_return_needs_acquaintance_and_a_casual_one_plays_until_then(catalogue):
-    def script(shift, visits, bands=None):
-        return script_for_shift(catalogue, shift, visits, bands).visit_id
+    def script(shift, visits, bands=None):  # the visits' guest's (T033: script_for)
+        return script_for(catalogue, visits[0].character_id, shift, visits, bands).visit_id
 
     let_down = met((1, "margot_hale", Outcome.POOR_FIT))  # 0 + a neutral talk 1: Stranger
-    assert script(3, let_down) == "margot_hale_casual"
-    assert script(3, let_down, {"shift1-margot_hale": "high"}) == "margot_hale_return"  # 0 + 2
+    assert script(4, let_down) == "margot_hale_casual"
+    assert script(4, let_down, {"shift1-margot_hale": "high"}) == "margot_hale_return"  # 0 + 2
     pleased = met((1, "margot_hale", Outcome.PLEASED))  # 1 + 1: Acquaintance
-    assert script(3, pleased) == "margot_hale_return"
-    assert script(3, pleased, {"shift1-margot_hale": "low"}) == "margot_hale_casual"  # 1 + 0
-    again = met((1, "margot_hale", Outcome.POOR_FIT), (3, "margot_hale", Outcome.PLEASED))
-    assert script(3, again) == "margot_hale_casual"  # this shift's own visit does not count
-    assert script(5, again) == "margot_hale_return"  # 1 + 2 since
+    assert script(4, pleased) == "margot_hale_return"
+    assert script(4, pleased, {"shift1-margot_hale": "low"}) == "margot_hale_casual"  # 1 + 0
+    again = met((1, "margot_hale", Outcome.POOR_FIT), (4, "margot_hale", Outcome.PLEASED))
+    assert script(4, again) == "margot_hale_casual"  # this shift's own visit does not count
+    assert script(7, again) == "margot_hale_return"  # 1 + 2 since
     theo = met((2, "theo_park", Outcome.UNFINISHED))  # -1 + 1
-    assert script(4, theo) == "theo_park_casual" and script(2, theo) == "theo_park_first_visit"
-    visit = Visit(catalogue, catalogue.visits["theo_park_casual"], 4, "en", earlier=theo)
+    assert script(5, theo) == "theo_park_casual" and script(2, theo) == "theo_park_first_visit"
+    visit = Visit(catalogue, catalogue.visits["theo_park_casual"], 5, "en", earlier=theo)
     assert visit.lines[0].text == catalogue.visits["theo_park_casual"].greeting.otherwise.en
     assert (visit.order.kind, visit.recipe_id) == ("named", "daiquiri")
     status, body = mock_backend(catalogue)(
@@ -692,13 +695,13 @@ def test_the_bond_picks_the_return_after_a_reload_and_the_journal_shows_it(new_a
     assert (stage_.stage_id, points, then) == ("stranger", 1, 2)
     t = app.t
     assert t("journal.stage", stage="Stranger", bond=1, next=2) == "Relationship: Stranger (1 / 2)"
-    app.save_game(Session("en", shift=3))
+    app.save_game(Session("en", shift=4))
     assert app.continue_game() is None
     app.go(Bar(app))
     assert app.scene.visit.script.visit_id == "margot_hale_casual"
-    app.finish_visit(*met((3, "margot_hale", Outcome.PLEASED)))
+    app.finish_visit(*met((4, "margot_hale", Outcome.PLEASED)))
     assert app.stage("margot_hale")[:2] == (catalogue_stage(app, "acquaintance"), 3)
-    app.save_game(Session("en", shift=5))
+    app.save_game(Session("en", shift=7))
     assert app.continue_game() is None
     app.go(Bar(app))
     assert app.scene.visit.script.visit_id == "margot_hale_return"
@@ -749,14 +752,14 @@ def test_the_stage_goes_to_the_model_with_how_to_talk_at_it(catalogue):
 def test_deeper_secrets_wait_for_regular_and_confidant(catalogue):
     def script(shift, visits, band="high"):
         bands = {v.encounter_id: band for v in visits}
-        return script_for_shift(catalogue, shift, visits, bands).visit_id
+        return script_for(catalogue, "margot_hale", shift, visits, bands).visit_id
 
-    good = [(n, "margot_hale", Outcome.PLEASED) for n in (1, 3, 5)]  # +3 a visit
-    assert script(3, met(*good[:1])) == "margot_hale_return"  # 3: Acquaintance
-    assert script(5, met(*good[:2])) == "margot_hale_regular"  # 6: Regular
-    assert script(7, met(*good)) == "margot_hale_confidant"  # 9: Confidant
-    assert script(7, met(*good), "neutral") == "margot_hale_regular"  # 6
-    assert script(5, met(*good[:2]), "neutral") == "margot_hale_return"  # 4
+    good = [(n, "margot_hale", Outcome.PLEASED) for n in (1, 4, 7)]  # +3 a visit
+    assert script(4, met(*good[:1])) == "margot_hale_return"  # 3: Acquaintance
+    assert script(7, met(*good[:2])) == "margot_hale_regular"  # 6: Regular
+    assert script(10, met(*good)) == "margot_hale_confidant"  # 9: Confidant
+    assert script(10, met(*good), "neutral") == "margot_hale_regular"  # 6
+    assert script(7, met(*good[:2]), "neutral") == "margot_hale_return"  # 4
 
     def secrets(vid, served=True):
         cid = catalogue.visits[vid].character_id
@@ -773,9 +776,9 @@ def test_deeper_secrets_wait_for_regular_and_confidant(catalogue):
 
 @pytest.mark.parametrize("lang", ["en", "ko"])
 def test_offline_the_regulars_return_tells_its_secret_in_its_turn(catalogue, lang):
-    earlier = met((2, "theo_park", Outcome.PLEASED), (4, "theo_park", Outcome.PLEASED))
+    earlier = met((2, "theo_park", Outcome.PLEASED), (5, "theo_park", Outcome.PLEASED))
     script = catalogue.visits["theo_park_regular"]
-    visit = Visit(catalogue, script, 6, lang, earlier=earlier, stage="regular")
+    visit = Visit(catalogue, script, 8, lang, earlier=earlier, stage="regular")
     assert visit.lines[0].text == getattr(script.greeting.pleased, lang)
     assert talk(visit) == getattr(script.before_serving[0], lang) and visit.facts == []
     assert talk(visit, 10 * 10**9) == getattr(script.before_serving[1], lang)
@@ -787,7 +790,7 @@ def test_the_bar_tells_the_visit_its_guests_stage(new_app):
     app.cheat_level = None
     app.new_game("en")
     app.finish_visit(*met((1, "margot_hale", Outcome.PLEASED)))  # 1 + 1: Acquaintance
-    app.save_game(Session("en", shift=3))
+    app.save_game(Session("en", shift=4))
     assert app.continue_game() is None
     app.go(Bar(app))
     assert (app.scene.visit.script.visit_id, app.scene.visit.stage) == (

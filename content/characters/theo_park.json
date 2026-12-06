@@ -30,7 +30,9 @@
       "portrait_id": "character_theo_neutral",
       "expressions": {
         "pleased": "character_theo_pleased",
-        "disappointed": "character_theo_disappointed"
+        "disappointed": "character_theo_disappointed",
+        "thoughtful": "character_theo_listening",
+        "speaking": "character_theo_speaking"
       },
       "provenance": "Provisional authored guest (T022, B021) for the short visit. Name, age, story and lines are proposals for the user to review. His portraits are the user's (D023, 2026-12-02)."
     }

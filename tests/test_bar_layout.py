@@ -168,7 +168,7 @@ def test_the_served_card_fits_every_recipe(new_app, lang):
                 recipe=recipe,
                 drink=drink,
                 order=order,
-                targets=targets(recipe, order),
+                targets=targets(recipe),
                 evaluation=evaluation,
             )
             lines = recipe_lines(app, visit)

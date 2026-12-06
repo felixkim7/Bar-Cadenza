@@ -17,6 +17,7 @@ from pydantic import Field, model_validator
 
 from bar_cadenza.domain.catalogue import (
     ID,
+    MAX_ASKED,
     Adjustment,
     Catalogue,
     Preferences,
@@ -265,9 +266,11 @@ class Order(Record):
             raise ValueError("a named order needs recipe_id and a recommendation has none")
         if self.adjustments and self.kind != "named":
             raise ValueError("only a named order has adjustments")
-        ids = [a.ingredient_id for a in self.adjustments]
-        if len(set(ids)) != len(ids):
-            raise ValueError("adjusts an ingredient twice")
+        keys = [a.key for a in self.adjustments]
+        if len(set(keys)) != len(keys):
+            raise ValueError("asks for the same change twice")
+        if len(keys) > MAX_ASKED:
+            raise ValueError(f"more than {MAX_ASKED} requests")
         return self
 
     def check(self, catalogue: Catalogue, available: Collection[str] | None = None) -> None:
@@ -279,7 +282,7 @@ class Order(Record):
                 problems.append(f"unknown recipe {self.recipe_id!r}")
             elif available is not None and self.recipe_id not in available:
                 problems.append(f"recipe {self.recipe_id!r} is not available")
-        mentioned = [a.ingredient_id for a in self.adjustments]
+        mentioned = [a.ingredient_id for a in self.adjustments if a.ingredient_id]
         mentioned += [*self.revealed.favorite_spirits, *self.revealed.avoid]
         problems += [
             f"unknown ingredient {i!r}" for i in mentioned if i not in catalogue.ingredients

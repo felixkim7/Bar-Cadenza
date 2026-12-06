@@ -51,6 +51,17 @@
           "ko": "자축하는 중이에요. 오늘 밤 제 요리가 메뉴에 올라갔거든요. 제 이름이 붙은 첫 메뉴예요."
         },
         {
+          "en": "Oh, and go easy on the sugar, please. I've been tasting caramel all night.",
+          "ko": "아, 설탕은 좀 적게 부탁해요. 오늘 밤 내내 캐러멜 맛만 봤거든요.",
+          "asks": [
+            {
+              "kind": "amount",
+              "way": "less",
+              "ingredient_id": "simple_syrup"
+            }
+          ]
+        },
+        {
           "en": "Short rib with a gochujang glaze. Chef said it was too much for the regulars. Then she finished the whole tasting plate.",
           "ko": "고추장 글레이즈를 바른 소갈비예요. 셰프님이 단골들한테는 너무 세다고 하시더니, 시식 접시를 혼자 다 비우셨어요.",
           "reveals": ["theo_cook", "theo_first_dish"]
@@ -101,7 +112,7 @@
         "en": "That's my bus. Thanks for the drink. Come try the short rib sometime.",
         "ko": "이제 버스 타러 가야겠어요. 잘 마셨어요. 언제 갈비 먹으러 한번 오세요."
       },
-      "provenance": "Provisional offline script (T022, B021): the short visit, a named order, his drink lasting 90 s of game time. For the user to review. Replies follow in order, whatever the player types; live dialogue comes with T024-T026."
+      "provenance": "Provisional offline script (T022, B021): the short visit, a named order, his drink lasting 90 s of game time. For the user to review. Replies follow in order, whatever the player types; live dialogue comes with T024-T026. T033B (D054): the line asking for less syrup is Claude's draft, for review."
     },
     {
       "visit_id": "theo_park_return",
@@ -125,6 +136,16 @@
         ]
       },
       "before_serving": [
+        {
+          "en": "Could I have it on the rocks tonight? It's a hundred degrees on the line.",
+          "ko": "오늘은 얼음 넣어서 온더록으로 주실 수 있어요? 주방 라인이 찜통이었거든요.",
+          "asks": [
+            {
+              "kind": "ice",
+              "way": "rocks"
+            }
+          ]
+        },
         {
           "en": "The short rib got its first review. A food blogger called the glaze \"reckless, in the best way.\"",
           "ko": "그 소갈비가 첫 리뷰를 받았어요. 푸드 블로거가 글레이즈를 두고 \"좋은 의미로 무모하다\"고 했어요.",
@@ -181,7 +202,7 @@
         "en": "That's my bus. Thanks again. The short rib's still on, come by.",
         "ko": "버스 시간이에요. 또 고마워요. 갈비 아직 메뉴에 있으니까 한번 들러요."
       },
-      "provenance": "Provisional return-visit script (T028), for the user to review: played from the guest's second visit on, and again once it is their last. The greeting follows how the last visit went; if its drink pleased the guest, they order it again by name. The short visit: his drink lasts 90 s; it tells the secret no first-visit line tells."
+      "provenance": "Provisional return-visit script (T028), for the user to review: played from the guest's second visit on, and again once it is their last. The greeting follows how the last visit went; if its drink pleased the guest, they order it again by name. The short visit: his drink lasts 90 s; it tells the secret no first-visit line tells. T033B (D054): the line asking for on the rocks is Claude's draft, for review."
     },
     {
       "visit_id": "theo_park_casual",
@@ -207,6 +228,17 @@
         {
           "en": "Brutal service tonight. Two birthday tables and a sous chef who thinks he's on television.",
           "ko": "오늘 영업 장난 아니었어요. 생일 테이블이 두 개에, 자기가 방송 나오는 줄 아는 수셰프까지요."
+        },
+        {
+          "en": "Could you put a splash of soda in it? I want it to last more than three sips.",
+          "ko": "탄산수 조금만 넣어 주실래요? 세 모금에 끝나지 않게요.",
+          "asks": [
+            {
+              "kind": "addition",
+              "way": "splash",
+              "ingredient_id": "soda_water"
+            }
+          ]
         },
         {
           "en": "I burned the same finger twice. Different pans. Some lessons take a while.",
@@ -258,7 +290,7 @@
         "en": "That's my bus. Thanks, see you next time.",
         "ko": "버스 왔네요. 고마워요, 다음에 또 봬요."
       },
-      "provenance": "Provisional casual return (T032 round 4, D052), Claude's draft for the user to review: played on a return while his bond is below Acquaintance (his story return needs it). Small talk only: no secret, no new fact. The greeting and the order follow the last visit, as in any return. The short visit: his drink lasts 90 s."
+      "provenance": "Provisional casual return (T032 round 4, D052), Claude's draft for the user to review: played on a return while his bond is below Acquaintance (his story return needs it). Small talk only: no secret, no new fact. The greeting and the order follow the last visit, as in any return. The short visit: his drink lasts 90 s. T033B (D054): the line asking for a splash of soda is Claude's draft, for review."
     },
     {
       "visit_id": "theo_park_regular",
@@ -368,6 +400,17 @@
       },
       "before_serving": [
         {
+          "en": "Extra lime, if you don't mind. I want it sharp tonight.",
+          "ko": "라임은 좀 더 넣어 주세요. 오늘은 확 시었으면 해서요.",
+          "asks": [
+            {
+              "kind": "amount",
+              "way": "more",
+              "ingredient_id": "lime_juice"
+            }
+          ]
+        },
+        {
           "en": "I did something. Either very brave or very stupid.",
           "ko": "제가 일을 하나 저질렀어요. 엄청 용감한 건지, 엄청 멍청한 건지 모르겠어요."
         },
@@ -428,7 +471,7 @@
         "en": "Wish me luck, chef. I'll tell you how it goes.",
         "ko": "행운을 빌어 줘요, 셰프. 어떻게 됐는지 말해 줄게요."
       },
-      "provenance": "Provisional return (T032, after round 4, D052), Claude's draft for the user to review: played from the guest's fourth visit once their bond reaches Confidant; it tells theo_invite, a private fact no earlier script tells, so the live AI may tell it only in this visit or later. He asks the bartender's advice; his drink lasts 2 minutes of game time."
+      "provenance": "Provisional return (T032, after round 4, D052), Claude's draft for the user to review: played from the guest's fourth visit once their bond reaches Confidant; it tells theo_invite, a private fact no earlier script tells, so the live AI may tell it only in this visit or later. He asks the bartender's advice; his drink lasts 2 minutes of game time. T033B (D054): the line asking for more lime is Claude's draft, for review."
     }
   ]
 }

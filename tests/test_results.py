@@ -192,7 +192,8 @@ def test_the_mock_judges_a_finished_visit_and_the_screen_shows_it(new_app, lang)
     t = app.t
     talk = [row for _, _, row in app.scene.talk_rows(TALK_PANEL.w)]
     mood = t("results.mood.neutral")
-    assert talk[0] == t("results.score", score=50, mood=mood)
+    margot = getattr(app.catalogue.characters["margot_hale"].name, lang)
+    assert talk[:2] == [margot, t("results.score", score=50, mood=mood)]  # by guest (T033)
     assert t("results.area.attention") in talk and t("results.area.respect") in talk
     assert ("모의 평가입니다." if lang == "ko" else "A mock assessment.") in talk
     assert any(row.startswith("  “It shows.") for row in talk)  # the line it rests on
@@ -225,7 +226,7 @@ def test_a_failed_judgement_says_why_and_retry_sends_the_very_same_request(new_a
     assert app.results[EID].rapport.score == 50 and sent[0] == sent[1]
     assert "no judgement for a visit (network)" in caplog.text  # the code only
     assert "dress" not in caplog.text and "no route" not in caplog.text
-    assert [a for a, _ in app.scene.buttons.items] == ["next", "menu"]  # no Retry now
+    assert [a for a, _ in app.scene.buttons.items] == ["page", "next", "menu"]  # no Retry now
 
 
 @pytest.mark.parametrize(
@@ -260,7 +261,7 @@ def test_leaving_while_it_is_judged_settles_it_and_a_later_answer_changes_nothin
     app.go(Results(app))
     app.frame([], 0)
     talk = [r for _, _, r in app.scene.talk_rows(2000)]
-    assert talk[0] == app.t("results.judging") and app.t("results.leave_hint") in talk
+    assert talk[1] == app.t("results.judging") and app.t("results.leave_hint") in talk
     click(app, "next")
     assert isinstance(app.scene, PreShift) and app.session.shift == 2
     settled = app.results[EID]
@@ -335,6 +336,7 @@ def test_the_screen_fits_its_panels_and_scrolls_a_long_judgement(new_app, lang):
     full = RapportReply(**{n: judged(3, index=4, note=long[:120]) for n in names})
     app.results[EID] = Result(EID, DRINK, assess(full, app.catalogue.balance))
     app.go(Results(app))
+    app.scene.page = "details"  # the panels (T033: the night's summary comes first)
     screen = app.screen
     app.frame([], 0)
     for panel, rows in (

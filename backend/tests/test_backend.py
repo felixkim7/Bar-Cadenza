@@ -469,7 +469,24 @@ def test_the_reply_schema_allows_only_this_turns_choices(catalogue):
     assert fields["order_proposal"] == {"type": "null"} and "order" not in fields["intent"]["enum"]
     assert fields["new_revelations"]["maxItems"] == 0
     reply = DialogueReply(utterance="Hi.", expression_id="neutral", intent="chat")
-    assert set(reply.model_dump()) == set(fields)  # the schema and the contract agree
+    assert set(reply.model_dump()) == {*fields, "requests"}  # the schema and the contract agree
+    assert "requests" not in fields  # nothing offered (Margot's is a recommendation): no field
+    theo = catalogue.visits["theo_park_first_visit"]  # a named Daiquiri (T033B)
+    visit = Visit(catalogue, theo, 2, "en")
+    visit.say("Congratulations!", 0, scripted=False)
+    asking = assemble(build_request(visit, 1, uuid.uuid4().hex), catalogue)
+    named = reply_schema(asking)["properties"]  # he named his Daiquiri: no proposal to make
+    assert named["intent"]["enum"] == ["chat", "finish_visit"]
+    assert named["order_proposal"] == {"type": "null"}
+    asks = reply_schema(asking)["properties"]["requests"]
+    assert asks["maxItems"] == 1 and len(asks["items"]["anyOf"]) == len(asking.ask_options)
+    first = asking.ask_options[0].request  # each option exactly: its kind, way and IDs
+    assert asks["items"]["anyOf"][0]["properties"] == {
+        "kind": {"type": "string", "enum": [first.kind]},
+        "way": {"type": "string", "enum": [first.way]},
+        "ingredient_id": {"type": "string", "enum": [first.ingredient_id]},
+        "volume_ul": {"type": "null"},
+    }
 
 
 def test_the_generator_sends_the_versioned_instructions(catalogue):
@@ -730,8 +747,42 @@ def test_live_return_visit_in_korean_and_english(catalogue):
         request = return_request(catalogue, lang)
         answer = post(api, request)
         assert answer.status_code == 200, answer.json()
-        assert answer.json()["prompt_version"] == "customer_dialogue_v3"
+        assert answer.json()["prompt_version"] == "customer_dialogue_v4"
         print(lang, accept((200, answer.content), request, catalogue).model_dump_json())
+
+
+@paid
+def test_live_guest_requests_stay_in_what_was_offered(catalogue):
+    """T033B: Theo's Daiquiri and Finn's Moscow Mule, the bartender inviting a change, in
+    both languages; every reply passes both sides' checks, a request only from the offer."""
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_BUDGET_USD="0.3")
+    env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
+    api = TestClient(create_app(env))
+    said = {
+        "en": (
+            "Evening! What can I get you?",
+            "Anything you'd like different tonight? I can tweak it.",
+        ),
+        "ko": (
+            "어서 오세요! 뭘로 드릴까요?",
+            "오늘은 뭐 바꿔 드릴 것 있어요? 입맛대로 맞춰 드릴게요.",
+        ),
+    }
+    asked = 0
+    for script in ("theo_park_first_visit", "finn_dune_first_visit"):
+        for lang, lines in said.items():
+            visit = Visit(catalogue, catalogue.visits[script], 1, lang)
+            for i, text in enumerate(lines):
+                revision = visit.say(text, i * 10**9, scripted=False)
+                request = build_request(visit, i * 10**9, uuid.uuid4().hex)
+                answer = post(api, request)
+                assert answer.status_code == 200, answer.json()
+                reply = accept((200, answer.content), request, catalogue)  # the game's checks
+                visit.answer(revision, i * 10**9 + 1, reply)
+                asked += len(reply.requests)
+                print(script, lang, reply.utterance, [a.model_dump() for a in reply.requests])
+            print(script, lang, "kept:", [a.model_dump() for a in visit.order.adjustments])
+    print("requests made:", asked)
 
 
 # --- rapport (T029) ---

@@ -143,8 +143,11 @@ def test_a_korean_save_rejects_a_reply_without_korean(catalogue):
 
 
 def test_the_reply_contract_has_no_field_for_rewards():
-    fields = set(DialogueReply.model_fields)
-    assert fields == {"utterance", "expression_id", "intent", "order_proposal", "new_revelations"}
+    fields = set(DialogueReply.model_fields)  # requests (T033B): changes to the drink only
+    assert fields == {
+        *("utterance", "expression_id", "intent", "order_proposal", "new_revelations"),
+        "requests",
+    }
 
 
 # --- the request boundary ---

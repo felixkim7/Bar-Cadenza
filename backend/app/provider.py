@@ -77,7 +77,9 @@ class ProviderError(RuntimeError):
 def reply_schema(context: DialogueContext) -> dict:
     """The reply's JSON schema for this turn (strict mode: every field required, no others;
     `null` for no proposal)."""
-    recipes = [c.recipe_id for c in context.candidate_recipes]
+    # a guest who named their drink proposes none (T033B: the model said "order" with no
+    # proposal for Finn's named Mule, a reply the contract refuses)
+    recipes = [c.recipe_id for c in context.candidate_recipes] if context.order is None else []
     untold = [f.fact_id for f in context.facts if not f.told]
     proposal = {
         "type": "object",
@@ -99,10 +101,30 @@ def reply_schema(context: DialogueContext) -> dict:
             "maxItems": MAX_REVELATIONS if untold else 0,
         },
     }
+    if context.ask_options:  # the guest may ask a change to their drink (T033B): one a turn
+        fields["requests"] = {
+            "type": "array",
+            "items": {"anyOf": [_exactly(o.request.model_dump()) for o in context.ask_options]},
+            "maxItems": 1,
+        }
     return {
         "type": "object",
         "properties": fields,
         "required": list(fields),
+        "additionalProperties": False,
+    }
+
+
+def _exactly(values: dict) -> dict:
+    """A strict schema for one object with exactly these values (None as null)."""
+    props = {
+        k: {"type": "null"} if v is None else {"type": "string", "enum": [v]}
+        for k, v in values.items()
+    }
+    return {
+        "type": "object",
+        "properties": props,
+        "required": list(props),
         "additionalProperties": False,
     }
 

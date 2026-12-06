@@ -10,7 +10,9 @@ backend. No pygame, no provider SDK, no network.
 - `DialogueContext`: what the backend gives the model (ai/server.py `assemble`). Only facts the
   guest may tell now are in it.
 - `DialogueReply`: what the model may return; `check_reply` runs on both sides. A score, XP or
-  money has no field to travel in.
+  money has no field to travel in. Since T033B (D054) it may carry the guest's `requests` about
+  their named drink, only from the `ask_options` offered in code, and only to a game that says
+  it takes them (`can_ask`): the released package never receives the field (D043).
 - `DialogueResponse` / `ErrorResponse`: the answer on the wire.
 """
 
@@ -21,7 +23,16 @@ from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError, model_validator
 
-from bar_cadenza.domain.catalogue import ID, Expression, Flavor, Preferences, Record, Text
+from bar_cadenza.domain.catalogue import (
+    ID,
+    MAX_ASKED,
+    Adjustment,
+    Expression,
+    Flavor,
+    Preferences,
+    Record,
+    Text,
+)
 from bar_cadenza.domain.encounter import Outcome, Phase
 from bar_cadenza.domain.session import Language
 
@@ -34,6 +45,7 @@ MAX_MEMORY = 200  # characters of one
 MAX_LISTED = 2_000  # recipe or fact IDs in one request
 MAX_UTTERANCE = 600  # characters in one reply
 MAX_REVELATIONS = 2  # facts one reply may tell
+MAX_OPTIONS = 80  # requests offered to the model about one drink (T033B)
 HANGUL = re.compile(r"[가-힣ㄱ-ㆎ]")  # syllables and compatibility letters
 Hex32 = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]  # uuid4().hex: request and save IDs
 
@@ -107,6 +119,10 @@ class DialogueRequest(Record):
     drink: DrinkSnapshot
     phase: Phase
     bartender_busy: bool = False  # hands busy pouring, shaking or stirring
+    # T033B (D054): the game takes the guest's requests about their named drink (an older
+    # game does not, and is never sent any); those made so far this visit
+    can_ask: bool = False
+    asked: tuple[Adjustment, ...] = Field(default=(), max_length=MAX_ASKED)
 
 
 # --- the backend to the model ---
@@ -135,6 +151,15 @@ class Candidate(Record):
     flavors: tuple[Flavor, ...]
 
 
+class AskOption(Record):
+    """A change the guest may ask of their named drink (T033B), offered in code
+    (systems/requests.py `offered`): the `request` as the reply carries it, and the name of its
+    ingredient or garnish in the context's language."""
+
+    request: Adjustment
+    name: str | None = None
+
+
 class Relationship(Record):
     """How well the guest knows the bartender now (T032): the stage and how to talk at it."""
 
@@ -161,6 +186,10 @@ class DialogueContext(Record):
     allowed_expression_ids: tuple[Expression, ...]
     phase: Phase
     bartender_busy: bool
+    # T033B: what the guest may still ask of their named drink (none: nothing to ask, or a
+    # game that does not take requests) and what they asked already
+    ask_options: tuple[AskOption, ...] = Field(default=(), max_length=MAX_OPTIONS)
+    asked: tuple[Adjustment, ...] = ()
 
 
 # --- what may come back ---
@@ -174,6 +203,7 @@ class DialogueReply(Record):
     intent: Literal["chat", "order", "finish_visit"]
     order_proposal: OrderProposal | None = None
     new_revelations: tuple[ID, ...] = Field(default=(), max_length=MAX_REVELATIONS)
+    requests: tuple[Adjustment, ...] = Field(default=(), max_length=MAX_ASKED)  # T033B
 
     @model_validator(mode="after")
     def _shape(self) -> "DialogueReply":
@@ -205,10 +235,15 @@ class ErrorResponse(Record):
 
 
 def check_reply(
-    reply: DialogueReply, language: Language, recipes: Collection[str], facts: Mapping[str, bool]
+    reply: DialogueReply,
+    language: Language,
+    recipes: Collection[str],
+    facts: Mapping[str, bool],
+    options: Collection[Adjustment] = (),
 ) -> None:
-    """Raise INVALID_RESPONSE unless `reply` is in `language`, proposes only one of `recipes`
-    and tells only `facts` (fact ID -> already told) not told yet."""
+    """Raise INVALID_RESPONSE unless `reply` is in `language`, proposes only one of `recipes`,
+    tells only `facts` (fact ID -> already told) not told yet, and asks only what `options`
+    offer (T033B), each once."""
 
     def bad(detail: str) -> AIError:
         return AIError(ErrorCode.INVALID_RESPONSE, detail)
@@ -222,6 +257,12 @@ def check_reply(
             raise bad(f"fact {fact_id!r} is not one the guest may tell")
         if facts[fact_id]:
             raise bad(f"fact {fact_id!r} is already told")
+    keys = [a.key for a in reply.requests]
+    if len(set(keys)) != len(keys):
+        raise bad("asks for the same change twice")
+    for ask in reply.requests:
+        if ask not in options:
+            raise bad(f"request {ask.kind} {ask.way} {ask.ingredient_id} is not offered")
 
 
 def parse[R: Record](model: type[R], raw: str | bytes, code: ErrorCode) -> R:

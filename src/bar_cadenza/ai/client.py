@@ -76,6 +76,7 @@ from bar_cadenza.ai.rapport import (
     check_rapport,
     mock_rapports,
 )
+from bar_cadenza.ai.server import ask_options
 from bar_cadenza.domain.catalogue import Catalogue
 from bar_cadenza.domain.encounter import VisitRecord
 from bar_cadenza.domain.memory import MemoryItem, line_id, remember
@@ -164,6 +165,8 @@ def build_request(
         ),
         phase=visit.encounter.phase,
         bartender_busy=visit.busy,
+        can_ask=True,  # this game takes the guest's requests (T033B)
+        asked=visit.order.adjustments,
     )
 
 
@@ -178,14 +181,15 @@ def accept(
 ) -> DialogueReply:
     """The reply in `answer`, if it answers `request` and keeps to the contract; else AIError
     with the backend's code, or INVALID_RESPONSE. Checked again here: a recipe must be one the
-    bartender can make, a fact the guest's and not told yet."""
+    bartender can make, a fact the guest's and not told yet, a request one offered (T033B)."""
     response = parse(DialogueResponse, _body(answer), ErrorCode.INVALID_RESPONSE)
     for name in ECHOED:
         if getattr(response, name) != getattr(request, name):
             raise AIError(ErrorCode.INVALID_RESPONSE, f"{name} does not match the request")
     told = set(request.told_facts)
     facts = {f: f in told for f in catalogue.characters[request.character_id].facts}
-    check_reply(response.reply, request.language, request.available_recipe_ids, facts)
+    offered = [o.request for o in ask_options(catalogue, request)]
+    check_reply(response.reply, request.language, request.available_recipe_ids, facts, offered)
     return response.reply
 
 

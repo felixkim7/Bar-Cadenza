@@ -21,6 +21,7 @@ from typing import Literal, get_args
 
 from bar_cadenza.ai.dialogue import (
     AIError,
+    AskOption,
     Candidate,
     DialogueContext,
     DialogueReply,
@@ -37,10 +38,10 @@ from bar_cadenza.ai.dialogue import (
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Catalogue, Expression, Fact, Preferences, RecipeDefinition
 from bar_cadenza.domain.session import Language
-from bar_cadenza.systems import progression
+from bar_cadenza.systems import progression, requests
 from bar_cadenza.systems.recipe_book import fold
 
-PROMPT_VERSION = "customer_dialogue_v3"  # prompts/<version>.txt; a change is a new version
+PROMPT_VERSION = "customer_dialogue_v4"  # prompts/<version>.txt; a change is a new version
 MAX_BODY = 64 * 1024  # bytes of one request
 MAX_FACTS = 4  # character records per turn (handoff section 5; tune with fixtures)
 MAX_CANDIDATES = 3  # recipe candidates per turn
@@ -189,6 +190,11 @@ def assemble(
         problems.append(f"unknown stage {request.stage!r}")
     elif stage and script and progression.needs(p, script.stage) > stage.bond:
         problems.append(f"visit {request.visit_id!r} needs more than stage {stage.stage_id!r}")
+    order_recipe = catalogue.recipes.get(request.order_recipe_id or "")
+    if request.asked and order_recipe is None:  # requests change a named order (T033B)
+        problems.append("requests without a named order")
+    elif request.asked:
+        problems += requests.problems(catalogue, order_recipe, request.asked)
     if problems:
         raise AIError(ErrorCode.INVALID_CONTEXT, "; ".join(problems))
 
@@ -246,6 +252,28 @@ def assemble(
         allowed_expression_ids=get_args(Expression),
         phase=request.phase,
         bartender_busy=request.bartender_busy,
+        ask_options=ask_options(catalogue, request),
+        asked=request.asked,
+    )
+
+
+def ask_options(catalogue: Catalogue, request: DialogueRequest) -> tuple[AskOption, ...]:
+    """What the guest may still ask of their named drink (T033B): only for a game that takes
+    requests, a named order and a drink not served yet; each with its ingredient's name in
+    the request's language."""
+    recipe = catalogue.recipes.get(request.order_recipe_id or "")
+    if not request.can_ask or recipe is None or request.drink.stage == "served":
+        return ()
+    found = requests.offered(catalogue, recipe, request.available_recipe_ids, request.asked)
+    lang = request.language
+    return tuple(
+        AskOption(
+            request=a,
+            name=getattr(catalogue.ingredients[a.ingredient_id].name, lang)
+            if a.ingredient_id
+            else None,
+        )
+        for a in found
     )
 
 
@@ -261,7 +289,8 @@ def parse_reply(raw: str | bytes, context: DialogueContext) -> DialogueReply:
     reply = parse(DialogueReply, raw, ErrorCode.INVALID_RESPONSE)
     told = {f.fact_id: f.told for f in context.facts}
     candidates = {c.recipe_id for c in context.candidate_recipes}
-    check_reply(reply, context.language, candidates, told)
+    offered = [o.request for o in context.ask_options]
+    check_reply(reply, context.language, candidates, told, offered)
     return reply
 
 
@@ -306,4 +335,6 @@ def handle(
         mode=mode,
         reply=reply,
     )
-    return 200, response.model_dump_json().encode()
+    # A game that does not take requests (the released package, D043) never gets the field.
+    hidden = None if request.can_ask else {"reply": {"requests"}}
+    return 200, response.model_dump_json(exclude=hidden).encode()

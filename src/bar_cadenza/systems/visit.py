@@ -66,6 +66,8 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 
 from bar_cadenza.ai.dialogue import DialogueReply
 from bar_cadenza.domain.catalogue import (
+    MAX_ASKED,
+    Adjustment,
     Catalogue,
     Localized,
     RecipeDefinition,
@@ -114,6 +116,7 @@ DROPPED_IN = ("shaker", "mixing_glass", "blender", "glass")  # garnish pieces go
 RIMS = ("tajin_rim", "sugar_rim", "salt_rim")  # coatings: only on the glass's rim (T017C)
 PICKS = ("ball", "ring")  # the cocktail picks (T017C)
 ON_A_PICK = 3  # garnishes skewered on one pick, at most
+GARNISH_PIECES = 3  # pieces of one garnish on a glass, at most (D054: an extra lime wedge)
 SIPS = 8  # the served glass empties a sip at a time (T022)
 # The guest looks to be speaking a line for this long, by its length (T033).
 # ponytail: one rate for ko and en; tune by language after playtests if it reads wrong.
@@ -242,6 +245,8 @@ class Visit:
             revealed=script.revealed,
             adjustments=script.adjustments if recipe_id == script.recipe_id else (),
         )
+        # what the guest asks as they talk is for the drink their script names (T033B)
+        self._asks = self.order.kind == "named" and recipe_id == script.recipe_id
         self.order.check(catalogue, self.available)
         self.recipe_id = recipe_id or self.available[0]
         self.lines: list[Line] = []
@@ -354,8 +359,9 @@ class Visit:
 
     @property
     def targets(self) -> dict[str, int]:
-        """µl per ingredient for the chosen recipe, as the guest asked for it (T019)."""
-        return targets(self.recipe, self.order)
+        """µl per ingredient for the chosen recipe: the house recipe's, never what the guest
+        asked for (D054: the player has to catch it in the conversation)."""
+        return targets(self.recipe)
 
     def can_pour_into(self, vessel: str, now_ns: int) -> bool:
         """The shaker takes a pour, a tipped jigger or ice only while it is open (D029); the
@@ -506,6 +512,7 @@ class Visit:
             if proposal and self.order.kind == "recommendation" and self.drink is None:
                 self.choose_recipe(proposal.recipe_id)  # on the card; scored as a recommendation
             self._speak(reply.utterance, reply.new_revelations, now_ns, mood=reply.expression_id)
+            self._ask(reply.requests, live=True)  # checked on both sides already (T033B)
         return True
 
     def face(self, now_ns: int, typing: bool = False) -> str:
@@ -815,12 +822,12 @@ class Visit:
         return True
 
     def add_garnish(self, vessel: str, now_ns: int) -> bool:
-        """Put the garnish in hand on the glass, recorded as it goes on; False if that
-        garnish is on it already (still in hand)."""
+        """Put the garnish in hand on the glass, recorded as it goes on; False if
+        GARNISH_PIECES of it are on it already (still in hand)."""
         self._check_open()
         if self.garnish is None or vessel != "glass" or self.glass_id is None:
             raise InvalidTransition("no garnish in hand, or no glass for it")
-        if self.drink and self.garnish in self.drink.garnishes:
+        if self.drink and self.drink.garnishes.count(self.garnish) >= GARNISH_PIECES:
             return False
         self._in_stock(self.garnish)
         if self.drink is None:  # a garnish first: the drink is started
@@ -1256,6 +1263,30 @@ class Visit:
             private = {f.fact_id for f in self.guest.private_facts}
             mood = "concerned" if private.intersection(reveals) else "neutral"
         self._speak(getattr(line, self.language), reveals, now_ns, wait, mood)
+        self._ask(getattr(line, "asks", ()))
+
+    def _ask(self, asks, live: bool = False) -> None:
+        """The changes the guest asks for as they say them (T033B), kept on their named order
+        unless the drink has been served, at most MAX_ASKED: a script's for the recipe their
+        script names; the AI's (`live`) for any, if the bar can follow them now. Never shown
+        before the drink is judged (D054)."""
+        if not asks or self.served or self.order.kind != "named" or not (live or self._asks):
+            return
+        have = {a.key for a in self.order.adjustments}
+        new = [a for a in asks if a.key not in have and (not live or self._can_follow(a))]
+        new = new[: max(MAX_ASKED - len(have), 0)]
+        self.order = self.order.model_copy(update={"adjustments": (*self.order.adjustments, *new)})
+
+    def _can_follow(self, ask: Adjustment) -> bool:
+        """Whether a garnish or an addition asked for is open and in stock (an amount, a
+        method or the ice always can be: the backend offers only methods it can make)."""
+        if ask.ingredient_id is None or ask.kind == "amount":
+            return True
+        items = self.catalogue.items_of.get(ask.ingredient_id, [ask.ingredient_id])
+        if self.stock is None:
+            return self.progress is None or any(self.progress.item(i) for i in items)
+        left = self._lefts()
+        return any(left(i) > 0 for i in items)
 
     def _speak(
         self, text: str, reveals, now_ns: int | None = None, wait=True, mood: str = "neutral"

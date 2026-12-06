@@ -5,6 +5,9 @@ Confirmed: conversation contributes alongside preparation. Baseline: separate cr
 ## Deterministic drink evaluation
 Craft uses recorded quantities and preparation events against the selected house recipe, including explicit requested adjustments. Normalize unit conversion, compare with configurable tolerances, and explain consequential errors. A recipe calling for less sweetness must not be penalized for deviating from the unadjusted syrup target. Recommendation mode accepts multiple suitable recipes.
 
+
+Guest requests (T033B, D054, B035): each is judged once. Made as asked, nothing is lost; made the house way (ignored), a fit finding of 25; made some third way, craft's usual finding against what was asked (an amount's at most 30). A vague more is 50% to 100% more, a vague less 25% to 50% less, a splash 15 to 30 ml, a dash 1 to 2 ml, all provisional (O009). What was asked is never shown before the drink is judged: the player has to catch it in the conversation.
+
 Preference fit uses only actionable information revealed to the player: dislikes, strengths, desired flavors, restrictions. Private character preferences may affect natural dialogue, but cannot create an unexplained deduction for information the player had no opportunity to learn. Clearly prohibited ingredients receive explicit feedback; no real-world clinical claims from the simulation.
 
 Timing/intensity/dilution are gameplay approximations. Define and calibrate tolerances; do not claim physically exact taste simulation. Frame-rate independence is required.

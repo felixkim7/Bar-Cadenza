@@ -2,7 +2,9 @@
 as asked scores as made by the book; made the house way is one fit finding (25); made some
 third way is craft's usual finding against what was asked (at most 30 for an amount); requests
 that do not fit the recipe are refused, and so are a script's at startup. Round 2: a script's
-line asks as it is said, never shown before the drink is judged; up to 3 pieces of a garnish."""
+line asks as it is said, never shown before the drink is judged; up to 3 pieces of a garnish.
+Round 3: live (and mock) requests, offered in code, checked on both sides, followed by the bar
+only when it can, and never sent to a game that does not take them (the released package)."""
 
 import dataclasses
 import json
@@ -15,6 +17,10 @@ from test_evaluation import made
 from test_results import click
 from test_visit import pour, send, shake, talk
 
+from bar_cadenza.ai.client import accept, build_request
+from bar_cadenza.ai.dialogue import AIError, DialogueReply
+from bar_cadenza.ai.mock import mock_backend
+from bar_cadenza.ai.server import assemble, parse_reply
 from bar_cadenza.app.main import StartupError, load_catalogue
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Adjustment
@@ -23,7 +29,7 @@ from bar_cadenza.domain.encounter import Order, Outcome
 from bar_cadenza.scenes.shell import Bar, Results, finding_text, recipe_lines
 from bar_cadenza.systems.evaluation import evaluate
 from bar_cadenza.systems.progression import Progress, Unlocks
-from bar_cadenza.systems.requests import problems
+from bar_cadenza.systems.requests import offered, problems
 from bar_cadenza.systems.visit import GARNISH_PIECES, Visit
 
 ROOT = resource_root()
@@ -415,3 +421,123 @@ def test_at_the_bar_the_request_is_in_the_talk_only_and_judged_on_the_results(ne
     assert isinstance(app.scene, Results)
     click(app, "page")  # Details
     assert ignored in [row.split("	")[0] for _, _, row in app.scene.drink_rows(2000)]
+
+
+# --- round 3: live and mock ---
+SAVE = "a" * 32
+LESS = Adjustment(way="less", ingredient_id="simple_syrup")
+
+
+def test_the_offer_fits_the_drink_and_what_was_asked(catalogue):
+    daiquiri = catalogue.recipes["daiquiri"]
+    level1 = [r for r in catalogue.recipes if Progress(Unlocks(catalogue), 1).recipe(r)]
+    offer = offered(catalogue, daiquiri, level1)
+    assert LESS in offer and Adjustment(kind="ice", way="rocks") in offer
+    assert Adjustment(kind="method", way="shake") not in offer  # made so already
+    assert Adjustment(kind="ice", way="up") not in offer  # served so already
+    assert Adjustment(kind="method", way="stir") not in offer  # no mixing glass at level 1
+    assert Adjustment(kind="addition", way="splash", ingredient_id="soda_water") in offer
+    assert not [a for a in offer if a.ingredient_id == "tonic_water"]  # not open at level 1
+    asked = [LESS, Adjustment(kind="ice", way="rocks")]
+    assert LESS not in offered(catalogue, daiquiri, level1, asked)  # asked already
+    asked.append(Adjustment(kind="addition", way="splash", ingredient_id="soda_water"))
+    assert offered(catalogue, daiquiri, level1, asked) == []  # 3 asked: nothing more
+
+
+def theo_live(catalogue) -> Visit:
+    return Visit(catalogue, catalogue.visits["theo_park_first_visit"], 1, "en")
+
+
+def mock_turn(catalogue, v: Visit, said: str, now: int, can_ask: bool = True):
+    """The player says `said`; the request goes through the mock backend and back. Returns
+    the answer's JSON body (the reply is applied to the visit)."""
+    revision = v.say(said, now, scripted=False)
+    request = build_request(v, now, SAVE)
+    if not can_ask:  # as the released package sends it
+        request = request.model_copy(update={"can_ask": False, "asked": ()})
+    answer = mock_backend(catalogue)(request.model_dump_json().encode())
+    v.answer(revision, now + S, accept(answer, request, catalogue))
+    return json.loads(answer[1])
+
+
+def test_live_the_guests_request_reaches_a_game_that_takes_it(catalogue):
+    v = theo_live(catalogue)
+    first = mock_turn(catalogue, v, "Congratulations!", 0)
+    assert first["reply"]["requests"] == [] and v.order.adjustments == ()
+    second = mock_turn(catalogue, v, "What's the dish?", 2 * S)
+    assert second["reply"]["utterance"] == SUGAR
+    assert second["reply"]["requests"] == [LESS.model_dump()]
+    assert v.order.adjustments == (LESS,)
+    request = build_request(v, 3 * S, SAVE)
+    assert request.can_ask and request.asked == (LESS,)
+    assert LESS not in [o.request for o in assemble(request, catalogue).ask_options]
+
+
+def test_the_released_package_never_receives_the_field(catalogue):
+    v = theo_live(catalogue)
+    for said, now in (("Congratulations!", 0), ("What's the dish?", 2 * S)):
+        body = mock_turn(catalogue, v, said, now, can_ask=False)
+        assert "requests" not in body["reply"]  # its strict parsing would refuse the field
+    assert body["reply"]["utterance"] == SUGAR and v.order.adjustments == ()
+
+
+def test_a_request_not_offered_is_refused_on_both_sides(catalogue):
+    v = theo_live(catalogue)
+    v.say("Hi", 0, scripted=False)
+    request = build_request(v, 0, SAVE)
+    context = assemble(request, catalogue)
+    gin = Adjustment(way="more", ingredient_id="gin")  # not in a Daiquiri
+    bad = DialogueReply(
+        utterance="More gin!", expression_id="neutral", intent="chat", requests=(gin,)
+    )
+    with pytest.raises(AIError, match="is not offered"):
+        parse_reply(bad.model_dump_json(), context)  # the backend's check
+    response = {
+        **{k: getattr(request, k) for k in ("request_id", "save_id", "branch_id", "encounter_id")},
+        "base_revision": request.base_revision,
+        "content_version": request.content_version,
+        "prompt_version": "customer_dialogue_v4",
+        "mode": "live",
+        "reply": bad.model_dump(),
+    }
+    with pytest.raises(AIError, match="is not offered"):  # the game's, again
+        accept((200, json.dumps(response).encode()), request, catalogue)
+    old = assemble(request.model_copy(update={"can_ask": False}), catalogue)
+    asking = bad.model_copy(update={"requests": (LESS,)})
+    with pytest.raises(AIError, match="is not offered"):  # a game that does not take them
+        parse_reply(asking.model_dump_json(), old)
+    with pytest.raises(AIError, match="requests without a named order"):
+        assemble(request.model_copy(update={"order_recipe_id": None, "asked": (LESS,)}), catalogue)
+    with pytest.raises(AIError, match="'gin' is not in 'daiquiri'"):
+        assemble(request.model_copy(update={"asked": (gin,)}), catalogue)
+
+
+def test_the_bar_follows_a_live_request_only_when_it_can(catalogue):
+    soda = Adjustment(kind="addition", way="splash", ingredient_id="soda_water")
+    rocks, lime = (
+        Adjustment(kind="ice", way="rocks"),
+        Adjustment(way="more", ingredient_id="lime_juice"),
+    )
+
+    def asked(stock, *replies):
+        v = Visit(catalogue, catalogue.visits["theo_park_first_visit"], 1, "en", stock=stock)
+        for i, asks in enumerate(replies):
+            revision = v.say("Hi", i * 2 * S, scripted=False)
+            reply = DialogueReply(
+                utterance="Hm.", expression_id="neutral", intent="chat", requests=asks
+            )
+            v.answer(revision, i * 2 * S + S, reply)
+        return v.order.adjustments
+
+    stocked = {item: 10**9 for item in catalogue.items}
+    assert asked(stocked, (soda,)) == (soda,)
+    out = {**stocked, **dict.fromkeys(catalogue.items_of["soda_water"], 0)}
+    assert asked(out, (soda,)) == ()  # none left: the guest's wish cannot be followed
+    assert asked(stocked, (LESS, soda), (rocks, lime)) == (LESS, soda, rocks)  # at most 3
+    with pytest.raises(ValidationError):  # nor can one reply carry more
+        DialogueReply(
+            utterance="Hm.",
+            expression_id="neutral",
+            intent="chat",
+            requests=(LESS, soda, rocks, lime),
+        )

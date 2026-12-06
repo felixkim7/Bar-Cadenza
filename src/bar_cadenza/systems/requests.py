@@ -18,7 +18,7 @@ tolerance. What the guest asked is never shown before the drink is judged (D054)
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from bar_cadenza.domain.catalogue import (
@@ -91,6 +91,44 @@ def problems(
         elif a.kind == "garnish" and a.way == "another" and iid == recipe.garnish_id:
             found.append(f"{what}: {iid!r} is its garnish already")
     return found
+
+
+def offered(
+    catalogue: Catalogue,
+    recipe: RecipeDefinition,
+    available: Collection[str],
+    asked: Sequence[Adjustment] = (),
+) -> list[Adjustment]:
+    """The requests a guest may still make of `recipe` in live dialogue (T033B), offered in
+    code to the model and checked on both sides: more, less or none of one of its
+    ingredients, another method, the other ice, its garnish left off or doubled, another
+    garnish, or a small addition. A method, a garnish or an addition comes only from the
+    `available` recipes (open and in stock: their tools and items are there to use); each
+    must fit the recipe and what was `asked` already, at most MAX_ASKED in all."""
+    makeable = [catalogue.recipes[r] for r in available if r in catalogue.recipes]
+    used = {i.ingredient_id for r in makeable for i in r.ingredients}
+    used |= {r.garnish_id for r in makeable if r.garnish_id}
+    kinds = {iid: catalogue.ingredients[iid].category for iid in sorted(used)}
+    options = [
+        Adjustment(way=way, ingredient_id=i.ingredient_id)
+        for i in recipe.ingredients
+        for way in ("more", "less", "without")
+    ]
+    methods = sorted({method(r) for r in makeable} | {"build"})
+    options += [Adjustment(kind="method", way=way) for way in methods]
+    options += [Adjustment(kind="ice", way=way) for way in ("rocks", "up")]
+    options += [Adjustment(kind="garnish", way=way) for way in ("without", "extra")]
+    options += [
+        Adjustment(kind="garnish", way="another", ingredient_id=iid)
+        for iid, kind in kinds.items()
+        if kind == "garnish"
+    ]
+    options += [
+        Adjustment(kind="addition", way=ADDED[kind], ingredient_id=iid)
+        for iid, kind in kinds.items()
+        if kind in ADDED
+    ]
+    return [o for o in options if not problems(catalogue, recipe, [*asked, o])]
 
 
 def asked_range(b: Balance, ask: Adjustment, house_ul: int) -> tuple[int, int]:

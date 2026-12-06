@@ -66,6 +66,8 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 
 from bar_cadenza.ai.dialogue import DialogueReply
 from bar_cadenza.domain.catalogue import (
+    MAX_ASKED,
+    Adjustment,
     Catalogue,
     Localized,
     RecipeDefinition,
@@ -510,6 +512,7 @@ class Visit:
             if proposal and self.order.kind == "recommendation" and self.drink is None:
                 self.choose_recipe(proposal.recipe_id)  # on the card; scored as a recommendation
             self._speak(reply.utterance, reply.new_revelations, now_ns, mood=reply.expression_id)
+            self._ask(reply.requests, live=True)  # checked on both sides already (T033B)
         return True
 
     def face(self, now_ns: int, typing: bool = False) -> str:
@@ -1262,14 +1265,28 @@ class Visit:
         self._speak(getattr(line, self.language), reveals, now_ns, wait, mood)
         self._ask(getattr(line, "asks", ()))
 
-    def _ask(self, asks) -> None:
-        """The changes the guest asks for as they say them (T033B): kept on their named
-        order, unless the drink has been served; never shown before it is judged (D054)."""
-        if not (asks and self._asks) or self.served:
+    def _ask(self, asks, live: bool = False) -> None:
+        """The changes the guest asks for as they say them (T033B), kept on their named order
+        unless the drink has been served, at most MAX_ASKED: a script's for the recipe their
+        script names; the AI's (`live`) for any, if the bar can follow them now. Never shown
+        before the drink is judged (D054)."""
+        if not asks or self.served or self.order.kind != "named" or not (live or self._asks):
             return
         have = {a.key for a in self.order.adjustments}
-        new = tuple(a for a in asks if a.key not in have)
+        new = [a for a in asks if a.key not in have and (not live or self._can_follow(a))]
+        new = new[: max(MAX_ASKED - len(have), 0)]
         self.order = self.order.model_copy(update={"adjustments": (*self.order.adjustments, *new)})
+
+    def _can_follow(self, ask: Adjustment) -> bool:
+        """Whether a garnish or an addition asked for is open and in stock (an amount, a
+        method or the ice always can be: the backend offers only methods it can make)."""
+        if ask.ingredient_id is None or ask.kind == "amount":
+            return True
+        items = self.catalogue.items_of.get(ask.ingredient_id, [ask.ingredient_id])
+        if self.stock is None:
+            return self.progress is None or any(self.progress.item(i) for i in items)
+        left = self._lefts()
+        return any(left(i) > 0 for i in items)
 
     def _speak(
         self, text: str, reveals, now_ns: int | None = None, wait=True, mood: str = "neutral"

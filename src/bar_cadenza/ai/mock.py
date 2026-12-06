@@ -39,6 +39,8 @@ class MockGuest:
             (x for x in lines if not said(x)), script.lingering if served else script.waiting
         )
         reveals = tuple(f for f in getattr(line, "reveals", ()) if known.get(f) is False)
+        offered = [o.request for o in context.ask_options]  # the line's requests (T033B)
+        asks = tuple(a for a in getattr(line, "asks", ()) if a in offered)
         last = next(
             (t.text for t in reversed(context.recent_turns) if t.speaker == "bartender"), ""
         )
@@ -51,6 +53,7 @@ class MockGuest:
             intent="order" if named else "chat",
             order_proposal=OrderProposal(recipe_id=named.recipe_id) if named else None,
             new_revelations=reveals[:MAX_REVELATIONS],
+            requests=asks,
         )
 
 

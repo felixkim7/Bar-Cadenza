@@ -99,10 +99,30 @@ def reply_schema(context: DialogueContext) -> dict:
             "maxItems": MAX_REVELATIONS if untold else 0,
         },
     }
+    if context.ask_options:  # the guest may ask a change to their drink (T033B): one a turn
+        fields["requests"] = {
+            "type": "array",
+            "items": {"anyOf": [_exactly(o.request.model_dump()) for o in context.ask_options]},
+            "maxItems": 1,
+        }
     return {
         "type": "object",
         "properties": fields,
         "required": list(fields),
+        "additionalProperties": False,
+    }
+
+
+def _exactly(values: dict) -> dict:
+    """A strict schema for one object with exactly these values (None as null)."""
+    props = {
+        k: {"type": "null"} if v is None else {"type": "string", "enum": [v]}
+        for k, v in values.items()
+    }
+    return {
+        "type": "object",
+        "properties": props,
+        "required": list(props),
         "additionalProperties": False,
     }
 

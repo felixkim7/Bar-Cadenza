@@ -469,7 +469,21 @@ def test_the_reply_schema_allows_only_this_turns_choices(catalogue):
     assert fields["order_proposal"] == {"type": "null"} and "order" not in fields["intent"]["enum"]
     assert fields["new_revelations"]["maxItems"] == 0
     reply = DialogueReply(utterance="Hi.", expression_id="neutral", intent="chat")
-    assert set(reply.model_dump()) == set(fields)  # the schema and the contract agree
+    assert set(reply.model_dump()) == {*fields, "requests"}  # the schema and the contract agree
+    assert "requests" not in fields  # nothing offered (Margot's is a recommendation): no field
+    theo = catalogue.visits["theo_park_first_visit"]  # a named Daiquiri (T033B)
+    visit = Visit(catalogue, theo, 2, "en")
+    visit.say("Congratulations!", 0, scripted=False)
+    asking = assemble(build_request(visit, 1, uuid.uuid4().hex), catalogue)
+    asks = reply_schema(asking)["properties"]["requests"]
+    assert asks["maxItems"] == 1 and len(asks["items"]["anyOf"]) == len(asking.ask_options)
+    first = asking.ask_options[0].request  # each option exactly: its kind, way and IDs
+    assert asks["items"]["anyOf"][0]["properties"] == {
+        "kind": {"type": "string", "enum": [first.kind]},
+        "way": {"type": "string", "enum": [first.way]},
+        "ingredient_id": {"type": "string", "enum": [first.ingredient_id]},
+        "volume_ul": {"type": "null"},
+    }
 
 
 def test_the_generator_sends_the_versioned_instructions(catalogue):
@@ -730,7 +744,7 @@ def test_live_return_visit_in_korean_and_english(catalogue):
         request = return_request(catalogue, lang)
         answer = post(api, request)
         assert answer.status_code == 200, answer.json()
-        assert answer.json()["prompt_version"] == "customer_dialogue_v3"
+        assert answer.json()["prompt_version"] == "customer_dialogue_v4"
         print(lang, accept((200, answer.content), request, catalogue).model_dump_json())
 
 

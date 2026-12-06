@@ -54,7 +54,7 @@ def test_a_drink_starts_with_no_glass_and_one_is_chosen_while_it_holds_nothing(c
         v.choose_glass("rocks")
 
 
-def test_a_garnish_goes_on_the_glass_once_and_the_served_drink_keeps_both(catalogue):
+def test_a_garnish_goes_on_the_glass_up_to_three_times_and_the_served_drink_keeps_both(catalogue):
     v = new_visit(catalogue, glass=False)
     with pytest.raises(ValueError):
         v.pick_garnish("gin")  # not a garnish
@@ -71,12 +71,15 @@ def test_a_garnish_goes_on_the_glass_once_and_the_served_drink_keeps_both(catalo
     assert v.add_garnish("glass", now) and v.garnish is None
     event = v.drink.events[-1]
     assert event.action is Technique.GARNISH and event.vessel_id == "coupe"
+    for _ in range(2):  # up to 3 pieces of one (D054: "an extra twist, please")
+        v.pick_garnish("lemon_twist")
+        assert v.add_garnish("glass", now)
     v.pick_garnish("lemon_twist")
-    assert not v.add_garnish("glass", now) and v.garnish == "lemon_twist"  # on it already
+    assert not v.add_garnish("glass", now) and v.garnish == "lemon_twist"  # 3 on it already
     with pytest.raises(InvalidTransition):
         v.choose_glass("rocks")
     v.serve(now)
-    assert v.drink.glass_id == "coupe" and v.drink.garnishes == ["lemon_twist"]
+    assert v.drink.glass_id == "coupe" and v.drink.garnishes == ["lemon_twist"] * 3
 
 
 def test_in_the_bar_the_glass_and_garnish_come_from_the_work_station(new_app):

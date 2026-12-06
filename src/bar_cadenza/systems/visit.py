@@ -29,6 +29,12 @@ leaves only once it is finished: at a pause in the talk, as the reply once the l
 serving have run out, or a few exchanges later; the glass is cleared away. Nudges and
 discard remarks are capped per visit, and nothing happens once the guest has gone.
 
+Questions and nudges (T033C, D057): after the guest's reply to the player, a quiet spell of
+`question_after_ms` brings a question of their own for the bartender, by the relationship
+stage, at most their `curiosity` a visit; a line left unanswered for the reply grace brings
+the script's nudge, once a visit. Below level 8 only time with free hands counts; from
+level 8 busy hands do not matter, so they come during a pour, shake or stir too.
+
 Muddling, blending and cocktail picks (T017C, D033): a garnish in hand can be dropped into
 the shaker (while open), the mixing glass, the blender or the glass, and stays in hand for
 the next piece; with the muddler picked, holding a vessel with pieces in it and moving the
@@ -41,9 +47,10 @@ recorded as a garnish on that pick. A rim's coating goes only on the glass's rim
 Replies from the AI service (T025, D036): with live dialogue on, the bar sends the player's
 message to the backend instead of waiting for the script, and the validated reply comes back
 through `answer`: the guest's line, expression and revealed facts; a recipe the guest settles
-on changes a named order (D055) but is never pinned to the card (D057); and they leave only once the drink is finished (B021). The
-greeting, the reaction to the drink, nudges, discard remarks and the farewell stay scripted;
-a reply that fails is answered by the script's next line.
+on changes a named order (D055) but is never pinned to the card (D057); and they leave only
+once the drink is finished (B021). The greeting, the reaction to the drink, questions,
+nudges, discard remarks and the farewell stay scripted (until T033C's rounds 4 and 5); a
+reply that fails is answered by the script's next line.
 
 Returning guests (T028): a guest met before plays their next script (`script_for`),
 greets by how the last visit went and, if its drink pleased them, orders it again by name.
@@ -264,7 +271,8 @@ class Visit:
         self._now = now_ns  # the last update
         self._active_ns = now_ns  # the talk's last line or keystroke, for a pause (T022)
         self._after = 0  # the player's messages since the drink was finished (T022)
-        self._unprompted = 0  # nudges and discard remarks said (T022)
+        self._unprompted = 0  # discard remarks said (T022)
+        self._nudges = self._questions = 0  # said this visit (T033C)
         self.expression = "neutral"  # the mood of the guest's newest line
         self._spoke = (now_ns, 0)  # when the newest line was said, and its length (`face`)
         self.left_ns: int | None = None  # when the guest went (T033C: a wait's last moment)
@@ -345,7 +353,8 @@ class Visit:
     def open_turn(self) -> GuestTurn | None:
         """The guest's wait for a reply, if the player has not answered yet (T021)."""
         turns = self.encounter.turns
-        return turns[-1] if turns and turns[-1].answered_ns is None else None
+        last = turns[-1] if turns else None
+        return last if last and last.answered_ns is None and last.ended_ns is None else None
 
     @property
     def drink(self) -> Drink | None:
@@ -505,6 +514,7 @@ class Visit:
         if not self.encounter.receive_reply(revision):
             return False
         enough = self._after >= self.catalogue.balance.closing_exchanges
+        waits = len(self.encounter.turns)
         if reply is None:
             self._reply(now_ns)
         elif self.finished(now_ns) and (enough or reply.intent == "finish_visit"):
@@ -514,6 +524,8 @@ class Visit:
                 self._settle_on(reply.order_proposal.recipe_id)
             self._speak(reply.utterance, reply.new_revelations, now_ns, mood=reply.expression_id)
             self._ask(reply.requests, live=True)  # checked on both sides already (T033B)
+        if len(self.encounter.turns) > waits:  # the guest's reply waits for an answer (T033C)
+            self.encounter.turns[-1].reply = True
         return True
 
     def face(self, now_ns: int, typing: bool = False) -> str:
@@ -576,9 +588,12 @@ class Visit:
         return now_ns - since >= self.catalogue.balance.closing_pause_ms * NS_PER_MS
 
     def _wait(self, now_ns: int, typing: bool) -> None:
-        """The guest waiting for a reply (T021, B020): time with the player's hands busy or
-        a draft in the chat field is not silence; once the silence reaches the reply grace,
-        the guest says the script's `nudge`, once (within the visit's unprompted lines)."""
+        """The guest waiting for a reply (T021, B020, T033C): time with a draft in the chat
+        field is not silence, nor, below level 8, time with the hands busy (D050, D057). Once
+        the silence after the guest's reply to the player reaches `question_after_ms`, they let
+        that wait go and ask a question of their own (`_question`), waiting for its answer
+        instead; once any line's reaches the reply grace, they say the script's `nudge`. Each
+        at most its cap a visit."""
         dt, self._now = max(now_ns - self._now, 0), now_ns
         turn = self.open_turn
         if turn is None or self.gone:
@@ -587,12 +602,40 @@ class Visit:
             turn.started_ns = now_ns
         if self.busy:
             turn.busy_ns += dt
-        elif not typing:
+        if not typing and not (self.busy and self._busy_pauses):
             turn.silent_ns += dt
-        grace = self.catalogue.balance.reply_grace_ms * NS_PER_MS
-        if not turn.nudged and turn.silent_ns >= grace:
+        b = self.catalogue.balance
+        if turn.reply and turn.silent_ns >= b.question_after_ms * NS_PER_MS:
+            if question := self._question():
+                turn.ended_ns = now_ns
+                self._questions += 1
+                self._guest_says(question, now_ns)  # its own wait
+                return
+        if not turn.nudged and turn.silent_ns >= b.reply_grace_ms * NS_PER_MS:
             turn.nudged = True
-            self._remark(self.script.nudge)
+            if self._nudges < b.max_nudges:
+                self._nudges += 1
+                self._guest_says(self.script.nudge, now_ns)
+
+    @property
+    def _busy_pauses(self) -> bool:
+        """Busy hands pause the guest's wait at beginner levels only (D050, D057)."""
+        p = self.catalogue.progression
+        return (
+            self.progress is None
+            or p is None
+            or progression.band(p, self.progress.level) == "beginner"
+        )
+
+    def _question(self) -> Localized | None:
+        """The guest's next question for the bartender (T033C): from their questions for the
+        relationship stage, at most their `curiosity` (and `max_questions`) a visit, each once;
+        each visit starts further on in the list, so a return asks others first."""
+        pool = self.guest.questions.get(self.stage or "", ())
+        cap = min(self.guest.curiosity, self.catalogue.balance.max_questions, len(pool))
+        if self._questions >= cap:
+            return None
+        return pool[((self.meeting - 1) * cap + self._questions) % len(pool)]
 
     def _see(self, now_ns: int) -> None:
         """The newest line is on screen: every line is read, the guest's reply too."""
@@ -1365,8 +1408,8 @@ class Visit:
             self.encounter.turns.append(GuestTurn(now_ns))
 
     def _remark(self, line: Localized, now_ns: int | None = None) -> None:
-        """A line nobody asked for, a nudge or a remark on a discarded drink: at most
-        `max_unprompted` in a visit (T022)."""
+        """A remark on a discarded drink: at most `max_unprompted` in a visit (T022; nudges
+        have their own cap since T033C)."""
         if self._unprompted < self.catalogue.balance.max_unprompted:
             self._unprompted += 1
             self._guest_says(line, now_ns)

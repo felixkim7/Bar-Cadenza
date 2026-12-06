@@ -27,6 +27,65 @@
         "en": "A daiquiri, please. The classic, tart, nothing frozen. I've only got time for one.",
         "ko": "다이키리 한 잔 주세요. 클래식으로, 새콤하게요. 프로즌 말고요. 딱 한 잔 할 시간밖에 없어서요."
       },
+      "curiosity": 1,
+      "questions": {
+        "stranger": [
+          {
+            "en": "What's the drink you're proudest of? Every cook's got a dish, so every bartender's got a drink, right?",
+            "ko": "제일 자신 있는 한 잔은 뭐예요? 요리사마다 자기 요리가 있듯이, 바텐더도 자기 한 잔이 있잖아요?"
+          },
+          {
+            "en": "Do you get to eat on shift, or is it all tasting spoons, like us?",
+            "ko": "일하면서 밥은 먹어요? 아니면 저희처럼 맛보는 숟가락으로 버텨요?"
+          },
+          {
+            "en": "When does it get busy in here? Around midnight?",
+            "ko": "여기는 언제 제일 붐벼요? 자정쯤이요?"
+          }
+        ],
+        "acquaintance": [
+          {
+            "en": "Settle something for the kitchen: lime or lemon, if you could only keep one?",
+            "ko": "주방 논쟁 하나만 정리해 주세요. 라임이랑 레몬 중에 하나만 남긴다면요?"
+          },
+          {
+            "en": "What do you make yourself when you get home late? Be honest. I've seen cooks live on cereal.",
+            "ko": "늦게 퇴근하면 집에서 뭐 해 먹어요? 솔직하게요. 시리얼로 버티는 요리사도 많이 봤거든요."
+          },
+          {
+            "en": "Do you ever invent drinks, or is it all the classics?",
+            "ko": "직접 칵테일을 만들어 보기도 해요, 아니면 클래식만 해요?"
+          }
+        ],
+        "regular": [
+          {
+            "en": "I talk about my kitchen all the time. How's your week been, actually?",
+            "ko": "맨날 제 주방 얘기만 하네요. 그쪽은 이번 주 어땠어요, 진짜로요?"
+          },
+          {
+            "en": "Night off and money to burn: where would you eat?",
+            "ko": "쉬는 날에 돈 걱정도 없다면, 어디 가서 먹고 싶어요?"
+          },
+          {
+            "en": "What's the hardest part of this job that nobody sees?",
+            "ko": "이 일에서 남들은 잘 모르는 제일 힘든 점이 뭐예요?"
+          }
+        ],
+        "confidant": [
+          {
+            "en": "Did your family want you doing this, or did you have to talk them round?",
+            "ko": "가족들은 그쪽이 이 일 하는 걸 좋아했어요, 아니면 설득해야 했어요?"
+          },
+          {
+            "en": "Have you ever quit something everyone said you'd be good at?",
+            "ko": "다들 잘할 거라던 걸 그만둔 적 있어요?"
+          },
+          {
+            "en": "If a menu here had your name next to something, what would it be?",
+            "ko": "여기 메뉴에 그쪽 이름이 붙는다면, 뭘 올리고 싶어요?"
+          }
+        ]
+      },
       "portrait_id": "character_theo_neutral",
       "expressions": {
         "pleased": "character_theo_pleased",

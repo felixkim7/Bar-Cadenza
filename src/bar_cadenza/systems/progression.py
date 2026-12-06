@@ -247,7 +247,8 @@ def problems(c: Catalogue) -> list[str]:
     """What is wrong with the progression in a catalogue, each naming its level: an unknown
     or twice-listed ID, a recipe listed before what it takes opens, or a guest's first visit
     whose order cannot be made at level 1; a shake style's unknown ID; a return's unknown
-    stage, or one that needs a stage with no return before it that needs none."""
+    stage, or one that needs a stage with no return before it that needs none; a guest's
+    questions for an unknown stage (T033C)."""
     p = c.progression
     if p is None:
         return ["no progression (T032)"]
@@ -291,6 +292,12 @@ def problems(c: Catalogue) -> list[str]:
             for v in c.visits.values()
         ):
             found.append(f"visit {vid!r}: needs {visit.stage!r}, but no return needs no stage")
+    for cid, guest in c.characters.items():  # their questions by stage (T033C)
+        found += [
+            f"guest {cid!r}: questions for unknown stage {s!r}"
+            for s in guest.questions
+            if s not in stages
+        ]
     first = [r for r, lv in unlocks.recipes.items() if lv == 1]
     for vid, visit in c.visits.items():
         if visit.visit != 1:

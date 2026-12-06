@@ -27,6 +27,65 @@
         "en": "Something with gin, please. Bright, not bitter. It's been a long day.",
         "ko": "진으로 부탁해요. 상큼하게, 쓴맛은 빼고요. 오늘 하루가 길었거든요."
       },
+      "curiosity": 2,
+      "questions": {
+        "stranger": [
+          {
+            "en": "Be honest: how many people a night tell you about their whole day?",
+            "ko": "솔직히요, 하루 저녁에 몇 명이나 그쪽한테 하루 얘기를 다 늘어놔요?"
+          },
+          {
+            "en": "How long have you been behind this bar?",
+            "ko": "이 바에서 일한 지는 얼마나 됐어요?"
+          },
+          {
+            "en": "What do you drink at the end of a long night? Not what you'd sell me. What you'd actually pour yourself.",
+            "ko": "긴 밤이 끝나면 그쪽은 뭘 마셔요? 저한테 팔 거 말고요. 진짜 자기한테 따라 주는 거요."
+          }
+        ],
+        "acquaintance": [
+          {
+            "en": "Do you remember everyone's orders, or am I special?",
+            "ko": "손님들 주문을 다 기억해요, 아니면 제가 특별한 거예요?"
+          },
+          {
+            "en": "What's the worst thing anyone's said to you across this bar? I'll trade you a call-center story.",
+            "ko": "이 바 너머로 들은 말 중에 최악은 뭐였어요? 콜센터 얘기 하나랑 바꿔 드릴게요."
+          },
+          {
+            "en": "Do you get a night off this week, or do you live here?",
+            "ko": "이번 주에 쉬는 날은 있어요, 아니면 여기서 살아요?"
+          }
+        ],
+        "regular": [
+          {
+            "en": "I always end up talking about me. How are you, really?",
+            "ko": "맨날 제 얘기만 하게 되네요. 그쪽은 요즘 어때요, 진짜로요?"
+          },
+          {
+            "en": "If you made something with your hands that wasn't a drink, what would it be?",
+            "ko": "음료 말고 손으로 뭔가 만든다면, 뭘 만들 것 같아요?"
+          },
+          {
+            "en": "Is there anyone you talk to the way people talk to you in here?",
+            "ko": "여기서 사람들이 그쪽한테 하듯이, 그쪽이 속 얘기를 하는 사람도 있어요?"
+          }
+        ],
+        "confidant": [
+          {
+            "en": "What's something you've been putting off? I'm hardly one to judge.",
+            "ko": "미뤄 두고 있는 일 있어요? 제가 뭐라 할 처지는 아니지만요."
+          },
+          {
+            "en": "If you had a year's savings and nobody to ask permission from, what would you do?",
+            "ko": "일 년 치 모아 둔 돈이 있고 누구 허락도 받을 필요가 없다면, 뭘 하고 싶어요?"
+          },
+          {
+            "en": "Does anyone ever ask you how your day was? Then let me. How was it?",
+            "ko": "그쪽한테 오늘 어땠냐고 묻는 사람 있어요? 없으면 제가 물을게요. 오늘 어땠어요?"
+          }
+        ]
+      },
       "portrait_id": "character_test_patron_neutral",
       "expressions": {
         "pleased": "character_margot_pleased",

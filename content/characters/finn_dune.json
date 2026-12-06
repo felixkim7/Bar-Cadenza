@@ -86,6 +86,65 @@
         "en": "A Moscow Mule, please. Cold, with a proper ginger kick. I’ve spent the whole day asking people to look natural.",
         "ko": "모스코 뮬 한 잔 주세요. 차갑고, 생강 맛이 확 나는 걸로요. 오늘 하루 종일 사람들한테 표정 자연스럽게 해 달라고 했거든요."
       },
+      "curiosity": 2,
+      "questions": {
+        "stranger": [
+          {
+            "en": "Do people ask you for “something surprising” a lot? I’m guessing that’s the bartender version of “just look natural.”",
+            "ko": "‘놀라운 걸로 주세요’ 같은 주문 자주 받아요? 바텐더판 ‘자연스럽게 웃어 주세요’ 같은 거겠죠."
+          },
+          {
+            "en": "Good night so far, or too early to say?",
+            "ko": "오늘 밤은 지금까지 괜찮아요? 아니면 아직 말하기 이른가요?"
+          },
+          {
+            "en": "What do you watch after a late shift? I’m collecting recommendations. The worse, the better.",
+            "ko": "늦게 끝난 날엔 뭘 봐요? 추천을 모으는 중이에요. 허술할수록 좋아요."
+          }
+        ],
+        "acquaintance": [
+          {
+            "en": "Do you have a favourite regular? You don’t have to say who. I’m just curious if that’s a thing.",
+            "ko": "제일 좋아하는 단골 있어요? 누군지는 말 안 하셔도 돼요. 그런 게 있는지만 궁금해서요."
+          },
+          {
+            "en": "Is there something small on your way to work you’d miss if it disappeared?",
+            "ko": "출근길에 있는 작은 것 중에, 없어지면 아쉬울 것 같은 게 있어요?"
+          },
+          {
+            "en": "Do you take pictures? Not good ones. Just the ones you keep.",
+            "ko": "사진 찍어요? 잘 찍은 거 말고요. 그냥 간직하는 사진이요."
+          }
+        ],
+        "regular": [
+          {
+            "en": "How’s your week been? Only if you feel like saying.",
+            "ko": "이번 주는 어땠어요? 얘기하고 싶으시면요."
+          },
+          {
+            "en": "What do you do on a night off when you don’t want to talk to anyone?",
+            "ko": "아무하고도 말하고 싶지 않은 쉬는 날엔 뭐 해요?"
+          },
+          {
+            "en": "Do you ever get tired of being the one people talk to?",
+            "ko": "사람들이 말을 거는 쪽으로만 있는 게 지칠 때 있어요?"
+          }
+        ],
+        "confidant": [
+          {
+            "en": "If you made a little photo book for someone, who would it be for?",
+            "ko": "작은 사진집을 하나 만든다면, 누구한테 주고 싶어요?"
+          },
+          {
+            "en": "Is there someone you’ve lost touch with that you’d like to write to?",
+            "ko": "연락이 끊긴 사람 중에 편지를 쓰고 싶은 사람 있어요?"
+          },
+          {
+            "en": "Where do you go when you’re the one who needs a quiet drink?",
+            "ko": "그쪽이 조용히 한잔하고 싶을 땐 어디로 가요?"
+          }
+        ]
+      },
       "portrait_id": "character_finn_neutral",
       "expressions": {
         "pleased": "character_finn_pleased",

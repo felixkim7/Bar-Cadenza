@@ -2,9 +2,9 @@
 blocked: a message goes mid-shake, the guest's reply arrives mid-shake and is answered
 afterwards, the draft and an IME composition kept. The guest's wait for a reply counts only
 free hands and an empty chat field, never busy time, typing or the guest's own thinking;
-after the reply grace the guest nudges, once per silence. Lines said while the conversation
-is folded or scrolled back stay unread until shown. Time goes on through typing and
-waiting."""
+after the reply grace the guest nudges, once a visit since T033C (D057), and after their
+reply a quiet spell brings a question of their own. Lines said while the conversation is
+folded or scrolled back stay unread until shown. Time goes on through typing and waiting."""
 
 import math
 
@@ -62,7 +62,7 @@ def test_the_guest_waits_only_while_the_player_is_idle(catalogue):
     assert len(v.encounter.turns) == 2
 
 
-def test_the_guest_nudges_once_per_silence_after_the_reply_grace(catalogue):
+def test_the_guest_nudges_once_a_visit_after_the_reply_grace(catalogue):
     v = new_visit(catalogue)
     grace, nudge = catalogue.balance.reply_grace_ms * MS, v.script.nudge.en
 
@@ -83,7 +83,7 @@ def test_the_guest_nudges_once_per_silence_after_the_reply_grace(catalogue):
     now += REPLY_DELAY_NS
     v.update(now)  # her reply: a new wait
     v.update(now + grace)
-    assert nudges() == 2
+    assert nudges() == 1  # one a visit (T033C, D057)
 
 
 def test_lines_said_out_of_sight_stay_unread_until_shown(catalogue):
@@ -139,9 +139,9 @@ def test_talk_goes_on_through_a_shake(new_app, lang):
     app.frame([E(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)], 0)
     assert v.lines[-1] == Line("you", "I hear you. 흠" + "." * 40) and turn.answered_ns
     grace = app.catalogue.balance.reply_grace_ms * MS
-    for _ in range(round((REPLY_DELAY_NS + grace) / S) + 1):  # her reply, then a silence
-        app.frame([], S)
-    assert v.lines[-1].text == getattr(v.script.nudge, lang)
+    for _ in range(round((REPLY_DELAY_NS + grace) / S) + 1):  # her reply, then a silence:
+        app.frame([], S)  # 15 s of it bring a question of her own (T033C), not yet a nudge
+    assert v.lines[-1].text == getattr(v.guest.questions["stranger"][0], lang)
 
 
 def wheel(app, notches):

@@ -66,18 +66,17 @@ def silence(
 ) -> int:
     """What the guest's long waits cost the conversation at the player's `level` (T033C,
     D050, D057): nothing at a band whose `silence_cost` is 0 (beginner levels). Otherwise each
-    wait runs from the guest's line to the player's first keystroke (or reply, or the visit's
-    `end_ns`), busy hands or not; each past the band's `silence_after_s` costs its
-    `silence_cost`, all at most `silence_cost_max`."""
+    wait runs from the guest's line to the player's first keystroke (or reply, the guest
+    letting it go for a question, or the visit's `end_ns`), busy hands or not; each past the
+    band's `silence_after_s` costs its `silence_cost`, all at most `silence_cost_max`."""
     if p is None or level is None:
         return 0
     b = level_band(p, level)
     after, cost = getattr(p.silence_after_s, b), getattr(p.silence_cost, b)
     if not cost:
         return 0
-    long = sum(
-        1 for t in turns if (t.started_ns or t.answered_ns or end_ns) - t.said_ns > after * NS_PER_S
-    )
+    ends = ((t.started_ns or t.answered_ns or t.ended_ns or end_ns, t.said_ns) for t in turns)
+    long = sum(1 for end, said in ends if end - said > after * NS_PER_S)
     return min(long * cost, getattr(p.silence_cost_max, b))
 
 

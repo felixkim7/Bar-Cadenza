@@ -1,5 +1,5 @@
-"""Application shell scenes (T006). Pre-shift is a labelled placeholder; results show the
-night's feedback (T030). The bar is composed from the asset manifest (T009), plays one offline
+"""Application shell scenes (T006). Pre-shift prepares the night; the end of the night shows
+its summary and each guest's feedback (T030, T033). The bar is composed from the asset manifest (T009), plays one offline
 visit (T013) and has the pour view (T014), shaking (T015), stirring (T016), the work station,
 ice and straining (T017), and muddling, blending and cocktail picks (T017C).
 
@@ -40,13 +40,16 @@ from bar_cadenza.domain.encounter import (
     InvalidTransition,
     ShakeMetrics,
     Talk,
+    VisitRecord,
 )
 from bar_cadenza.systems.economy import dollars, pour_from
+from bar_cadenza.systems.economy import low as low_stock
 from bar_cadenza.systems.economy import name as item_name
 from bar_cadenza.systems.evaluation import Finding, asked
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
 from bar_cadenza.systems.pouring import Pour
-from bar_cadenza.systems.progression import band, shake_style
+from bar_cadenza.systems.progression import band, bond, level_for, shake_style
+from bar_cadenza.systems.progression import stage as stage_at
 from bar_cadenza.systems.rapport import not_judged
 from bar_cadenza.systems.recipe_book import RecipeBook
 from bar_cadenza.systems.shaking import MIN_TRAVEL, style
@@ -87,7 +90,7 @@ from bar_cadenza.ui.buttons import ButtonList
 from bar_cadenza.ui.fonts import load_font
 from bar_cadenza.ui.input_router import InputRouter
 from bar_cadenza.ui.palette import BALSAMICO, BURNT_COFFEE, CHAMPAGNE, HONEY_GARLIC, WHISKEY_SOUR
-from bar_cadenza.ui.recipe_book import BOOK, BookView, shake_part, shake_text
+from bar_cadenza.ui.recipe_book import BOOK, BookView, _fit, shake_part, shake_text
 from bar_cadenza.ui.shaker_swing import Swing
 from bar_cadenza.ui.text_input import TextField, draw_field, wrap_spans
 
@@ -152,6 +155,8 @@ TALK_PANEL = pygame.Rect(530, 140, 710, 374)
 BILL = pygame.Rect(40, 524, 1200, 60)
 RESULT_PAD = 18
 RESULT_BUTTONS_TOP = 636
+SUMMARY = DRINK_PANEL.union(TALK_PANEL)  # the night's summary (T033)
+SUMMARY_COLUMNS = (0, 172, 524, 816)  # guest, drink, talk, relationship; the XP at the right
 
 
 def result_width(panel: pygame.Rect) -> int:
@@ -453,20 +458,13 @@ def _pressed(app: App, buttons: ButtonList, event) -> str | None:
     return action
 
 
-def _draw_frame(
-    app: App, screen, title: str, subtitle: str = "", placeholder=False, top: int = 90
-) -> None:
+def _draw_frame(app: App, screen, title: str, subtitle: str = "", top: int = 90) -> None:
     screen.fill(BALSAMICO)
     text = app.title_font.render(title, True, CHAMPAGNE)
     screen.blit(text, text.get_rect(midtop=(CENTER_X, top)))
     if subtitle:
         text = app.font.render(subtitle, True, WHISKEY_SOUR)
         screen.blit(text, text.get_rect(midtop=(CENTER_X, top + 70)))
-    if placeholder:
-        banner = pygame.Rect(0, 660, 1280, 44)
-        pygame.draw.rect(screen, HONEY_GARLIC, banner)
-        text = app.small_font.render(app.t("scene.placeholder"), True, CHAMPAGNE)
-        screen.blit(text, text.get_rect(center=banner.center))
 
 
 TOOL_NAMES = {  # each tool a level opens, by its locale key (T032)
@@ -669,6 +667,15 @@ class Settings:
                 screen.blit(text, text.get_rect(midtop=(CENTER_X, 600 + i * 32)))
 
 
+def _level_text(app: App) -> str:
+    """The level, its band and the XP toward the next one (T032)."""
+    p, level = app.catalogue.progression, app.level
+    values = {"level": level, "band": app.t(f"band.{band(p, level)}"), "xp": f"{app.xp:,}"}
+    if level == len(p.levels):
+        return app.t("preshift.level_max", **values)
+    return app.t("preshift.level", next=f"{p.levels[level].xp:,}", **values)
+
+
 class PreShift:
     """Before opening, once the last shift is over: the level rises to the XP's (T032), and the
     cash (T031); Open the bar, the Guest journal (the recipe book over
@@ -715,13 +722,7 @@ class PreShift:
         (pygame.key.start_text_input if on else pygame.key.stop_text_input)()
 
     def level_text(self) -> str:
-        """The level, its band and the XP toward the next one (T032)."""
-        app = self.app
-        p, level = app.catalogue.progression, app.level
-        values = {"level": level, "band": app.t(f"band.{band(p, level)}"), "xp": f"{app.xp:,}"}
-        if level == len(p.levels):
-            return app.t("preshift.level_max", **values)
-        return app.t("preshift.level", next=f"{p.levels[level].xp:,}", **values)
+        return _level_text(self.app)
 
     def level_up_text(self) -> str:
         """What the levels reached since the last shift opened: how many bottles and
@@ -797,7 +798,7 @@ class PreShift:
     def draw(self, screen) -> None:
         app = self.app
         subtitle = app.t("shift.number", n=app.session.shift)
-        _draw_frame(app, screen, app.t("preshift.title"), subtitle, placeholder=True)
+        _draw_frame(app, screen, app.t("preshift.title"), subtitle)
         cash = app.small_font.render(
             app.t("preshift.cash", cash=dollars(app.cash)), True, CHAMPAGNE
         )
@@ -3859,44 +3860,59 @@ def _tag(screen, font, text: str, midbottom: tuple[int, int], within=STAGE) -> N
 
 
 class Results:
-    """The night's feedback (T030): the drink's evaluation on the left, the conversation's on
-    the right, from the visit's result, and the bill under them (T031): the sale, the tip
-    (once the conversation is judged), what the stock used was worth and of that what was
-    wasted, the net and the cash. While the conversation is being judged it says so; a
-    failed judgement says why, with Retry when another try may work. Leaving (Next shift or
-    Main menu) settles a conversation not judged yet as not judged (D044). A side longer than
-    its panel scrolls (wheel, its arrows; Page Up/Down the conversation)."""
+    """The end of the night (T030, T033, D053). It opens on the night's summary: each guest
+    in the order they came, with the drink and how it went, the conversation, the relationship
+    (before → after when it changed) and the XP; then the cash at opening and now, the level
+    (or the level-up waiting for the next shift) and what is running low. Details (and back)
+    shows every guest's feedback: each one's drink evaluation on the left, their
+    conversation's on the right. Under either page, the night's bill (T031): the sales, the tips (once each conversation is judged),
+    what the stock used was worth and of that what was wasted, the net and the cash. While a
+    conversation is being judged it says so; a failed judgement says why, with Retry (for
+    every one another try may help) when another try may work. Leaving (Next shift or Main
+    menu) settles a conversation not judged yet as not judged (D044). A side longer than its
+    panel scrolls (wheel, its arrows; Page Up/Down the conversation)."""
 
     def __init__(self, app: App) -> None:
         self.app = app
         shift = app.session.shift
-        self.visit = next((v for v in reversed(app.visits) if v.shift == shift), None)
+        self.visits = [v for v in app.visits if v.shift == shift]  # the night's, in turn
         self.scroll = {"drink": 0, "talk": 0}  # rows scrolled past
         self.arrows: dict[tuple[str, int], pygame.Rect] = {}  # (panel, way): drawn arrow
         self.pointer = (0, 0)
         self.retry = False
+        self.page = "summary"  # or "details" (T033)
         self.buttons = self._buttons()
         self.label_font = load_font(resource_root(), 17)
         # The shift is over, so a reload starts the next one, even after "Main menu".
         self.notice = app.save_game(replace(app.session, shift=shift + 1))
 
-    @property
-    def result(self) -> Result | None:
-        return self.app.results.get(self.visit.encounter_id) if self.visit else None
+    def results(self) -> list[Result]:
+        """The night's results, those its visits have (a visit from before T030 has none)."""
+        return [r for v in self.visits if (r := self.app.results.get(v.encounter_id))]
+
+    def _retryable(self) -> list[str]:
+        return [v.encounter_id for v in self.visits if self.app.can_retry(v.encounter_id)]
 
     def _buttons(self) -> ButtonList:
         t = self.app.t
-        items = [("next", t("results.next_shift")), ("menu", t("results.main_menu"))]
+        page = "results.details" if self.page == "summary" else "results.summary"
+        items = [("page", t(page)), ("next", t("results.next_shift"))]
+        items.append(("menu", t("results.main_menu")))
         if self.retry:
             items.insert(0, ("retry", t("bar.ai.retry")))
-        return ButtonList(items, CENTER_X, RESULT_BUTTONS_TOP, 300, 56, 20, across=True)
+        return ButtonList(items, CENTER_X, RESULT_BUTTONS_TOP, 280, 56, 20, across=True)
 
     def handle(self, event) -> None:
         if event.type == pygame.MOUSEMOTION:
             self.pointer = event.pos
         action = _pressed(self.app, self.buttons, event)
         if action == "retry":
-            self.app.judge_again(self.visit.encounter_id)
+            for eid in self._retryable():
+                self.app.judge_again(eid)
+        elif action == "page":
+            self.page = "details" if self.page == "summary" else "summary"
+            self.arrows.clear()  # the panels' scroll arrows are drawn on details only
+            self.buttons = self._buttons()
         elif action in ("next", "menu"):
             self.app.settle()
             if action == "next":
@@ -3916,99 +3932,198 @@ class Results:
                     self.scroll[which] += way * 3
 
     def update(self) -> None:
-        retry = self.visit is not None and self.app.can_retry(self.visit.encounter_id)
+        retry = bool(self._retryable())
         if retry != self.retry:
             self.retry = retry
             self.buttons = self._buttons()
 
+    def _guest(self, visit: VisitRecord) -> str:
+        return getattr(
+            self.app.catalogue.characters[visit.character_id].name, self.app.session.language
+        )
+
+    def summary_rows(self) -> list[tuple[str, str, str, str, str]]:
+        """For each guest of the night, in turn (T033): who; the drink and how it went; the
+        conversation (its score and mood, being judged, or not judged); the relationship,
+        before → after if its stage changed tonight, else the stage and its bond; the XP."""
+        app, t, lang = self.app, self.app.t, self.app.session.language
+        p, bands = app.catalogue.progression, app.bands()
+        earlier = [v for v in app.visits if v.shift < app.session.shift]
+        rows = []
+        for visit in self.visits:
+            cid, result = visit.character_id, app.results.get(visit.encounter_id)
+            drink = t(f"journal.outcome.{visit.outcome.value}")
+            if visit.recipe_id:
+                drink = f"{getattr(app.catalogue.recipes[visit.recipe_id].name, lang)} · {drink}"
+            rapport = result.rapport if result else not_judged("unrecorded")
+            if result and result.pending and rapport.why is None:
+                talk = t("summary.judging")
+            elif rapport.score is None:  # failed (may be tried again) or final
+                talk = t("summary.failed" if result and result.pending else "summary.not_judged")
+            else:
+                mood = t(f"results.mood.{rapport.band}")
+                talk = t("results.score", score=rapport.score, mood=mood)
+            was = stage_at(p, bond(p, earlier, bands, cid))
+            now, points, then = app.stage(cid)
+            called = getattr(now.name, lang)
+            if was.stage_id != now.stage_id:
+                tie = t("summary.stage_up", before=getattr(was.name, lang), after=called)
+            elif then is None:
+                tie = called
+            else:
+                tie = t("summary.stage", stage=called, bond=points, next=then)
+            xp = result.xp(p) if result else None
+            gained = "" if result is None else "…" if xp is None else f"+{xp}"
+            rows.append((self._guest(visit), drink, talk, tie, gained))
+        return rows
+
+    def summary_lines(self) -> list[str]:
+        """The cash at opening and now, the level or the level-up waiting for the next shift,
+        and what is running low (T033): what Refill low would buy, of what is open."""
+        app, t, lang = self.app, self.app.t, self.app.session.language
+        paid = sum(r.sale + (r.tip(app.catalogue.balance) or 0) for r in self.results())
+        lines = [t("summary.cash", opening=dollars(app.cash - paid), now=dollars(app.cash))]
+        due = level_for(app.catalogue.progression, app.xp)
+        lines.append(t("summary.level_up", level=due) if due > app.level else _level_text(app))
+        short = [i for i in low_stock(app.catalogue, app.stock) if app.progress.item(i)]
+        names = ", ".join(getattr(item_name(app.catalogue, i), lang) for i in short)
+        lines.append(t("summary.low", items=names) if short else t("summary.low_none"))
+        return lines
+
+    def _draw_summary(self, screen) -> None:
+        """The summary page: the guests' table, a rule, then the lines."""
+        t, small = self.app.t, self.app.small_font
+        pygame.draw.rect(screen, BURNT_COFFEE, SUMMARY, border_radius=8)
+        pygame.draw.rect(screen, HONEY_GARLIC, SUMMARY, 2, border_radius=8)
+        left, right = SUMMARY.x + RESULT_PAD, SUMMARY.right - RESULT_PAD
+        y = SUMMARY.y + RESULT_PAD
+        heads = (
+            "summary.guest",
+            "results.drink",
+            "results.talk",
+            "summary.bond",
+            "results.money.xp",
+        )
+        rows = self.summary_rows()
+        if not rows:  # nobody was served: no table
+            screen.blit(small.render(t("results.no_guests"), True, CHAMPAGNE), (left, y))
+            y += small.get_linesize()
+        ends = (*SUMMARY_COLUMNS[1:], right - left - 70)  # each column's right edge
+        for i, cells in enumerate([tuple(t(h) for h in heads), *rows] if rows else ()):
+            font = self.label_font if i == 0 else small
+            for j, cell in enumerate(cells[:-1]):
+                color = WHISKEY_SOUR if i == 0 or j == 0 else CHAMPAGNE
+                shown = _fit(font, cell, ends[j] - SUMMARY_COLUMNS[j] - 12)
+                screen.blit(font.render(shown, True, color), (left + SUMMARY_COLUMNS[j], y))
+            xp = font.render(cells[-1], True, WHISKEY_SOUR if i == 0 else CHAMPAGNE)
+            screen.blit(xp, xp.get_rect(topright=(right, y)))
+            y += font.get_linesize() + (4 if i == 0 else 10)
+        y += 6
+        pygame.draw.line(screen, HONEY_GARLIC, (left, y), (right, y))
+        y += 14
+        for line in self.summary_lines():
+            for row in _wrapped(small, line, right - left):
+                screen.blit(small.render(row, True, CHAMPAGNE), (left, y))
+                y += small.get_linesize()
+            y += 8
+
     def drink_rows(self, width: int) -> list[tuple]:
-        """(font, color, row) for the drink: what was served, how it went, craft and fit,
-        and each finding with its cost."""
-        app, t, visit = self.app, self.app.t, self.visit
+        """(font, color, row) for each guest's drink, in turn: who, what was served, how it
+        went, craft and fit, and each finding with its cost."""
+        app, t = self.app, self.app.t
         rows: list[tuple] = []
 
         def add(font, color, text: str) -> None:
             rows.extend((font, color, row) for row in _card_rows(font, text, width))
 
-        if visit is None:
-            add(app.small_font, CHAMPAGNE, t("bar.no_guest"))
-            return rows
-        if visit.recipe_id:
-            add(
-                app.font,
-                CHAMPAGNE,
-                getattr(app.catalogue.recipes[visit.recipe_id].name, app.session.language),
-            )
-        add(app.font, WHISKEY_SOUR, t(f"journal.outcome.{visit.outcome.value}"))
-        if drink := self.result and self.result.drink:
-            add(app.small_font, CHAMPAGNE, f"{t('eval.craft')}\t{drink.craft}/100")
-            add(app.small_font, CHAMPAGNE, f"{t('eval.fit')}\t{drink.fit}/100")
-            for found in drink.findings:
-                cost = f"-{found.points}" if found.points else ""
-                add(app.small_font, CHAMPAGNE, f"{finding_text(app, found)}\t{cost}")
-            if not drink.findings:
-                add(app.small_font, CHAMPAGNE, t("results.no_findings"))
+        if not self.visits:
+            add(app.small_font, CHAMPAGNE, t("results.no_guests"))
+        for i, visit in enumerate(self.visits):
+            if i:
+                rows.append((app.small_font, CHAMPAGNE, ""))
+            add(app.small_font, WHISKEY_SOUR, self._guest(visit))
+            if visit.recipe_id:
+                name = app.catalogue.recipes[visit.recipe_id].name
+                add(app.font, CHAMPAGNE, getattr(name, app.session.language))
+            add(app.font, WHISKEY_SOUR, t(f"journal.outcome.{visit.outcome.value}"))
+            result = app.results.get(visit.encounter_id)
+            if drink := result and result.drink:
+                add(app.small_font, CHAMPAGNE, f"{t('eval.craft')}\t{drink.craft}/100")
+                add(app.small_font, CHAMPAGNE, f"{t('eval.fit')}\t{drink.fit}/100")
+                for found in drink.findings:
+                    cost = f"-{found.points}" if found.points else ""
+                    add(app.small_font, CHAMPAGNE, f"{finding_text(app, found)}\t{cost}")
+                if not drink.findings:
+                    add(app.small_font, CHAMPAGNE, t("results.no_findings"))
         return rows
 
     def talk_rows(self, width: int) -> list[tuple]:
-        """(font, color, row) for the conversation: being judged; not judged and why; or the
-        score and its mood, then each judged area's note and the player's line it rests on."""
-        app, t, result = self.app, self.app.t, self.result
+        """(font, color, row) for each guest's conversation, in turn: who; being judged; not
+        judged and why; or the score and its mood, then each judged area's note and the
+        player's line it rests on."""
+        app, t = self.app, self.app.t
         small, rows = app.small_font, []
 
         def add(font, color, text: str) -> None:
             rows.extend((font, color, row) for row in _wrapped(font, text, width))
 
-        if self.visit is None:
-            return rows
-        rapport = result.rapport if result else not_judged("unrecorded")
-        if result and result.pending and rapport.why is None:
-            add(app.font, CHAMPAGNE, t("results.judging"))
-        elif rapport.score is None:
-            failed = result and result.pending  # may still be judged
-            add(app.font, CHAMPAGNE, t("results.failed" if failed else "results.not_judged"))
-            key = f"results.why.{rapport.why}"
-            add(
-                small,
-                CHAMPAGNE,
-                t(key if key in app.strings["en"] else f"bar.ai_failed.{rapport.why}"),
-            )
-        else:
-            mood = t(f"results.mood.{rapport.band}")
-            add(app.font, WHISKEY_SOUR, t("results.score", score=rapport.score, mood=mood))
-            for name, judged in rapport.reply:
-                if judged is None:
-                    continue
+        for i, visit in enumerate(self.visits):
+            if i:
                 rows.append((small, CHAMPAGNE, ""))
-                add(small, WHISKEY_SOUR, t(f"results.area.{name}"))
-                add(small, CHAMPAGNE, judged.note)
-                index = int(judged.evidence[0].rpartition("#")[2])
-                said = _wrapped(small, f"“{self.visit.lines[index].text}”", width - 40)
-                cut = "…" if len(said) > 1 else ""
-                rows.append((small, HONEY_GARLIC, f"  {said[0].rstrip()}{cut}"))
-        if result and result.pending:
+            add(small, WHISKEY_SOUR, self._guest(visit))
+            result = app.results.get(visit.encounter_id)
+            rapport = result.rapport if result else not_judged("unrecorded")
+            if result and result.pending and rapport.why is None:
+                add(app.font, CHAMPAGNE, t("results.judging"))
+            elif rapport.score is None:
+                failed = result and result.pending  # may still be judged
+                add(app.font, CHAMPAGNE, t("results.failed" if failed else "results.not_judged"))
+                key = f"results.why.{rapport.why}"
+                add(
+                    small,
+                    CHAMPAGNE,
+                    t(key if key in app.strings["en"] else f"bar.ai_failed.{rapport.why}"),
+                )
+            else:
+                mood = t(f"results.mood.{rapport.band}")
+                add(app.font, WHISKEY_SOUR, t("results.score", score=rapport.score, mood=mood))
+                for name, judged in rapport.reply:
+                    if judged is None:
+                        continue
+                    rows.append((small, CHAMPAGNE, ""))
+                    add(small, WHISKEY_SOUR, t(f"results.area.{name}"))
+                    add(small, CHAMPAGNE, judged.note)
+                    index = int(judged.evidence[0].rpartition("#")[2])
+                    said = _wrapped(small, f"“{visit.lines[index].text}”", width - 40)
+                    cut = "…" if len(said) > 1 else ""
+                    rows.append((small, HONEY_GARLIC, f"  {said[0].rstrip()}{cut}"))
+        if any(r.pending for r in self.results()):
+            rows.append((small, CHAMPAGNE, ""))
             add(small, WHISKEY_SOUR, t("results.leave_hint"))
         return rows
 
     def bill(self) -> list[tuple[str, str]]:
-        """(label, amount) across the bill (T031): the sale, the tip, the stock used, of that
-        wasted, the net and the cash; then the XP the visit earned (T032). A tip still being
-        judged, and so the net and the XP, as …"""
-        app, t, result = self.app, self.app.t, self.result
+        """(label, amount) across the night's bill (T031, T033): the sales, the tips, the stock
+        used, of that wasted, the net and the cash; then the XP the night earned (T032). A tip
+        still being judged, and so the net and the XP, as …"""
+        app, t, results = self.app, self.app.t, self.results()
         cells = []
-        if result is not None:
-            tip = result.tip(app.catalogue.balance)
-            net = None if tip is None else result.sale + tip - result.used
-            xp = result.xp(app.catalogue.progression)
+        if results:
+            tips = [r.tip(app.catalogue.balance) for r in results]
+            xps = [r.xp(app.catalogue.progression) for r in results]
+            sale, used = sum(r.sale for r in results), sum(r.used for r in results)
+            tip = None if None in tips else sum(tips)
+            xp = None if None in xps else sum(xps)
+            net = None if tip is None else sale + tip - used
             cells = [
-                ("sale", dollars(result.sale)),
+                ("sale", dollars(sale)),
                 ("tip", "…" if tip is None else dollars(tip)),
-                ("used", dollars(-result.used)),
-                ("wasted", dollars(result.wasted)),
+                ("used", dollars(-used)),
+                ("wasted", dollars(sum(r.wasted for r in results))),
                 ("net", "…" if net is None else dollars(net)),
             ]
         cells.append(("cash", dollars(app.cash)))
-        if result is not None:
+        if results:
             cells.append(("xp", "…" if xp is None else f"+{xp}"))
         return [(t(f"results.money.{key}"), amount) for key, amount in cells]
 
@@ -4066,8 +4181,11 @@ class Results:
         app = self.app
         subtitle = app.t("shift.number", n=app.session.shift)
         _draw_frame(app, screen, app.t("results.title"), subtitle, top=24)
-        self._panel(screen, "drink", DRINK_PANEL, app.t("results.drink"), self.drink_rows)
-        self._panel(screen, "talk", TALK_PANEL, app.t("results.talk"), self.talk_rows)
+        if self.page == "summary":
+            self._draw_summary(screen)
+        else:
+            self._panel(screen, "drink", DRINK_PANEL, app.t("results.drink"), self.drink_rows)
+            self._panel(screen, "talk", TALK_PANEL, app.t("results.talk"), self.talk_rows)
         self._draw_bill(screen)
         self.buttons.draw(screen, app.font)
         _draw_notice(app, screen, self.notice, BILL.bottom + 8)

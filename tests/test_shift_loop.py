@@ -1,6 +1,7 @@
 """T033: the multi-shift loop. Round 1 (D053): three guests a night, one after another,
-each saved as they leave; Close the bar ends the night; a reload mid-night goes back to the
-bar for the next guest at the level the night started with."""
+each saved as they leave; Close the bar ends the night, whose screen shows every guest and
+the night's bill; a reload mid-night goes back to the bar for the next guest at the level
+the night started with."""
 
 import dataclasses
 
@@ -14,7 +15,9 @@ from bar_cadenza.domain.encounter import Outcome, VisitRecord
 from bar_cadenza.domain.session import Session
 from bar_cadenza.persistence.saves import load_save
 from bar_cadenza.scenes.shell import Bar, MainMenu, PreShift, Results
+from bar_cadenza.systems.economy import dollars
 from bar_cadenza.systems.visit import guests_for_shift, next_guest
+from bar_cadenza.ui.palette import CHAMPAGNE
 
 S = 1_000_000_000
 GUESTS = ["margot_hale", "theo_park", "finn_dune"]  # the balance's guest_order
@@ -109,3 +112,50 @@ def test_a_reload_mid_night_goes_back_to_the_bar_at_the_nights_level(new_app):
     click(app, "close")
     click(app, "next")
     assert isinstance(app.scene, PreShift) and app.level == 2 and "monkey_shoulder" in app.stock
+
+
+def test_the_end_of_the_night_shows_every_guest_and_the_nights_bill(new_app):
+    app = new_app
+    app.new_game("en")
+    t = app.t
+    assert Results(app).drink_rows(2000) == [(app.small_font, CHAMPAGNE, t("results.no_guests"))]
+    for guest in GUESTS:
+        app.finish_visit(record(1, guest), DRINK)  # pleased, not judged: final at once
+    app.go(Results(app))
+    names = [app.catalogue.characters[g].name.en for g in GUESTS]
+    for rows in (app.scene.drink_rows(2000), app.scene.talk_rows(2000)):
+        assert [row for _, _, row in rows if row in names] == names  # in the order they came
+    results = [app.results[f"shift1-{g}"] for g in GUESTS]
+    bill = dict(app.scene.bill())
+    assert bill[t("results.money.sale")] == dollars(sum(r.sale for r in results))
+    assert bill[t("results.money.xp")] == "+150"  # 50 each
+
+
+def test_the_night_opens_on_its_summary_and_details_shows_each_guest(new_app):
+    """Round 2: who came, how each went, the relationships before → after, the XP; the cash
+    at opening and now, the level-up waiting for the next shift, and what is running low."""
+    app = new_app
+    app.cheat_level = None  # the level earned
+    app.new_game("en")
+    for guest in GUESTS:
+        app.finish_visit(record(1, guest), DRINK)  # pleased, not judged: 50 XP, bond 1 + 1
+    app.stock["gordons"] = 1  # under a quarter of a pack
+    app.go(Results(app))
+    scene = app.scene
+    assert scene.page == "summary"
+    drinks = ("Bee's Knees", "Daiquiri", "Moscow Mule")
+    names = [app.catalogue.characters[g].name.en for g in GUESTS]
+    assert scene.summary_rows() == [
+        (name, f"{drink} · Pleased", "Not judged", "Stranger → Acquaintance", "+50")
+        for name, drink in zip(names, drinks)
+    ]
+    sales = dollars(app.cash)
+    assert scene.summary_lines() == [
+        f"Cash: $200.00 at opening → {sales} now",
+        "Level 3 next shift!",  # 150 XP
+        "Running low: Gordon's London Dry Gin. Buy before opening.",
+    ]
+    click(app, "page")
+    assert scene.page == "details" and dict(scene.buttons.items)["page"] == "Summary"
+    click(app, "page")
+    assert scene.page == "summary" and dict(scene.buttons.items)["page"] == "Details"

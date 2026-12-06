@@ -74,6 +74,20 @@ def test_what_was_told_before_is_known_and_the_memory_goes_with_the_request():
     assert {f.fact_id: f.told for f in context.facts}["margot_team_lead"] is True
 
 
+def test_the_ai_is_told_the_real_count_of_visits():
+    """The user's request 2026-12-06: a third visit replaying the return is visit 3, not the
+    script's 2; a request from before says the script's number; a count lower than the
+    script's is refused."""
+    third = [first(), VisitRecord("shift3-margot_hale", 3, "margot_hale", None, Outcome.POOR_FIT)]
+    visit = Visit(CATALOGUE, CATALOGUE.visits["margot_hale_return"], 5, "en", earlier=third)
+    request = build_request(visit, 0, SAVE_ID)
+    assert request.visit_number == 3 and assemble(request, CATALOGUE).visit_number == 3
+    older = request.model_copy(update={"visit_number": None})
+    assert assemble(older, CATALOGUE).visit_number == 2
+    with pytest.raises(AIError, match="not for a visit 1"):
+        assemble(request.model_copy(update={"visit_number": 1}), CATALOGUE)
+
+
 def test_a_later_visits_secret_never_comes_up_early():
     def ids(**kw):
         return {f.fact_id for f in eligible_facts(CATALOGUE, "margot_hale", **kw)}
@@ -94,7 +108,8 @@ def test_a_later_visits_secret_never_comes_up_early():
 
 def test_the_mock_speaks_the_return_scripts_lines():
     script = CATALOGUE.visits["theo_park_return"]
-    visit = Visit(CATALOGUE, script, 4, "ko")
+    met = [VisitRecord("shift2-theo_park", 2, "theo_park", "daiquiri", Outcome.PLEASED)]
+    visit = Visit(CATALOGUE, script, 4, "ko", earlier=met)
     visit.say("리뷰는 어땠어요?", 0, scripted=False)
     request = build_request(visit, 0, SAVE_ID)
     status, body = mock_backend(CATALOGUE)(request.model_dump_json().encode())

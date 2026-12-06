@@ -150,6 +150,8 @@ def build_request(
         memory_summary=summary[:MAX_SUMMARY],
         memories=tuple(remembered),
         visit_id=visit.script.visit_id,
+        visit_number=visit.meeting,
+        stage=visit.stage,
         told_facts=(*visit.known, *visit.facts),
         told_tastes=visit.order.revealed,
         order_recipe_id=visit.order.recipe_id,

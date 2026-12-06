@@ -34,7 +34,8 @@
           "en": "Stranger",
           "ko": "낯선 손님"
         },
-        "bond": 0
+        "bond": 0,
+        "manner": "The guest has just met, or barely knows, the bartender: polite and friendly, but a little reserved. Mostly small talk; personal matters stay light."
       },
       {
         "stage_id": "acquaintance",
@@ -42,7 +43,8 @@
           "en": "Acquaintance",
           "ko": "아는 손님"
         },
-        "bond": 2
+        "bond": 2,
+        "manner": "The guest knows the bartender a little and likes them: warm, at ease and glad to see them. They share bits of their own life and remember what the bartender told them."
       },
       {
         "stage_id": "regular",
@@ -50,7 +52,8 @@
           "en": "Regular",
           "ko": "단골"
         },
-        "bond": 5
+        "bond": 5,
+        "manner": "The guest is a regular here: relaxed and familiar. They joke and tease a little, ask how the bartender is doing, and talk about their life more openly."
       },
       {
         "stage_id": "confidant",
@@ -58,7 +61,8 @@
           "en": "Confidant",
           "ko": "속을 터놓는 사이"
         },
-        "bond": 9
+        "bond": 9,
+        "manner": "The guest trusts the bartender like a close friend: open about their worries and hopes, and they may ask for the bartender's advice and take it seriously."
       }
     ],
     "shake_styles": [

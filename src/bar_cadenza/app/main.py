@@ -214,6 +214,7 @@ class App:
         cheat = os.environ.get("BAR_CADENZA_LEVEL")
         self.cheat_level: int | None = int(cheat) if cheat else None
         self.seen_level = 1  # the level last shown before a shift: what is new since (T032)
+        self.shift_level = 1  # the level played this shift: XP raises it only between shifts
         self._cheat_until = 0.0  # its notice shows until then (time.monotonic)
         # T031: cents, and µl or garnish pieces per inventory item (D048); a new game's till played
         self.cash, self.stock = self._start()
@@ -224,7 +225,7 @@ class App:
     # starts, when a visit ends and when a shift ends. Each returns the notice's locale key.
     def new_game(self, language: Language) -> str:
         self.session, self.save_path, self.visits = Session(language=language), None, []
-        self.results, self.xp = {}, 0
+        self.results, self.xp, self.shift_level = {}, 0, 1
         self._forget()
         self.cash, self.stock = self._start()
         self.seen_level = self.level
@@ -240,10 +241,18 @@ class App:
 
     @property
     def level(self) -> int:
-        """The bartender's level (T032): the cheat's while one is set, else the XP's."""
+        """The bartender's level (T032): the cheat's while one is set, else the one this shift
+        is played at (`rise`)."""
         if self.cheat_level is not None:
             return min(max(self.cheat_level, 1), len(self.catalogue.progression.levels))
-        return progression.level_for(self.catalogue.progression, self.xp)
+        return self.shift_level
+
+    def rise(self) -> None:
+        """Between shifts (the user's request 2026-12-06): the level rises to the XP's, and each
+        item it opens gets its pack (`_grant`). XP earned during a shift waits for this, so
+        nothing new appears at the bar mid-shift."""
+        self.shift_level = progression.level_for(self.catalogue.progression, self.xp)
+        self._grant()
 
     @property
     def progress(self) -> progression.Progress:
@@ -276,13 +285,6 @@ class App:
         if (visit := getattr(self.scene, "visit", None)) is not None:
             visit.set_progress(progress)
         self._cheat_until = time.monotonic() + 2
-
-    def _earn(self, xp: int) -> None:
-        """XP earned (T032): a level it reaches delivers its packs (`_grant`)."""
-        before = self.level
-        self.xp += xp
-        if self.level != before:
-            self._grant()
 
     def _grant(self) -> None:
         """A pack of each item open at the level that has never had one, once: the stock row an
@@ -322,12 +324,14 @@ class App:
                 )
             except SaveError as exc:
                 log.warning("cannot settle the results: %s", exc)
-        before, self.xp = self.xp, sum(r.xp or 0 for r in rows) + sum(xps.values())
+        before = self.xp, self.shift_level
+        self.xp = sum(r.xp or 0 for r in rows) + sum(xps.values())
+        self.shift_level = progression.level_for(self.catalogue.progression, self.xp)
         try:  # a save from before T031: a new game's; an item its level opens: a pack (T032)
             books = open_books(path, *self._start())
         except SaveError as exc:
             log.warning("cannot load save: %s", exc)
-            self.xp = before
+            self.xp, self.shift_level = before
             return f"save.{exc.reason}"
         self.session, self.visits, self.save_path = session, visits, path
         self.results, (self.cash, self.stock) = results | late, books
@@ -393,7 +397,7 @@ class App:
             self.cash += result.sale + tip
             for item, units in used.items():
                 self.stock[item] = max(self.stock.get(item, 0) - units, 0)
-            self._earn(xp)
+            self.xp += xp
         if request is not None:
             self.judging[eid] = request
             self._judge(eid)
@@ -458,7 +462,7 @@ class App:
                 apply_judgement(self.save_path, to_row(done), tip, xp)
             except SaveError as exc:
                 log.warning("cannot save the result: %s", exc)
-        self._earn(xp)
+        self.xp += xp
 
     def _note(self, eid: str, why: str | None) -> None:
         """Why a result's judgement failed so far (None: being asked again)."""
@@ -487,7 +491,7 @@ class App:
                 settle_results(self.save_path, tips, xps)
             except SaveError as exc:
                 log.warning("cannot settle the results: %s", exc)
-        self._earn(sum(xps.values()))
+        self.xp += sum(xps.values())  # the level rises before the next shift (`rise`)
 
     def buy(self, packs: Mapping[str, int]) -> str | None:
         """Buy `packs` (per item, D048) between shifts (T031), with the cash: never into debt.

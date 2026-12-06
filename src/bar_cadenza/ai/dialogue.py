@@ -96,6 +96,10 @@ class DialogueRequest(Record):
     memory_summary: str = Field(default="", max_length=MAX_SUMMARY)  # earlier visits (T027)
     memories: tuple[Remembered, ...] = Field(default=(), max_length=MAX_MEMORIES)  # T028
     visit_id: ID | None = None  # the script this visit plays (T028); None: the first visit
+    # how many times the guest has come, this visit included (T032); None (a client from
+    # before): the script's number
+    visit_number: int | None = Field(default=None, ge=1)
+    stage: ID | None = None  # the guest's relationship stage (T032); None: an older game
     told_facts: tuple[ID, ...] = Field(default=(), max_length=MAX_LISTED)  # earlier visits too
     told_tastes: Preferences = Preferences()  # what the bartender has learned
     order_recipe_id: ID | None = None  # the recipe the guest named; None: a recommendation
@@ -131,6 +135,13 @@ class Candidate(Record):
     flavors: tuple[Flavor, ...]
 
 
+class Relationship(Record):
+    """How well the guest knows the bartender now (T032): the stage and how to talk at it."""
+
+    stage: ID
+    manner: str
+
+
 class DialogueContext(Record):
     contract_version: Literal[1] = CONTRACT_VERSION
     language: Language
@@ -139,6 +150,7 @@ class DialogueContext(Record):
     told_tastes: Preferences
     order: str | None  # the recipe the guest named; None: they asked for a recommendation
     visit_number: int  # the guest's nth visit, this one included (T028)
+    relationship: Relationship | None = None  # None: a request from an older game
     # the script it plays (T032: a visit's scripts differ by stage); never sent to the model
     visit_id: ID | None = Field(default=None, exclude=True)
     memory_summary: str

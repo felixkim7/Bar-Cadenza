@@ -20,12 +20,12 @@ from test_back_bar import ctrl
 from test_bar_views import key
 from test_evaluation import made, named
 from test_results import DRINK, EID, visit
-from test_visit import make
+from test_visit import make, talk
 
 from bar_cadenza.ai.client import accept, build_request
 from bar_cadenza.ai.dialogue import AIError
 from bar_cadenza.ai.mock import mock_backend
-from bar_cadenza.ai.server import handle
+from bar_cadenza.ai.server import assemble, eligible_facts, handle, render
 from bar_cadenza.app.main import StartupError, load_catalogue
 from bar_cadenza.app.paths import content_files, resource_root
 from bar_cadenza.domain.catalogue import (
@@ -236,7 +236,9 @@ def test_xp_is_earned_once_and_saved_and_a_new_level_brings_its_packs(new_app):
     app.finish_visit(visit(1, "offline"), DRINK)  # the same visit again: nothing
     assert (app.xp, app.level) == (50, 1)
     app.finish_visit(visit(2, "offline"), DRINK)
-    assert (app.xp, app.level) == (100, 2)
+    assert (app.xp, app.level) == (100, 1) and app.stock == first  # the shift goes on at 1
+    app.rise()  # between shifts (the user's request)
+    assert app.level == 2
     second = economy.packs_of(app.catalogue, Progress(app.unlocks, 2).items_open())
     assert app.stock == second  # a pack of each item level 2 opens, the rest untouched
     assert [r.xp for r in load_results(app.save_path)] == [50, 50]
@@ -670,7 +672,8 @@ def test_a_returns_stage_is_checked_at_startup(catalogue):
     assert with_visits(unknown) == ["visit 'margot_hale_return': unknown stage 'pal'"]
     alone = {k: v for k, v in catalogue.visits.items() if k != casual}
     assert with_visits(alone) == [
-        "visit 'margot_hale_return': needs 'acquaintance', but no return needs no stage"
+        f"visit 'margot_hale_{v}': needs {s!r}, but no return needs no stage"
+        for v, s in (("return", "acquaintance"), ("regular", "regular"), ("confidant", "confidant"))
     ]
     first = catalogue.visits["margot_hale_first_visit"].model_dump() | {"stage": "acquaintance"}
     with pytest.raises(ValidationError, match="a first visit needs no stage"):
@@ -700,3 +703,91 @@ def test_the_bond_picks_the_return_after_a_reload_and_the_journal_shows_it(new_a
 
 def catalogue_stage(app, stage_id):
     return next(s for s in app.catalogue.progression.stages if s.stage_id == stage_id)
+
+
+def test_the_level_rises_only_between_shifts_never_at_the_bar(new_app):
+    """The user's request 2026-12-06: a guest leaving with enough XP for a level, or a
+    judgement coming back, changes nothing at the bar until the next shift."""
+    app = new_app
+    bar = level_one_bar(app)
+    app.xp = 50  # 10 short of level 2
+    app.finish_visit(visit(1, "offline"), DRINK)  # as when the guest leaves: +50
+    app.frame([], 0)
+    assert app.xp == 100 and app.level == 1 and not bar.has_tool("vessel:mixing_glass")
+    assert bar.visit.progress.level == 1 and "spoon" not in bar.tool_rects()
+    shift = PreShift(app)  # the shift is over
+    assert app.level == 2 and shift.level_up is not None
+    assert app.progress.tool("mixing_glass")
+    assert set(app.catalogue.progression.levels[1].items) <= set(app.stock)  # its packs
+
+
+# --- after round 4: the stage in live dialogue, deeper secrets at higher stages ---
+def test_the_stage_goes_to_the_model_with_how_to_talk_at_it(catalogue):
+    """The user's decision 2026-12-06: the guest's stage, and the manner it gives, are in the
+    model's context (prompt v3); an older game sends none; a wrong stage is refused."""
+    earlier = met((1, "margot_hale", Outcome.PLEASED), (3, "margot_hale", Outcome.PLEASED))
+    script = catalogue.visits["margot_hale_regular"]
+    visit = Visit(catalogue, script, 5, "en", earlier=earlier, stage="regular")
+    request = build_request(visit, 0, "a" * 32)
+    assert (request.stage, request.visit_number) == ("regular", 3)
+    context = assemble(request, catalogue)
+    regular = next(s for s in catalogue.progression.stages if s.stage_id == "regular")
+    assert (context.relationship.stage, context.relationship.manner) == ("regular", regular.manner)
+    instructions, data = render(context)
+    assert "`relationship`" in instructions and regular.manner in data
+    assert "visit_id" not in json.loads(data)  # the script stays the game's
+    assert assemble(request.model_copy(update={"stage": None}), catalogue).relationship is None
+    with pytest.raises(AIError, match="unknown stage 'pal'"):
+        assemble(request.model_copy(update={"stage": "pal"}), catalogue)
+    with pytest.raises(AIError, match="needs more than stage 'acquaintance'"):
+        assemble(request.model_copy(update={"stage": "acquaintance"}), catalogue)
+
+
+def test_deeper_secrets_wait_for_regular_and_confidant(catalogue):
+    def script(shift, visits, band="high"):
+        bands = {v.encounter_id: band for v in visits}
+        return script_for_shift(catalogue, shift, visits, bands).visit_id
+
+    good = [(n, "margot_hale", Outcome.PLEASED) for n in (1, 3, 5)]  # +3 a visit
+    assert script(3, met(*good[:1])) == "margot_hale_return"  # 3: Acquaintance
+    assert script(5, met(*good[:2])) == "margot_hale_regular"  # 6: Regular
+    assert script(7, met(*good)) == "margot_hale_confidant"  # 9: Confidant
+    assert script(7, met(*good), "neutral") == "margot_hale_regular"  # 6
+    assert script(5, met(*good[:2]), "neutral") == "margot_hale_return"  # 4
+
+    def secrets(vid, served=True):
+        cid = catalogue.visits[vid].character_id
+        return {f.fact_id for f in eligible_facts(catalogue, cid, served, (), vid)}
+
+    deeper = {"margot_mother", "margot_letter", "theo_grandmother", "theo_invite"}
+    for vid in ("casual", "return"):
+        assert not deeper & (secrets(f"margot_hale_{vid}") | secrets(f"theo_park_{vid}"))
+    assert secrets("margot_hale_regular") & deeper == {"margot_mother"}
+    assert secrets("theo_park_regular") & deeper == {"theo_grandmother"}
+    assert {"margot_letter", "margot_mother", "margot_deposit"} <= secrets("margot_hale_confidant")
+    assert "theo_invite" in secrets("theo_park_confidant", served=False)  # before serving
+
+
+@pytest.mark.parametrize("lang", ["en", "ko"])
+def test_offline_the_regulars_return_tells_its_secret_in_its_turn(catalogue, lang):
+    earlier = met((2, "theo_park", Outcome.PLEASED), (4, "theo_park", Outcome.PLEASED))
+    script = catalogue.visits["theo_park_regular"]
+    visit = Visit(catalogue, script, 6, lang, earlier=earlier, stage="regular")
+    assert visit.lines[0].text == getattr(script.greeting.pleased, lang)
+    assert talk(visit) == getattr(script.before_serving[0], lang) and visit.facts == []
+    assert talk(visit, 10 * 10**9) == getattr(script.before_serving[1], lang)
+    assert visit.facts == ["theo_grandmother"]
+
+
+def test_the_bar_tells_the_visit_its_guests_stage(new_app):
+    app = new_app
+    app.cheat_level = None
+    app.new_game("en")
+    app.finish_visit(*met((1, "margot_hale", Outcome.PLEASED)))  # 1 + 1: Acquaintance
+    app.save_game(Session("en", shift=3))
+    assert app.continue_game() is None
+    app.go(Bar(app))
+    assert (app.scene.visit.script.visit_id, app.scene.visit.stage) == (
+        "margot_hale_return",
+        "acquaintance",
+    )

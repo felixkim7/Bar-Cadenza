@@ -457,11 +457,13 @@ class ShakeStyle(Record):
 
 
 class Stage(Record):
-    """A relationship stage (T032), reached at `bond` points with a guest."""
+    """A relationship stage (T032), reached at `bond` points with a guest. `manner`: how a
+    guest at this stage talks, for the live dialogue's model (English, like its prompt)."""
 
     stage_id: ID
     name: Localized
     bond: int = Field(ge=0)
+    manner: Text
 
 
 class Level(Record):

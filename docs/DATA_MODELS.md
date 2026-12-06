@@ -64,7 +64,7 @@ T017C additions (D033):
 
 T032 additions (D052, B033):
 - **`Progression`** (content/catalog/progression.json, one file only): `intermediate_from`, `advanced_from`, `visit_xp`/`visit_bond` (`ByOutcome`), `talk_xp`/`talk_bond` (`ByBand`: low, neutral, high), `stages` (`Stage`: ID, name, bond), `levels` (`Level`: number, total XP, items, tools, recipes), `shake_styles` (`ShakeStyle`: `from_level`, optional `takes`, `tier`, `recipes` it covers; `strength` at least, `pattern` one of, `levels` at least), `shake_cost` and `shake_cost_max` (`PerBand`: beginner, intermediate, advanced). `Tool`: shaker, mixing_glass, bar_spoon, crushed_ice, muddler, blender, picks.
-- **`VisitScript.stage`** (optional, a return's): the relationship stage it needs; a guest's scripts are unique by (visit, stage). **`DialogueContext.visit_id`**: the script played, for the mock; excluded from what the model is sent.
+- **`VisitScript.stage`** (optional, a return's): the relationship stage it needs; a guest's scripts are unique by (visit, stage). **`DialogueContext.visit_id`**: the script played, for the mock; excluded from what the model is sent. **`Stage.manner`**: how a guest at the stage talks, for the live model (English). **`DialogueRequest.stage`** (optional): the guest's stage; **`DialogueContext.relationship`** (`Relationship`: stage, manner), none for an older game. **`DialogueRequest.visit_number`** (optional, ≥ 1): how many times the guest has come, this visit included; none (an older game): the script's number; below the script's number is refused.
 - **`RecipeIngredient.bottle_id`** (optional): a brand; only that bottle of the line's ingredient makes it (`RecipeDefinition.brands()`). **`Balance.wrong_brand`** (provisional, 5).
 
 T039 additions (D041):

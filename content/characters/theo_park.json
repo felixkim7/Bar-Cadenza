@@ -14,7 +14,9 @@
       ],
       "private_facts": [
         {"fact_id": "theo_business_school", "text": {"en": "Left business school to cook and has not told his parents yet.", "ko": "요리를 하려고 경영대를 그만뒀고, 부모님께는 아직 말하지 않았다."}},
-        {"fact_id": "theo_review", "text": {"en": "A food blogger reviewed his short rib and called the glaze \"reckless, in the best way.\"", "ko": "푸드 블로거가 그의 소갈비를 리뷰하며 글레이즈를 \"좋은 의미로 무모하다\"고 했다."}}
+        {"fact_id": "theo_review", "text": {"en": "A food blogger reviewed his short rib and called the glaze \"reckless, in the best way.\"", "ko": "푸드 블로거가 그의 소갈비를 리뷰하며 글레이즈를 \"좋은 의미로 무모하다\"고 했다."}},
+        {"fact_id": "theo_grandmother", "text": {"en": "The gochujang glaze is his late grandmother's recipe; he learned to cook in her kitchen.", "ko": "고추장 글레이즈는 돌아가신 할머니의 레시피이고, 그는 할머니의 부엌에서 요리를 배웠다."}},
+        {"fact_id": "theo_invite", "text": {"en": "Has booked his parents a table at the bistro for his mother's birthday, to tell them the truth over his short rib.", "ko": "어머니 생신에 맞춰 부모님 자리를 비스트로에 예약해 두었고, 자기 갈비 요리를 앞에 두고 사실을 말씀드릴 생각이다."}}
       ],
       "preferences": {
         "likes": ["sour", "citrus"],
@@ -255,6 +257,176 @@
         "ko": "버스 왔네요. 고마워요, 다음에 또 봬요."
       },
       "provenance": "Provisional casual return (T032 round 4, D052), Claude's draft for the user to review: played on a return while his bond is below Acquaintance (his story return needs it). Small talk only: no secret, no new fact. The greeting and the order follow the last visit, as in any return. The short visit: his drink lasts 90 s."
+    },
+    {
+      "visit_id": "theo_park_regular",
+      "character_id": "theo_park",
+      "visit": 3,
+      "stage": "regular",
+      "greeting": {
+        "pleased": {
+          "en": "My usual, chef! Tart, classic. I've even got time to sit down tonight.",
+          "ko": "늘 먹던 걸로요, 셰프! 새콤하게, 클래식으로요. 오늘은 앉아 있을 시간도 있어요."
+        },
+        "otherwise": {
+          "en": "A daiquiri, please. Tart, classic, nothing frozen. You know the drill by now.",
+          "ko": "다이키리 한 잔 주세요. 새콤하게, 클래식으로, 프로즌 말고요. 이제 아시죠?"
+        }
+      },
+      "recipe_id": "daiquiri",
+      "revealed": {
+        "likes": [
+          "sour"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "Slow night, for once. I spent it teaching the new kid to brunoise. He cried a little. So did I, my first time.",
+          "ko": "웬일로 한가한 밤이었어요. 신입한테 브뤼누아즈 써는 법을 가르쳤는데, 좀 울더라고요. 저도 처음엔 울었어요."
+        },
+        {
+          "en": "You know that glaze everyone talks about? It's my grandmother's gochujang. I learned to cook standing on a stool in her kitchen.",
+          "ko": "다들 얘기하는 그 글레이즈 있잖아요? 할머니 고추장이에요. 할머니 부엌에서 의자 밟고 서서 요리를 배웠거든요.",
+          "reveals": [
+            "theo_grandmother"
+          ]
+        }
+      ],
+      "waiting": {
+        "en": "No rush tonight. Well, the usual amount of rush.",
+        "ko": "오늘은 천천히 하세요. 음, 평소만큼만 서둘러 주세요."
+      },
+      "discarded": {
+        "en": "A remake? That's the job. Plate it right.",
+        "ko": "다시요? 그게 일이죠. 제대로 내 주세요."
+      },
+      "nudge": {
+        "en": "…Hey, you okay back there? You've gone quiet.",
+        "ko": "…저기, 괜찮아요? 조용해지셨네요."
+      },
+      "reactions": {
+        "pleased": {
+          "en": "That's my drink. You've got it down.",
+          "ko": "이게 제 술이죠. 완전히 익히셨네요."
+        },
+        "poor_fit": {
+          "en": "Tasty, but that's not my daiquiri, chef.",
+          "ko": "맛있긴 한데, 제 다이키리는 아니에요, 셰프."
+        },
+        "poorly_made": {
+          "en": "Close. You've done it better than this.",
+          "ko": "아깝다. 전엔 이것보다 잘하셨잖아요."
+        },
+        "unfinished": {
+          "en": "Hm. Pulled it off the heat early, huh?",
+          "ko": "음. 불에서 일찍 내리셨네요?"
+        }
+      },
+      "after_serving": [
+        {
+          "en": "She'd have hated that blogger. 'Reckless'? She'd say I didn't use enough.",
+          "ko": "할머니였으면 그 블로거 싫어하셨을 거예요. '무모하다'고요? 오히려 너무 적게 넣었다고 하셨겠죠."
+        },
+        {
+          "en": "What about you? Who taught you to do this?",
+          "ko": "그쪽은요? 이 일은 누구한테 배웠어요?"
+        }
+      ],
+      "lingering": {
+        "en": "A couple more sips. I'm in no hurry tonight, for once.",
+        "ko": "몇 모금만 더요. 오늘은 웬일로 안 바빠요."
+      },
+      "drink_ms": 120000,
+      "farewell": {
+        "en": "There's my bus. See you next week, chef.",
+        "ko": "버스 왔네요. 다음 주에 봬요, 셰프."
+      },
+      "provenance": "Provisional return (T032, after round 4, D052), Claude's draft for the user to review: played from the guest's third visit once their bond reaches Regular; it tells theo_grandmother, a private fact no earlier script tells, so the live AI may tell it only in this visit or later. His drink lasts 2 minutes of game time."
+    },
+    {
+      "visit_id": "theo_park_confidant",
+      "character_id": "theo_park",
+      "visit": 4,
+      "stage": "confidant",
+      "greeting": {
+        "pleased": {
+          "en": "The usual, please. I need my hands to stop shaking.",
+          "ko": "늘 먹던 걸로 주세요. 손 떨리는 것 좀 멈추게요."
+        },
+        "otherwise": {
+          "en": "A daiquiri, please. Tart, classic. I need my hands to stop shaking.",
+          "ko": "다이키리 한 잔 주세요. 새콤하게, 클래식으로요. 손 떨리는 것 좀 멈추게요."
+        }
+      },
+      "recipe_id": "daiquiri",
+      "revealed": {
+        "likes": [
+          "sour"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "I did something. Either very brave or very stupid.",
+          "ko": "제가 일을 하나 저질렀어요. 엄청 용감한 건지, 엄청 멍청한 건지 모르겠어요."
+        },
+        {
+          "en": "I booked my parents a table at the bistro for Mom's birthday. I'm cooking. And over the short rib, I'm telling them I left school.",
+          "ko": "엄마 생신에 맞춰 부모님 자리를 비스트로에 예약했어요. 요리는 제가 하고요. 그 갈비를 앞에 두고 학교 그만둔 걸 말씀드리려고요.",
+          "reveals": [
+            "theo_invite"
+          ]
+        }
+      ],
+      "waiting": {
+        "en": "Take your time. Honestly, take all the time you want.",
+        "ko": "천천히 하세요. 진짜로, 얼마든지요."
+      },
+      "discarded": {
+        "en": "Starting over? Good. Do it right, not fast. Look who's talking.",
+        "ko": "다시요? 좋아요. 빨리 말고 제대로요. 제가 할 소리는 아니지만요."
+      },
+      "nudge": {
+        "en": "…Say something. You're the only one I've told.",
+        "ko": "…뭐라도 말해 줘요. 이 얘기 한 사람 그쪽밖에 없어요."
+      },
+      "reactions": {
+        "pleased": {
+          "en": "Perfect. Okay. I can do this.",
+          "ko": "완벽해요. 좋아요. 할 수 있어요."
+        },
+        "poor_fit": {
+          "en": "That's not my daiquiri. Funny, nothing's going to plan tonight.",
+          "ko": "제 다이키리가 아니네요. 오늘은 뭐 하나 계획대로 되는 게 없네요."
+        },
+        "poorly_made": {
+          "en": "Off by a little. Like my nerves.",
+          "ko": "살짝 어긋났네요. 제 신경처럼요."
+        },
+        "unfinished": {
+          "en": "Not done yet. Neither is my speech.",
+          "ko": "아직 덜 됐네요. 제가 할 말도 그렇고요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "What if they walk out? Dad drove two hours to see my business school. He framed the acceptance letter.",
+          "ko": "부모님이 그냥 나가 버리시면 어떡하죠? 아빠는 경영대 구경하려고 두 시간을 운전해 오셨어요. 합격 통지서도 액자에 넣어 두셨고요."
+        },
+        {
+          "en": "You'd tell them, right? Over dinner, I mean. Not in a text.",
+          "ko": "그쪽이라면 말하겠죠? 저녁 먹으면서요. 문자 말고요."
+        }
+      ],
+      "lingering": {
+        "en": "Just let me finish this. Then I'll practise my speech on the bus.",
+        "ko": "이거만 다 마실게요. 그리고 버스에서 할 말 연습할래요."
+      },
+      "drink_ms": 120000,
+      "farewell": {
+        "en": "Wish me luck, chef. I'll tell you how it goes.",
+        "ko": "행운을 빌어 줘요, 셰프. 어떻게 됐는지 말해 줄게요."
+      },
+      "provenance": "Provisional return (T032, after round 4, D052), Claude's draft for the user to review: played from the guest's fourth visit once their bond reaches Confidant; it tells theo_invite, a private fact no earlier script tells, so the live AI may tell it only in this visit or later. He asks the bartender's advice; his drink lasts 2 minutes of game time."
     }
   ]
 }

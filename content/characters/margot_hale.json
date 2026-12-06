@@ -14,7 +14,9 @@
       ],
       "private_facts": [
         {"fact_id": "margot_studio", "text": {"en": "Has saved a year's rent for a small made-to-measure dress studio, but is afraid to leave a steady job.", "ko": "작은 맞춤 드레스 작업실을 얻을 일 년 치 월세를 모아 뒀지만, 안정된 직장을 그만두기가 두렵다."}},
-        {"fact_id": "margot_deposit", "text": {"en": "Put a deposit on a small studio above a tailor's shop and takes dress orders on weekends, without quitting her job yet.", "ko": "양복점 위층의 작은 작업실에 계약금을 걸고, 회사는 그만두지 않은 채 주말에만 드레스 주문을 받는다."}}
+        {"fact_id": "margot_deposit", "text": {"en": "Put a deposit on a small studio above a tailor's shop and takes dress orders on weekends, without quitting her job yet.", "ko": "양복점 위층의 작은 작업실에 계약금을 걸고, 회사는 그만두지 않은 채 주말에만 드레스 주문을 받는다."}},
+        {"fact_id": "margot_mother", "text": {"en": "Her mother, a seamstress, taught her to sew and still says a steady office job is the only safe life.", "ko": "재봉사였던 어머니에게 바느질을 배웠고, 어머니는 지금도 안정된 회사 일이 유일하게 안전한 삶이라고 말한다."}},
+        {"fact_id": "margot_letter", "text": {"en": "Has written her resignation letter and carries it in her bag, waiting for the nerve to hand it in.", "ko": "사직서를 써서 가방에 넣고 다니며, 낼 용기가 생기기를 기다리고 있다."}}
       ],
       "preferences": {
         "likes": ["citrus", "sweet"],
@@ -297,6 +299,186 @@
         "ko": "자, 막차는 안 기다려 주니까요. 좋은 밤 보내세요."
       },
       "provenance": "Provisional casual return (T032 round 4, D052), Claude's draft for the user to review: played on a return while her bond is below Acquaintance (her story return needs it). Small talk only: no secret, no new fact. The greeting and the order follow the last visit, as in any return. Her drink lasts 2 minutes of game time."
+    },
+    {
+      "visit_id": "margot_hale_regular",
+      "character_id": "margot_hale",
+      "visit": 3,
+      "stage": "regular",
+      "greeting": {
+        "pleased": {
+          "en": "Evening, you. The usual, please. You know the one.",
+          "ko": "안녕하세요. 늘 마시던 걸로 주세요. 뭔지 아시죠?"
+        },
+        "otherwise": {
+          "en": "Evening, you. Surprise me tonight. Gin, bright, nothing bitter. You know me by now.",
+          "ko": "안녕하세요. 오늘은 알아서 놀라게 해 주세요. 진으로, 상큼하게, 쓴맛은 빼고요. 이제 제 입맛 아시잖아요."
+        }
+      },
+      "revealed": {
+        "likes": [
+          "citrus"
+        ],
+        "dislikes": [
+          "bitter"
+        ],
+        "favorite_spirits": [
+          "gin"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "I wore my first paid commission to the office today. Nobody guessed. I felt like a spy.",
+          "ko": "오늘 처음으로 돈 받고 지은 옷을 입고 출근했어요. 아무도 몰랐어요. 첩보원이 된 기분이었죠."
+        },
+        {
+          "en": "My mother taught me to sew, you know. She took in hems for half the street. She still says an office job is the only safe life.",
+          "ko": "바느질은 엄마한테 배웠어요. 동네 사람 절반의 치맛단을 엄마가 줄여 줬죠. 엄마는 지금도 회사 일이 제일 안전한 삶이래요.",
+          "reveals": [
+            "margot_mother"
+          ]
+        }
+      ],
+      "waiting": {
+        "en": "Take your time. I'm in no hurry tonight.",
+        "ko": "천천히 하세요. 오늘은 하나도 안 급해요."
+      },
+      "discarded": {
+        "en": "Starting over? Good. Never send out a crooked seam.",
+        "ko": "다시 하세요? 좋아요. 삐뚤어진 솔기는 내보내는 게 아니죠."
+      },
+      "nudge": {
+        "en": "…Hey. Still with me back there?",
+        "ko": "…저기요. 아직 거기 계시죠?"
+      },
+      "reactions": {
+        "pleased": {
+          "en": "Perfect. You really do know me by now.",
+          "ko": "완벽해요. 이제 정말 제 입맛을 아시네요."
+        },
+        "poor_fit": {
+          "en": "It's lovely work, but it isn't me tonight.",
+          "ko": "솜씨는 좋은데, 오늘 제 입맛은 아니에요."
+        },
+        "poorly_made": {
+          "en": "Hm. You've made this better before.",
+          "ko": "음. 전에는 더 잘 만드셨잖아요."
+        },
+        "unfinished": {
+          "en": "Hm. This one needed a little longer.",
+          "ko": "음. 이건 조금 더 했어야 했네요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "She'd be horrified by the studio. Or secretly proud. With her it's hard to tell the difference.",
+          "ko": "엄마가 작업실 얘기를 들으면 기겁하실 거예요. 아니면 속으로 뿌듯해하시거나요. 엄마는 그 둘이 잘 구분이 안 돼요."
+        },
+        {
+          "en": "How about you? Do you ever want to run off and do something else, or is this it for you?",
+          "ko": "그쪽은요? 다 놓고 다른 일 해 보고 싶은 적 있어요, 아니면 이게 천직이에요?"
+        }
+      ],
+      "lingering": {
+        "en": "I'll stay a little longer, if that's all right.",
+        "ko": "괜찮으면 조금만 더 있다 갈게요."
+      },
+      "drink_ms": 180000,
+      "farewell": {
+        "en": "Last train. Same time next week?",
+        "ko": "막차 시간이에요. 다음 주 이 시간에 봬요?"
+      },
+      "provenance": "Provisional return (T032, after round 4, D052), Claude's draft for the user to review: played from the guest's third visit once their bond reaches Regular; it tells margot_mother, a private fact no earlier script tells, so the live AI may tell it only in this visit or later. Her drink lasts 3 minutes of game time."
+    },
+    {
+      "visit_id": "margot_hale_confidant",
+      "character_id": "margot_hale",
+      "visit": 4,
+      "stage": "confidant",
+      "greeting": {
+        "pleased": {
+          "en": "I'm so glad you're here tonight. The usual, please. I need it.",
+          "ko": "오늘 계셔서 정말 다행이에요. 늘 마시던 걸로요. 오늘은 꼭 필요해요."
+        },
+        "otherwise": {
+          "en": "I'm so glad you're here tonight. Gin, something bright, nothing bitter. You choose.",
+          "ko": "오늘 계셔서 정말 다행이에요. 진으로, 상큼하게, 쓴맛은 빼고요. 골라 주세요."
+        }
+      },
+      "revealed": {
+        "likes": [
+          "citrus"
+        ],
+        "dislikes": [
+          "bitter"
+        ],
+        "favorite_spirits": [
+          "gin"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "Can I show you something? Don't laugh.",
+          "ko": "뭐 하나 보여 드려도 돼요? 웃지 마세요."
+        },
+        {
+          "en": "It's my resignation letter. I wrote it three weeks ago, and it's been riding around in my bag ever since, getting creased.",
+          "ko": "사직서예요. 3주 전에 썼는데, 그 뒤로 계속 가방에 넣고 다녀서 다 구겨졌어요.",
+          "reveals": [
+            "margot_letter"
+          ]
+        }
+      ],
+      "waiting": {
+        "en": "Take your time. I'm not going anywhere.",
+        "ko": "천천히 하세요. 어디 안 가요."
+      },
+      "discarded": {
+        "en": "Starting over? Honestly, I respect that more than you know.",
+        "ko": "다시 하세요? 사실 그런 거, 제가 생각보다 훨씬 존경해요."
+      },
+      "nudge": {
+        "en": "…You've gone quiet. Say something, I'm nervous.",
+        "ko": "…조용해지셨네요. 뭐라도 말해 줘요, 떨린단 말이에요."
+      },
+      "reactions": {
+        "pleased": {
+          "en": "That's exactly right. Thank you. Really.",
+          "ko": "딱 이거예요. 고마워요. 진심으로요."
+        },
+        "poor_fit": {
+          "en": "It's beautifully made, but it isn't what I wanted tonight.",
+          "ko": "정말 잘 만드셨는데, 오늘 원한 건 아니에요."
+        },
+        "poorly_made": {
+          "en": "Something's off. We're both a bit rattled tonight, I think.",
+          "ko": "뭔가 어긋났네요. 오늘은 우리 둘 다 좀 정신이 없나 봐요."
+        },
+        "unfinished": {
+          "en": "Hm. It isn't finished. Neither am I, I suppose.",
+          "ko": "음. 덜 됐네요. 저도 그렇지만요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "The studio has more orders than I have weekends now. Every Monday I sit at my desk and think about that letter.",
+          "ko": "이제 작업실 주문이 주말보다 많아요. 월요일마다 책상에 앉아서 그 편지 생각만 해요."
+        },
+        {
+          "en": "If you were me, would you hand it in? Be honest. You've heard the whole story.",
+          "ko": "그쪽이 저라면 낼 거예요? 솔직하게요. 이야기는 처음부터 다 들으셨잖아요."
+        }
+      ],
+      "lingering": {
+        "en": "Let me sit with this a while.",
+        "ko": "잠깐 이대로 좀 앉아 있을게요."
+      },
+      "drink_ms": 240000,
+      "farewell": {
+        "en": "Thank you for tonight. I mean it. Wish me luck.",
+        "ko": "오늘 고마웠어요. 진심이에요. 행운을 빌어 줘요."
+      },
+      "provenance": "Provisional return (T032, after round 4, D052), Claude's draft for the user to review: played from the guest's fourth visit once their bond reaches Confidant; it tells margot_letter, a private fact no earlier script tells, so the live AI may tell it only in this visit or later. She asks the bartender's advice; her drink lasts 4 minutes of game time."
     }
   ]
 }

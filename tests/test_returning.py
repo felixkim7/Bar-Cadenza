@@ -78,10 +78,13 @@ def test_a_later_visits_secret_never_comes_up_early():
     def ids(**kw):
         return {f.fact_id for f in eligible_facts(CATALOGUE, "margot_hale", **kw)}
 
-    assert "margot_deposit" not in ids(served=True, visit=1)
-    assert {"margot_deposit", "margot_studio"} <= ids(served=False, visit=2)  # the first's too
+    assert "margot_deposit" not in ids(served=True)  # the first visit's
+    story = ids(served=False, visit_id="margot_hale_return")
+    assert {"margot_deposit", "margot_studio"} <= story  # the first's too
+    casual = ids(served=True, visit_id="margot_hale_casual")  # a casual return (T032)
+    assert "margot_studio" in casual and "margot_deposit" not in casual
     assert "theo_business_school" not in {
-        f.fact_id for f in eligible_facts(CATALOGUE, "theo_park", True, visit=1)
+        f.fact_id for f in eligible_facts(CATALOGUE, "theo_park", True)
     }
     visit = Visit(CATALOGUE, CATALOGUE.visits["theo_park_return"], 4, "en")
     request = build_request(visit, 0, SAVE_ID).model_copy(update={"character_id": "margot_hale"})

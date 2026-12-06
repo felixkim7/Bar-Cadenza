@@ -46,6 +46,7 @@ from bar_cadenza.systems.economy import name as item_name
 from bar_cadenza.systems.evaluation import Finding, asked
 from bar_cadenza.systems.ice import ICE_KINDS, ICE_UL, ICED, WATER
 from bar_cadenza.systems.pouring import Pour
+from bar_cadenza.systems.progression import band, shake_style
 from bar_cadenza.systems.rapport import not_judged
 from bar_cadenza.systems.recipe_book import RecipeBook
 from bar_cadenza.systems.shaking import MIN_TRAVEL, style
@@ -57,6 +58,7 @@ from bar_cadenza.systems.visit import (
     RIMS,
     STIRRED_IN,
     STRAINED_FROM,
+    Locked,
     OutOfStock,
     Visit,
     encounter_id,
@@ -84,7 +86,7 @@ from bar_cadenza.ui.buttons import ButtonList
 from bar_cadenza.ui.fonts import load_font
 from bar_cadenza.ui.input_router import InputRouter
 from bar_cadenza.ui.palette import BALSAMICO, BURNT_COFFEE, CHAMPAGNE, HONEY_GARLIC, WHISKEY_SOUR
-from bar_cadenza.ui.recipe_book import BOOK, BookView
+from bar_cadenza.ui.recipe_book import BOOK, BookView, shake_part, shake_text
 from bar_cadenza.ui.shaker_swing import Swing
 from bar_cadenza.ui.text_input import TextField, draw_field, wrap_spans
 
@@ -466,6 +468,44 @@ def _draw_frame(
         screen.blit(text, text.get_rect(center=banner.center))
 
 
+TOOL_NAMES = {  # each tool a level opens, by its locale key (T032)
+    "shaker": "bar.prop_shaker",
+    "mixing_glass": "bar.prop_mixing_glass",
+    "bar_spoon": "bar.prop_spoon",
+    "crushed_ice": "bar.ice.crushed",
+    "muddler": "bar.prop_muddler",
+    "blender": "bar.prop_blender",
+    "picks": "bar.prop_picks",
+}
+
+
+TOOL_AT = {  # each tool a level opens, by what is pressed and named at the bar (T032)
+    "shaker": "shaker",
+    "mixing_glass": "mixing_glass",
+    "blender": "blender",
+    "spoon": "bar_spoon",
+    "muddler": "muddler",
+    "ice:crushed": "crushed_ice",
+    **{f"vessel:{v}": v for v in ("shaker", "mixing_glass", "blender")},
+    **{f"pick:{k}": "picks" for k in PICK_ART},
+}
+
+
+def _locked_why(app: App, rid: str, level: int) -> str:
+    """Why a recipe is locked (T032): the level that opens it and the first three things it
+    still waits for (ingredients, bottles and tools), if any."""
+    waiting = app.unlocks.waiting(rid, app.level)[:3]
+    names = [
+        app.t(TOOL_NAMES[i])
+        if kind == "tool"
+        else getattr(item_name(app.catalogue, i), app.session.language)
+        for kind, i, _ in waiting
+    ]
+    if not names:
+        return app.t("book.locked_level", level=level)
+    return app.t("book.locked_needs", level=level, what=", ".join(names))
+
+
 def _draw_notice(app: App, screen, key: str | None, y: int = 560) -> None:
     if key:
         text = app.small_font.render(app.t(key), True, CHAMPAGNE)
@@ -637,6 +677,10 @@ class PreShift:
 
     def __init__(self, app: App, notice: str | None = None) -> None:
         self.app, self.notice = app, notice
+        self.level_up = None  # what the levels reached since the last shift opened (T032)
+        if app.level > app.seen_level:
+            self.level_up = app.unlocks.opened(app.seen_level, app.level)
+        app.seen_level = app.level
         items = [
             ("open", app.t("preshift.open")),
             ("journal", app.t("preshift.journal")),
@@ -644,7 +688,7 @@ class PreShift:
         ]
         self.buttons = ButtonList(items, CENTER_X, 330)
         stock = lambda iid: app.stock.get(iid, 0)  # noqa: E731
-        book = RecipeBook(app.catalogue, app.session.language, left=stock)
+        book = RecipeBook(app.catalogue, app.session.language, app.progress, stock)
         self.book = BookView(app, book, shop=True)
         self.book_open = self.searching = False
         self.pointer = (0, 0)
@@ -667,11 +711,31 @@ class PreShift:
         self.searching, self._ime_rect = on, None
         (pygame.key.start_text_input if on else pygame.key.stop_text_input)()
 
+    def level_text(self) -> str:
+        """The level, its band and the XP toward the next one (T032)."""
+        app = self.app
+        p, level = app.catalogue.progression, app.level
+        values = {"level": level, "band": app.t(f"band.{band(p, level)}"), "xp": f"{app.xp:,}"}
+        if level == len(p.levels):
+            return app.t("preshift.level_max", **values)
+        return app.t("preshift.level", next=f"{p.levels[level].xp:,}", **values)
+
+    def level_up_text(self) -> str:
+        """What the levels reached since the last shift opened: how many bottles and
+        ingredients and recipes, and the tools by name."""
+        app, opened = self.app, self.level_up
+        tools = "".join(f", {app.t(TOOL_NAMES[t])}" for t in opened["tools"])
+        return app.t(
+            "preshift.level_up",
+            level=app.level,
+            items=len(opened["items"]),
+            recipes=len(opened["recipes"]),
+            tools=tools,
+        )
+
     def why_not(self, rid: str) -> str:
         level = self.book.book.locked(rid)
-        return (
-            self.app.t("book.locked_level", level=level) if level else self.app.t("book.no_shift")
-        )
+        return _locked_why(self.app, rid, level) if level else self.app.t("book.no_shift")
 
     def handle(self, event) -> None:
         if event.type == pygame.MOUSEMOTION or (
@@ -735,8 +799,17 @@ class PreShift:
             app.t("preshift.cash", cash=dollars(app.cash)), True, CHAMPAGNE
         )
         screen.blit(cash, cash.get_rect(midtop=(CENTER_X, 236)))
+        level = app.small_font.render(self.level_text(), True, WHISKEY_SOUR)
+        screen.blit(level, level.get_rect(midtop=(CENTER_X, 272)))
         self.buttons.draw(screen, app.font)
         _draw_notice(app, screen, self.notice)
+        if self.level_up:
+            rows = _wrapped(app.small_font, self.level_up_text(), 900)
+            y = 600 - len(rows) * app.small_font.get_linesize()
+            for row in rows:
+                text = app.small_font.render(row, True, WHISKEY_SOUR)
+                screen.blit(text, text.get_rect(midtop=(CENTER_X, y)))
+                y += app.small_font.get_linesize()
         if self.book_open:
             caret = self.book.draw(screen, self.searching, self.why_not, None)
             if self.searching and caret != self._ime_rect:  # the IME's window at the caret
@@ -792,7 +865,8 @@ class Bar:
         self.app = app
         t, session = app.t, app.session
         self.opened_ns = self._last_ns = app.sim.sim_ns
-        script = script_for_shift(app.catalogue, session.shift, app.visits)  # returns (T028)
+        # returns (T028), by the guest's relationship stage (T032)
+        script = script_for_shift(app.catalogue, session.shift, app.visits, app.bands())
         cid = script.character_id
         done = encounter_id(session.shift, cid) in session.visited
         earlier = [v for v in app.visits if v.character_id == cid and v.shift < session.shift]
@@ -807,6 +881,7 @@ class Bar:
                 app.sim.sim_ns,
                 earlier,
                 app.stock,  # what the visit uses is taken off once it is saved (T031)
+                app.progress,  # what the level has opened (T032)
             )
         )
         live = app.runner and self.visit
@@ -818,7 +893,7 @@ class Bar:
         self.field = TextField()
         placed = app.assets.placed(SCENE)
         self.homes = {a.asset_id: r for a, r in placed}
-        self._well_ice: tuple[pygame.Surface, pygame.Rect] | None = None  # laid out once
+        self._well_ice: tuple[pygame.Surface, pygame.Rect, bool] | None = None  # laid out once
         hits = {a.asset_id: pygame.Rect(a.hit).move(r.topleft) for a, r in placed if a.hit}
         self.mix_rect, self.jigger_rect = hits[TIN], hits[JIGGER]
         self.mixing_glass_rect = hits[MIXING_GLASS]
@@ -863,13 +938,14 @@ class Bar:
         ]
         self.pause_buttons = ButtonList(pause_items, CENTER_X, 300)
         self.router = InputRouter(self.field, FIELD_RECT, self.buttons, {})
-        book = RecipeBook(app.catalogue, session.language, left=self._left)
+        book = RecipeBook(app.catalogue, session.language, app.progress, self._left)
         self.book = BookView(app, book, self._live)
         self.book_open = False
         self.notice: str | None = app.ai_notice if self.visit else "bar.no_guest"
         self.save_notice: str | None = None
         self.spilled_ul = 0  # the last pour's overflow, for its notice
         self.out_of: str | None = None  # the last item found out of stock (T031, D048)
+        self.locked: tuple[str, int] | None = None  # the last thing not open: name, level (T032)
         self.shaken = ("", "")  # the last shake's seconds and style, for its notice
         self.stirred = ("", "")  # all the stirring's seconds and turns, for its notice
         self.blended = ""  # all the blending's seconds, for its notice (T017C)
@@ -1091,7 +1167,7 @@ class Bar:
         """Why a recipe can't be pinned to the card now, if it can't."""
         t, book = self.app.t, self.book.book
         if level := book.locked(rid):
-            return t("book.locked_level", level=level)
+            return _locked_why(self.app, rid, level)
         if missing := book.missing(rid):
             names = ", ".join(self._name(self.app.catalogue.ingredients[i]) for i in missing)
             return t("book.no_bottle", names=names)
@@ -1150,6 +1226,10 @@ class Bar:
                 self.notice, self.out_of = "bar.out_of", out.item
                 if visit.garnish == out.item:
                     visit.put_down()
+            except Locked as locked:  # not open at the level yet (T032)
+                what = locked.item
+                name = self.app.t(TOOL_NAMES[what]) if what in TOOL_NAMES else self._name_of(what)
+                self.notice, self.locked = "bar.locked", (name, locked.level)
         elif kind == "release" and value == "pour" and visit is not None:
             if spilled := visit.end_pour(now):
                 self.notice, self.spilled_ul = "bar.spilled", spilled
@@ -1319,6 +1399,8 @@ class Bar:
         some left, else the cheapest with some left (the house pour, D048), else the
         cheapest; a garnish's jar. None if no bottle holds it."""
         catalogue = self.app.catalogue
+        if self.visit and (named := self.visit.recipe.brands().get(ingredient_id)):
+            return named  # the bottle the recipe's line names (D052)
         mine = [b for b, d in catalogue.bottles.items() if d.ingredient_id == ingredient_id]
         if not mine or catalogue.items_of[ingredient_id] == [ingredient_id]:
             return mine[0] if mine else None
@@ -1823,10 +1905,11 @@ class Bar:
                 holds[key] = holds[key].union(row) if key in holds else row
         holds |= self._arrows()
         counter = self.counter_bottles()
-        bottles = {  # on their shelves: those fetched are on the counter
-            place: {b: hit for b, (_, _, hit) in s.items() if b not in counter}
+        bottles = {  # on their shelves: those fetched are on the counter, those not open
+            place: {b: hit for b, (_, _, hit) in s.items() if b not in counter and self.on_shelf(b)}
             for place, s in self.shelves.items()
-        }
+        }  # at the level are not there (T032)
+        garnishes = {g: r for g, r in self.garnish_spots.items() if self.app.progress.item(g)}
         if not self._settled():  # tilting, turning, or opening or closing a fridge
             pass
         elif self.view == FRIDGE:
@@ -1842,7 +1925,7 @@ class Bar:
         elif self.view == WELL:  # the counter's out of reach
             for kind, spots in (
                 ("ice", WELL_SPOTS),
-                ("garnish", self.garnish_spots),
+                ("garnish", garnishes),
                 ("pick", PICK_SPOTS),
                 ("glass", self.glass_spots),
                 ("shelf", bottles["speed_rack"]),
@@ -1860,7 +1943,12 @@ class Bar:
             holds["spoon"] = cam.rect(self.spoon_rect)
             holds |= {f"shelf:{b}": cam.rect(hit) for b, (_, _, hit) in counter.items()}
             holds["vessel:blender"] = cam.rect(blender)
-        self.router.holds = holds
+        self.router.holds = {k: r for k, r in holds.items() if self.has_tool(k)}
+
+    def has_tool(self, name: str) -> bool:
+        """Whether what is pressed or named `name` at the bar is there: a tool the level has
+        not opened is not (T032); anything else is."""
+        return name not in TOOL_AT or self.app.progress.tool(TOOL_AT[name])
 
     def _arrows(self) -> dict[str, pygame.Rect]:
         """The view's arrows (D030): at the counter, look down and turn either way; at the
@@ -1953,13 +2041,14 @@ class Bar:
         its bottle ID), in the order pressed: the blender, behind the bottles, last."""
         vessels = self.vessel_rects()
         blender = vessels.pop("blender")
-        return {
+        rects = {
             **vessels,
             "muddler": self.muddler_rect,
             "spoon": self.spoon_rect,
             **{b: hit for b, (_, _, hit) in self.counter_bottles().items()},
             "blender": blender,
         }
+        return {k: r for k, r in rects.items() if self.has_tool(k)}
 
     def vessel_art(self, vessel: str) -> tuple[Asset, pygame.Rect]:
         """`vessel`'s image and where it stands; the shaker's is its open tin."""
@@ -2282,13 +2371,18 @@ class Bar:
         lifted = self.shaker_offset(now)
         props = False
         surfaces = {}  # each see-through vessel's liquid surface (scene y), for the streams
+        spoon, muddler = self.has_tool("spoon"), self.has_tool("muddler")
+        hidden = set() if self.has_tool("shaker") else set(SHAKER_PARTS)  # not open (T032)
+        hidden |= set() if self.has_tool("mixing_glass") else {MIXING_GLASS}
+        hidden |= set() if spoon or muddler else {HOLDER}
         for asset, rect in app.assets.placed(SCENE):
             image_id = asset.asset_id
             if asset.layer == "props" and not props:  # on the counter, under the props
                 props = True
                 if visit:
                     self._draw_puddles(dst, cam, now)
-                surfaces["blender"] = self._draw_blender(dst, cam, now)  # at its back (T017C)
+                if self.has_tool("blender"):  # at its back (T017C)
+                    surfaces["blender"] = self._draw_blender(dst, cam, now)
                 for art, stood, _ in self.counter_bottles().values():  # fetched to it
                     if art.asset_id != away:  # (unless being poured)
                         dst.blit(app.assets.image(art.asset_id, s), cam.point(stood.topleft, s))
@@ -2298,6 +2392,8 @@ class Bar:
                 image_id = visit.guest.expressions.get(visit.expression, visit.guest.portrait_id)
             if image_id == away or (self.tip and image_id == self.tip.art):
                 continue  # drawn where it is being poured
+            if image_id in hidden:
+                continue
             if self.lifted and image_id in (STRAIN_ART[self.lifted], STRAINER):
                 if self.lifted == "shaker" or image_id == MIXING_GLASS:
                     continue  # strained from: drawn tilted over the glass
@@ -2305,9 +2401,11 @@ class Bar:
                 continue  # put together, in hand
             if image_id in (STRAINER, CAP):
                 rect = self.top_rect(image_id, now)
-            if image_id == HOLDER and self.spoon_reach == 0 or self._spoon_in(image_id):
+            if spoon and (image_id == HOLDER and self.spoon_reach == 0 or self._spoon_in(image_id)):
                 self._draw_spoon(dst, cam)  # inside: seen through the glass
-            if image_id == HOLDER and not self._muddling() or self._muddling(image_id):
+            if muddler and (
+                image_id == HOLDER and not self._muddling() or self._muddling(image_id)
+            ):
                 self._draw_muddler(dst, cam)  # in its holder, or in the vessel it presses
             dst.blit(app.assets.image(image_id, s), cam.point(rect.topleft, s))
             if asset.layer == "room":
@@ -2763,12 +2861,18 @@ class Bar:
         spots = [
             (spot, app.t(f"bar.ice.{k}"), visit and visit.ice == k)
             for k, spot in WELL_SPOTS.items()
+            if self.has_tool(f"ice:{k}")
         ]
+        progress = app.progress
         for g, spot in self.garnish_spots.items():
+            if not progress.item(g):  # not open at the level: an empty compartment (T032)
+                continue
             spots.append((spot, self._name(catalogue.ingredients[g]), visit and visit.garnish == g))
             box = spot.move(0, SCREEN.h).inflate(-6, -16)  # heaped in its half compartment
             screen.blit(self._garnish_heap(g, box.size), cam.point(box.topleft))
         for kind, spot in PICK_SPOTS.items():  # a few of each, fanned in their half (T017C)
+            if not self.has_tool(f"pick:{kind}"):
+                continue
             spots.append((spot, app.t(f"bar.pick.{kind}"), visit and visit.pick == kind))
             image = _fitted(app.assets.image(PICK_ART[kind], 2), spot.w, spot.h - 10)
             for turn in (-6, 0, 6):
@@ -2808,7 +2912,7 @@ class Bar:
         )
         counter = self.counter_bottles()
         for bottle_id, (art, rect, hit) in self.shelves[place].items():
-            if bottle_id in counter:
+            if bottle_id in counter or not self.on_shelf(bottle_id):
                 continue
             screen.blit(image(art.asset_id, scale), cam.point(rect.move(offset).topleft))
             ingredient = catalogue.ingredients[catalogue.bottles[bottle_id].ingredient_id]
@@ -2877,8 +2981,10 @@ class Bar:
     def _well_heap(self) -> tuple[pygame.Surface, pygame.Rect]:
         """The ice heaped in the well's compartments (the user's art, WELL_SCALE× its size at
         the bar, over the painting's), back rows first, and the area it covers in the well's
-        scene: laid out once, the same at every visit."""
-        if self._well_ice is None:
+        scene: laid out once, the same at every visit; the crushed ice only once the level
+        has opened it (T032)."""
+        crushed_open = self.has_tool("ice:crushed")
+        if self._well_ice is None or self._well_ice[2] != crushed_open:
             assets, rng = self.app.assets, random.Random(17)
             area = WELL_SPOTS["big"].unionall(list(WELL_SPOTS.values())).inflate(40, 40)
             layer = pygame.Surface(area.size, pygame.SRCALPHA)
@@ -2911,12 +3017,12 @@ class Bar:
             for x, y in sorted(spread, key=lambda p: p[1]):  # back ones first
                 put(scaled(rng.choice(ICE_ART["small"])), (x, y), rng.uniform(-40, 40))
             tile = assets.image(ICE_ART["crushed"][0])
-            for y in range(crushed.y + 26, crushed.bottom - 6, 9):
+            for y in range(crushed.y + 26, crushed.bottom - 6, 9) if crushed_open else ():
                 for x in range(crushed.x + 16, crushed.right - 12, 11):
                     clump = _clump(tile, 20, rng.randrange(40))
                     put(clump, (x + rng.uniform(-3, 3), y + rng.uniform(-2, 2)), 0)
-            self._well_ice = layer, area
-        return self._well_ice
+            self._well_ice = layer, area, crushed_open
+        return self._well_ice[:2]
 
     def _draw_gauge(self, dst, cam: Camera) -> None:
         """While pouring into the jigger (round 6: only then, as the stir meter while stirring),
@@ -3002,10 +3108,17 @@ class Bar:
         pygame.draw.rect(screen, HONEY_GARLIC, STIR_METER, 1)
 
     def _draw_stir_ring(self, screen, stir) -> None:
+        """The guides, by the level's band (D052): the ring, the dead middle and the turn's
+        arc at beginner levels; the ring and the dead middle at intermediate; none after."""
+        guides = band(self.app.catalogue.progression, self.app.level)
+        if guides == "advanced":
+            return
         lap, counts = stir.lap()
         ring = WHISKEY_SOUR if counts else HONEY_GARLIC
         pygame.draw.circle(screen, ring, stir.centre, STIR_RING, 2)
         pygame.draw.circle(screen, HONEY_GARLIC, stir.centre, DEAD_ZONE, 1)
+        if guides == "intermediate":
+            return
         if lap and stir.origin_angle is not None:  # pygame's arcs run counter-clockwise, y up
             start, span = -stir.origin_angle, lap * math.tau
             ends = (start - span, start) if stir.direction > 0 else (start, start + span)
@@ -3286,6 +3399,17 @@ class Bar:
     def _name(self, definition) -> str:
         return getattr(definition.name, self.app.session.language)
 
+    def on_shelf(self, bottle_id: str) -> bool:
+        """Whether a bottle (or a garnish's jar) stands in its place: once the level has
+        opened its item (T032); until then its spot is empty."""
+        catalogue = self.app.catalogue
+        item = (
+            bottle_id
+            if bottle_id in catalogue.items
+            else catalogue.bottles[bottle_id].ingredient_id
+        )
+        return self.app.progress.item(item)
+
     def _name_of(self, item: str) -> str:
         """An inventory item's or bottle's name: its product's (D048)."""
         return getattr(item_name(self.app.catalogue, item), self.app.session.language)
@@ -3381,6 +3505,8 @@ class Bar:
             values["garnish"] = self._name(app.catalogue.ingredients[self.garnish_shown])
         if self.out_of:
             values["item"] = self._name_of(self.out_of)
+        if self.locked:
+            values |= {"what": self.locked[0], "level": self.locked[1]}
         if self.tip and notice == self.tip.notice and not tip_motion(now - self.tip.start_ns)[2]:
             notice = None  # a tip's notice waits until the jigger pours
         return lines + [app.t(key, **values) for key in (notice, self.save_notice) if key]
@@ -3578,9 +3704,10 @@ def recipe_lines(
         return lines
     lines = [(small, HONEY_GARLIC, t("bar.recipe_card"), None)]
     lines.append((app.font, BALSAMICO, called(recipe), None))
+    named = recipe.brands()  # a line that names its bottle: the bottle's (D052)
     for iid, target in targets.items():
         mark = "→" if iid == visit.bottle else "■" if iid in added else "□"
-        row = f"{mark} {target / 1000:g} ml {called(catalogue.ingredients[iid])}"
+        row = f"{mark} {target / 1000:g} ml {getattr(item_name(catalogue, named.get(iid, iid)), lang)}"
         if iid in changed:
             row += f" ({t('bar.as_asked')})"
         lines.append((small, BALSAMICO, row, iid))
@@ -3593,6 +3720,8 @@ def recipe_lines(
     if recipe.garnish_id:
         finish.append(called(catalogue.ingredients[recipe.garnish_id]))
     lines.append((small, HONEY_GARLIC, " · ".join(finish), None))
+    if asked_style := shake_style(catalogue.progression, recipe, app.level):  # T032
+        lines.append((small, HONEY_GARLIC, shake_text(t, asked_style), None))
     return lines
 
 
@@ -3615,6 +3744,12 @@ def finding_text(app: App, found: Finding) -> str:
             return app.t(f"flavor.{value}")
         if key == "flavors":
             return " / ".join(app.t(f"flavor.{f}").lower() for f in value)
+        if key == "shaken":  # how it was shaken, and the style asked (T032)
+            return app.t(f"bar.shake.{value}")
+        if key == "style":
+            return shake_part(app.t, value)
+        if key == "bottle":  # a recipe line's brand (D052)
+            return getattr(item_name(catalogue, value), lang)
         return f"{value:g}" if isinstance(value, float) else value
 
     return app.t(f"eval.{found.kind}", **{k: name(k, v) for k, v in found.values.items()})
@@ -3832,12 +3967,14 @@ class Results:
 
     def bill(self) -> list[tuple[str, str]]:
         """(label, amount) across the bill (T031): the sale, the tip, the stock used, of that
-        wasted, the net and the cash; a tip still being judged, and so the net, as …"""
+        wasted, the net and the cash; then the XP the visit earned (T032). A tip still being
+        judged, and so the net and the XP, as …"""
         app, t, result = self.app, self.app.t, self.result
         cells = []
         if result is not None:
             tip = result.tip(app.catalogue.balance)
             net = None if tip is None else result.sale + tip - result.used
+            xp = result.xp(app.catalogue.progression)
             cells = [
                 ("sale", dollars(result.sale)),
                 ("tip", "…" if tip is None else dollars(tip)),
@@ -3846,6 +3983,8 @@ class Results:
                 ("net", "…" if net is None else dollars(net)),
             ]
         cells.append(("cash", dollars(app.cash)))
+        if result is not None:
+            cells.append(("xp", "…" if xp is None else f"+{xp}"))
         return [(t(f"results.money.{key}"), amount) for key, amount in cells]
 
     def _draw_bill(self, screen) -> None:

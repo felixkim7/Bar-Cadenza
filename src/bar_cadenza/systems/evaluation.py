@@ -18,17 +18,25 @@ as it says) and the presses on them; blended drinks on their method and slush (m
 like a shake's dilution). Pieces dropped into a drink that does not call for them cost a
 little and add their flavours.
 
-Not judged yet: how a shake looked (pattern, levels, strength: with the levels of T032),
-stirring speed and reversals, which pick a garnish is on, the order of the steps, and
-brands.
+From the levels that ask for it (T032, D052), a shaken drink is judged on how it was
+shaken: each part of the style asked (strength, pattern, levels; progression.shake_style)
+that the shake missed costs the band's points, all of them at most the band's most. A
+recipe line that names a bottle is to be poured from it: another bottle of the ingredient
+is a wrong brand.
+
+Not judged yet: stirring speed and reversals, which pick a garnish is on, and the order of
+the steps.
 """
 
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from typing import get_args
 
-from bar_cadenza.domain.catalogue import Balance, Catalogue, RecipeDefinition, Technique
+from bar_cadenza.domain.catalogue import Balance, Catalogue, RecipeDefinition, Strength, Technique
 from bar_cadenza.domain.encounter import Drink, Order, Outcome, PreparationEvent
+from bar_cadenza.systems import progression
+from bar_cadenza.systems.shaking import drink_style
 
 MIXING = (Technique.SHAKE, Technique.STIR, Technique.BLEND)
 POURED = (Technique.MEASURE, Technique.TRANSFER)
@@ -84,11 +92,17 @@ def asked(recipe: RecipeDefinition, order: Order) -> tuple:
 
 
 def evaluate(
-    catalogue: Catalogue, recipe: RecipeDefinition, drink: Drink, order: Order
+    catalogue: Catalogue,
+    recipe: RecipeDefinition,
+    drink: Drink,
+    order: Order,
+    level: int | None = None,
 ) -> Evaluation:
-    """Judge the served `drink`, made as `recipe`, for `order`."""
+    """Judge the served `drink`, made as `recipe`, for `order`, at the player's `level`
+    (None: no shake style asked)."""
     b = catalogue.balance
-    craft = [f for f in _craft(b, recipe, drink, order) if f.points or f.kind in UNFINISHED]
+    found = (*_craft(b, recipe, drink, order), *_shaken(catalogue, recipe, drink, level))
+    craft = [f for f in found if f.points or f.kind in UNFINISHED]
     fit = [f for f in _fit(catalogue, b, recipe, drink, order) if f.points]
     craft_score = max(0, 100 - sum(f.points for f in craft))
     fit_score = max(0, 100 - sum(f.points for f in fit))
@@ -121,6 +135,17 @@ def _craft(b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order) -> 
         cost = _capped(b.off_target_per_percent * 100 * beyond / target, b.off_target_max)
         kind = ("over" if got > target else "under") + ("_asked" if iid in changed else "")
         yield Finding("craft", kind, cost, values, poured(iid))
+    named = recipe.brands()  # poured from another bottle than the one its line names (D052)
+    for iid, bottle in named.items():
+        other = events(
+            lambda e, i=iid, k=bottle: (
+                e.action is Technique.MEASURE
+                and e.ingredient_id == i
+                and e.item_id not in (None, k)
+            )
+        )
+        if other:
+            yield Finding("craft", "wrong_brand", b.wrong_brand, {"bottle": bottle}, other)
     for iid, got in added.items():  # anything else that went in
         if iid not in want:
             kind = "left_out" if iid in changed else "extra"  # asked to leave it out
@@ -182,6 +207,34 @@ def _craft(b: Balance, recipe: RecipeDefinition, drink: Drink, order: Order) -> 
         if garnish != recipe.garnish_id:
             on = events(lambda e, g=garnish: e.action is Technique.GARNISH and e.ingredient_id == g)
             yield Finding("craft", "wrong_garnish", b.wrong_garnish, {"garnish": garnish}, on)
+
+
+def _shaken(
+    catalogue: Catalogue, recipe: RecipeDefinition, drink: Drink, level: int | None
+) -> Iterator[Finding]:
+    """How it was shaken, once shaken enough (T032): each part of the style the recipe asks
+    at `level` that the shake missed, at the band's cost, all at most the band's most."""
+    p = catalogue.progression
+    asked = progression.shake_style(p, recipe, level) if p and level else {}
+    shook = drink_style(drink.events)
+    if not asked or shook is None or mixed_ms(drink) < catalogue.balance.min_mix_ms:
+        return
+    pattern, levels, strength = shook
+    band = progression.band(p, level)
+    cost, budget = getattr(p.shake_cost, band), getattr(p.shake_cost_max, band)
+    order = get_args(Strength)
+    missed = []
+    if "strength" in asked and order.index(strength) < order.index(asked["strength"]):
+        missed.append(("shake_strength", {"shaken": strength, "style": asked["strength"]}))
+    if "pattern" in asked and pattern not in asked["pattern"]:
+        missed.append(("shake_pattern", {"shaken": pattern, "style": asked["pattern"]}))
+    if "levels" in asked and levels < asked["levels"]:
+        missed.append(("shake_levels", {"n": max(levels, 1), "need": asked["levels"]}))
+    shaken = tuple(e.event_id for e in drink.events if e.shake)
+    for kind, values in missed:
+        points = min(cost, budget)
+        budget -= points
+        yield Finding("craft", kind, points, values, shaken)
 
 
 def _pieces(b: Balance, recipe: RecipeDefinition, drink: Drink, events) -> Iterator[Finding]:

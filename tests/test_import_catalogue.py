@@ -34,7 +34,14 @@ GOOD = {
 def load(tmp_path):
     """Run the importer on rows (each GOOD with changes) over a copy of the content."""
     shutil.copytree(ROOT / "content", tmp_path / "content")
+    imported = json.loads((tmp_path / importer.TARGET).read_text(encoding="utf-8"))["recipes"]
     (tmp_path / importer.TARGET).unlink(missing_ok=True)  # the fixture's names stay free
+    gone = {r["recipe_id"] for r in imported}  # nor do the levels list them (T032)
+    levels = tmp_path / "content/catalog/progression.json"
+    data = json.loads(levels.read_text(encoding="utf-8"))
+    for level in data["progression"]["levels"]:
+        level["recipes"] = [r for r in level["recipes"] if r not in gone]
+    levels.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
     def load(*changes, write=False, encoding="utf-8-sig"):
         path = tmp_path / "recipes.csv"
@@ -67,6 +74,12 @@ def test_a_good_row_is_normalized_and_loads_in_the_game(load):
     )
 
 
+def test_a_brand_names_the_bottle_that_alone_makes_its_line(load):
+    """D052: the brands column, by product name or ID."""
+    load({"brands": "hendrick's gin"}, write=True)
+    assert load_catalogue(load.root).recipes["test_collins"].brands() == {"gin": "hendricks_gin"}
+
+
 @pytest.mark.parametrize(
     "change, kind, why",
     [
@@ -87,6 +100,8 @@ def test_a_good_row_is_normalized_and_loads_in_the_game(load):
         ({"ice": "frozen"}, "Rejected", "ice: Input should be"),
         ({"source": ""}, "Rejected", "empty: source"),
         ({"variant_of": "nothing"}, "Rejected", "unknown recipe 'nothing'"),
+        ({"brands": "Campari"}, "Rejected", "pours campari, which the recipe does not take"),
+        ({"brands": "Old Tom"}, "Rejected", "unknown bottle 'Old Tom'"),
     ],
 )
 def test_other_rows_say_why_and_are_not_written(load, change, kind, why):

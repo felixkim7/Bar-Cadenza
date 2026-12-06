@@ -55,6 +55,10 @@ bottle on its own, D048), a bottle or garnish with none left cannot be picked (O
 pour stops when the bottle runs dry, and `used` and `wasted` say what the visit took from
 each item and what of that never reached the guest. A recommendation's card starts on a
 recipe there is enough of to make, all of each ingredient's bottles counted.
+
+Levels (T032, systems/progression.py): given the player's progress, only the recipes the
+level has opened are offered, an item it has not opened cannot be picked (Locked) and its
+stock does not count, and a named order it has not opened is asked as a recommendation.
 """
 
 from collections import Counter
@@ -83,6 +87,7 @@ from bar_cadenza.domain.encounter import (
     VisitRecord,
 )
 from bar_cadenza.domain.session import Language
+from bar_cadenza.systems import progression
 from bar_cadenza.systems.economy import ingredient, pour_from, short
 from bar_cadenza.systems.evaluation import Evaluation, evaluate, mixed_ms, targets
 from bar_cadenza.systems.ice import ICE_UL, ICED, IceKind, add_ice, dilute
@@ -96,12 +101,12 @@ from bar_cadenza.systems.pouring import (
     Strain,
     Vessel,
 )
+from bar_cadenza.systems.progression import Progress
 from bar_cadenza.systems.shaking import Shake, ShakerTop
 from bar_cadenza.systems.stirring import Stir
 
 NS_PER_MS = 1_000_000
 REPLY_DELAY_NS = 1_500 * NS_PER_MS
-LEVEL = 99  # ponytail: every recipe unlocked until levels exist (T032, deferred: D041)
 STIRRED_IN = ("mixing_glass", "glass")  # the spoon goes into these
 STRAINED_FROM = ("shaker", "mixing_glass", "blender")  # poured into the glass (D031, T017C)
 MUDDLED_IN = ("shaker", "mixing_glass", "glass")  # the muddler goes into these (T017C)
@@ -120,19 +125,42 @@ class OutOfStock(InvalidTransition):
         self.item = item
 
 
+class Locked(InvalidTransition):
+    """An inventory item or a tool the player's level has not opened yet (T032)."""
+
+    def __init__(self, item: str, level: int) -> None:
+        super().__init__(f"{item} opens at level {level}")
+        self.item, self.level = item, level
+
+
 def script_for_shift(
-    catalogue: Catalogue, shift: int, visits: Sequence[VisitRecord] = ()
+    catalogue: Catalogue,
+    shift: int,
+    visits: Sequence[VisitRecord] = (),
+    bands: Mapping[str, str] | None = None,
 ) -> VisitScript:
     """Guests take turns by shift, in the order of their first visits' IDs (with one guest,
     they come every night). A guest met before in `visits` (the save's) plays their next
-    script, and the last one again once those run out (T028)."""
+    script, and the last one again once those run out (T028), of those whose relationship
+    stage the guest has reached (T032: their bond from those visits, each one's conversation
+    band from `bands` by encounter ID, neutral if not there); of a visit's scripts, the one
+    for the highest stage reached."""
     firsts = sorted(
         (v for v in catalogue.visits.values() if v.visit == 1), key=lambda v: v.visit_id
     )
     guest = firsts[(shift - 1) % len(firsts)].character_id
-    met = sum(v.character_id == guest and v.shift < shift for v in visits)
-    own = [v for v in catalogue.visits.values() if v.character_id == guest and v.visit <= met + 1]
-    return max(own, key=lambda v: v.visit)
+    before = [v for v in visits if v.shift < shift]
+    met = sum(v.character_id == guest for v in before)
+    p = catalogue.progression
+    points = progression.bond(p, before, bands or {}, guest) if p else 0
+    own = [
+        v
+        for v in catalogue.visits.values()
+        if v.character_id == guest
+        and v.visit <= met + 1
+        and progression.needs(p, v.stage) <= points
+    ]
+    return max(own, key=lambda v: (v.visit, progression.needs(p, v.stage)))
 
 
 def encounter_id(shift: int, character_id: str) -> str:
@@ -152,20 +180,24 @@ class Visit:
         now_ns: int = 0,
         earlier: Sequence[VisitRecord] = (),
         stock: Mapping[str, int] | None = None,
+        progress: Progress | None = None,
     ) -> None:
         """`earlier`: this guest's finished visits in the save, oldest first (T028); `stock`:
         the bar's at the start (µl, or garnish pieces, per ingredient; T031), None for no
-        limits."""
+        limits; `progress`: what is open at the player's level (T032), None for everything.
+        A named order the level has not opened yet is asked as a recommendation."""
         self.catalogue, self.script, self.shift, self.language = catalogue, script, shift, language
         self.stock = None if stock is None else dict(stock)
         self.guest = catalogue.characters[script.character_id]
         self.encounter = Encounter(encounter_id(shift, self.guest.character_id))
-        self.available = [r for r, d in catalogue.recipes.items() if d.unlock_level <= LEVEL]
+        self.set_progress(progress)
         eid = self.encounter.encounter_id
         last = earlier[-1] if earlier else None
         pleased = last is not None and last.outcome is Outcome.PLEASED
         again = last.recipe_id if pleased and last.recipe_id in self.available else None
         recipe_id = again if script.greeting and again else script.recipe_id
+        if recipe_id in catalogue.recipes and recipe_id not in self.available:
+            recipe_id = None
         self.order = Order(
             order_id=f"{eid}-o1",
             encounter_id=eid,
@@ -223,6 +255,14 @@ class Visit:
         self._guest_says(opening or self.guest.opening)
         self.encounter.read_reply()  # the guest's line is on screen; the player's turn
         self.encounter.move(Phase.ORDERING)
+
+    def set_progress(self, progress: Progress | None) -> None:
+        """What is open at the player's level (T032): the recipes offered, the items that can
+        be picked. The level cheat changes it mid-visit; the order stays as it was made."""
+        self.progress = progress
+        self.available = [
+            r for r in self.catalogue.recipes if progress is None or progress.recipe(r)
+        ]
 
     # --- state the scene reads ---
     @property
@@ -349,9 +389,11 @@ class Visit:
         return None if self.stock is None else self._lefts()(item)
 
     def _lefts(self) -> Callable[[str], int]:
+        """What is left of each item; nothing of one the level has not opened (T032)."""
         used = Counter(self.used)
         used.update(self.skewered)
-        return lambda item: self.stock.get(item, 0) - used[item]
+        is_open = self.progress.item if self.progress is not None else lambda item: True
+        return lambda item: self.stock.get(item, 0) - used[item] if is_open(item) else 0
 
     @property
     def makeable(self) -> list[str]:
@@ -362,7 +404,16 @@ class Visit:
         recipes = self.catalogue.recipes
         return [r for r in self.available if not short(self.catalogue, recipes[r], left)]
 
+    def check_tool(self, tool: str) -> None:
+        """Locked if the level has not opened the tool (T032): the mixing glass, the bar
+        spoon, crushed ice, the muddler, the blender, the picks."""
+        if self.progress is not None and not self.progress.tool(tool):
+            raise Locked(tool, self.progress.unlocks.tools[tool])
+
     def _in_stock(self, item: str) -> None:
+        """Locked if the level has not opened it (T032), OutOfStock if none is left."""
+        if self.progress is not None and not self.progress.item(item):
+            raise Locked(item, self.progress.unlocks.items[item])
         if (n := self.left(item)) is not None and n <= 0:
             raise OutOfStock(item)
 
@@ -586,6 +637,7 @@ class Visit:
     def pick_spoon(self) -> None:
         """Pick the bar spoon to stir with (picking it again puts it back)."""
         self._check_open()
+        self.check_tool("bar_spoon")
         if not self.pouring:
             spoon = not self.spoon
             self.put_down()
@@ -595,6 +647,7 @@ class Visit:
         """Pick the muddler to press the pieces in a vessel with (picking it again puts it
         back; T017C)."""
         self._check_open()
+        self.check_tool("muddler")
         if not self.pouring:
             muddler = not self.muddler
             self.put_down()
@@ -611,6 +664,8 @@ class Visit:
         self._check_open()
         if kind not in ICE_UL:
             raise ValueError(f"unknown ice {kind!r}")
+        if kind == "crushed":
+            self.check_tool("crushed_ice")
         if not self.pouring:
             self.put_down()
             self.ice = kind
@@ -672,6 +727,7 @@ class Visit:
         self._check_open()
         if kind not in PICKS:
             raise ValueError(f"unknown pick {kind!r}")
+        self.check_tool("picks")
         if not self.pouring:
             same = kind == self.pick
             self.put_down()
@@ -1032,7 +1088,8 @@ class Visit:
         self._record(Technique.SERVE, now_ns // NS_PER_MS, now_ns // NS_PER_MS)
         self.drink.glass_id = self.glass_id
         drink = self.encounter.move_drink(DrinkState.SERVED)
-        self.evaluation = evaluate(self.catalogue, self.recipe, drink, self.order)
+        level = self.progress.level if self.progress else None  # the shake style asked (T032)
+        self.evaluation = evaluate(self.catalogue, self.recipe, drink, self.order, level)
         self.outcome, self.served_ns = self.evaluation.outcome, now_ns
         self.expression = "pleased" if self.outcome is Outcome.PLEASED else "disappointed"
         self._guest_says(getattr(self.script.reactions, self.outcome.value), now_ns)

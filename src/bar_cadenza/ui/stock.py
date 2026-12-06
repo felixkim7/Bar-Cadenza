@@ -1,6 +1,6 @@
 """The inventory page (T031, D047): the recipe book's Inventory tab, code-drawn in its palette.
-Every item of the inventory (D048: each bottle by its product's name, Bombay Sapphire and
-Tanqueray No. Ten apart; else the ingredient), found by the book's search by its product's or
+Every item of the inventory the level has opened (T032; D048: each bottle by its product's
+name, Bombay Sapphire and Tanqueray No. Ten apart; else the ingredient), found by the book's search by its product's or
 its ingredient's name, with what is left of it (a bar against one pack, in ml or pieces, low
 ones in oxblood) and what a pack holds and costs. Before a shift Buy adds a pack and Refill a
 pack of each low one, paid from the cash and never into debt; at the bar the page is only
@@ -57,17 +57,21 @@ class StockPage:
         }
 
     def found(self, query: str) -> list[str]:
-        """The items with each word of `query` in a name, in catalogue order."""
-        terms = query.split()
+        """The items the level has opened (T032) with each word of `query` in a name, in
+        catalogue order."""
+        terms, progress = query.split(), self.app.progress
         return [
             item
             for item, texts in self._texts.items()
-            if all(any(matches(term, *text) for text in texts) for term in terms)
+            if progress.item(item)
+            and all(any(matches(term, *text) for text in texts) for term in terms)
         ]
 
     def low(self) -> tuple[dict[str, int], int]:
-        """Refill: a pack of each low item, and what that costs."""
-        packs = economy.low(self.app.catalogue, self.app.stock)
+        """Refill: a pack of each low item the level has opened, and what that costs."""
+        progress = self.app.progress
+        packs = {k: n for k, n in economy.low(self.app.catalogue, self.app.stock).items()
+                 if progress.item(k)}  # fmt: skip
         return packs, economy.bill(self.app.catalogue, packs)[0]
 
     def restock_label(self) -> str:

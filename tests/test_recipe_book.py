@@ -12,12 +12,13 @@ from conftest import house
 
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import Bar
+from bar_cadenza.systems.progression import Progress
 from bar_cadenza.systems.recipe_book import GROUPS, RecipeBook, fold, initials
 from bar_cadenza.ui.recipe_book import BOOK, NAME_W, TAG_W, TITLES, fitting
 
 S = 1_000_000_000
 E = pygame.event.Event
-UNLOCKED = {  # at level 1
+UNLOCKED = {  # at level 7 (T032): the house recipes of the beginner levels
     *("bees_knees", "daiquiri", "gin_rickey", "old_fashioned"),
     *("mojito", "pina_colada", "margarita", "gin_and_tonic"),  # T017C
 }
@@ -25,14 +26,15 @@ UNLOCKED = {  # at level 1
 
 @pytest.fixture
 def house_app(new_app):
-    """The game with the house recipes only, so what a search finds can be listed here."""
-    new_app.catalogue = house(new_app.catalogue)
+    """The game at level 7 with the house recipes only, so what a search finds can be listed
+    here."""
+    new_app.catalogue, new_app.cheat_level = house(new_app.catalogue), 7
     return new_app
 
 
 @pytest.fixture
 def book(house_app):
-    return RecipeBook(house_app.catalogue, "en")
+    return RecipeBook(house_app.catalogue, "en", house_app.progress)
 
 
 def test_found_by_either_language_or_an_ingredient_as_typed(book):
@@ -92,10 +94,11 @@ def test_filters_any_within_a_group_all_across_groups(book):
 
 
 def test_locked_and_unstocked_recipes_say_why(new_app):
-    book = RecipeBook(new_app.catalogue, "en")
-    assert book.locked("negroni") == 3 and book.locked("daiquiri") is None
+    unlocks, opens = new_app.unlocks, new_app.unlocks.recipes["negroni"]
+    book = RecipeBook(new_app.catalogue, "en", Progress(unlocks, 1))
+    assert opens > 1 and book.locked("negroni") == opens and book.locked("daiquiri") is None
     assert not book.makeable("negroni") and book.makeable("daiquiri")
-    book = RecipeBook(new_app.catalogue, "en", level=3)
+    book = RecipeBook(new_app.catalogue, "en", Progress(unlocks, opens))
     book.stocked.discard("campari")  # no bottle of it at the bar
     assert book.missing("negroni") == ["campari"] and not book.makeable("negroni")
 
@@ -173,6 +176,7 @@ def test_esc_closes_the_book_before_it_pauses(new_app):
 
 def test_only_an_unlocked_recipe_is_pinned_and_only_before_the_drink(new_app):
     app = new_app
+    app.cheat_level = 7  # the Negroni opens later (T032)
     bar = open_bar(app)
     key(app, pygame.K_f, pygame.KMOD_CTRL)
     first = bar.visit.recipe_id
@@ -181,7 +185,7 @@ def test_only_an_unlocked_recipe_is_pinned_and_only_before_the_drink(new_app):
     click(app, "book:row:negroni")
     click(app, "book:pin")
     assert bar.visit.recipe_id == first and bar.book_open
-    assert bar.why_not("negroni") == "Unlocks at level 3."
+    assert bar.why_not("negroni") == f"Unlocks at level {app.unlocks.recipes['negroni']}."
     key(app, pygame.K_UP)  # ↑/↓ move through the list
     assert bar.book.selected == bar.book.found()[bar.book.found().index("negroni") - 1]
     now = app.sim.sim_ns

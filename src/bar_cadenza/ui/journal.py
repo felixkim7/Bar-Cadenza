@@ -1,9 +1,9 @@
 """The guest journal's page (T023): the recipe book's Guests tab, code-drawn in its palette.
 The guests met are on a walnut list, each with the head of their neutral portrait, their name
 and how often they came, the one at the bar first. The chosen one's page is on parchment: the
-facts their lines revealed, the tastes they told and their visits; a visit opens its
-conversation, both sides as they were said. The wheel and Page Up/Down scroll it; time goes on
-(systems/journal.py decides what is known)."""
+relationship's stage (T032), the facts their lines revealed, the tastes they told and their
+visits; a visit opens its conversation, both sides as they were said. The wheel and Page
+Up/Down scroll it; time goes on (systems/journal.py decides what is known)."""
 
 from collections.abc import Callable
 
@@ -190,6 +190,12 @@ class JournalPage:
         text(f[19], MUTED, getattr(profile.name, "ko" if lang == "en" else "en"))
         if guest.here:
             text(f[17], COGNAC, t("journal.here"))
+        stage, points, then = app.stage(guest.character_id)  # the relationship (T032)
+        called = getattr(stage.name, lang)
+        if then is None:
+            text(f[19], INK, t("journal.stage_max", stage=called))
+        else:
+            text(f[19], INK, t("journal.stage", stage=called, bond=points, next=then))
         heading(t("journal.facts"))
         bullet = 16
         for fact in guest.facts:

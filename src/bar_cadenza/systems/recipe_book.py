@@ -7,7 +7,8 @@ a syllable still being typed matches (네그 while 넥 is on screen), and a quer
 consonants alone matches names by their syllables' initials (ㄴㄱㄹㄴ: 네그로니).
 
 Given what is left in stock (T031), a recipe there is too little of to make as written is not
-makeable now (`short`)."""
+makeable now (`short`); given the player's progress (T032), one the level has not opened is
+locked, and the stock of items it has not opened does not count."""
 
 import unicodedata
 from collections.abc import Callable, Collection, Mapping
@@ -16,7 +17,7 @@ from typing import get_args
 from bar_cadenza.domain.catalogue import Catalogue, Flavor, Method, RecipeDefinition
 from bar_cadenza.systems import economy
 from bar_cadenza.systems.ice import FULL
-from bar_cadenza.systems.visit import LEVEL
+from bar_cadenza.systems.progression import Progress
 
 CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"  # each syllable's initial consonant, in order
 JONG = "ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"  # its final, from 1
@@ -66,12 +67,15 @@ class RecipeBook:
         self,
         catalogue: Catalogue,
         language: str,
-        level: int = LEVEL,
+        progress: Progress | None = None,
         left: Callable[[str], int] | None = None,
     ) -> None:
-        """`left`: what is left in stock of an inventory item (T031, D048); None for no
-        limits."""
-        self.catalogue, self.language, self.level, self.left = catalogue, language, level, left
+        """`progress`: what is open at the player's level (T032), None for everything; it may
+        change (the level cheat). `left`: what is left in stock of an inventory item (T031,
+        D048), None for no limits."""
+        self.catalogue, self.language, self.progress = catalogue, language, progress
+        self._stock = left
+        self.left = None if left is None else self._left
         self.recipes = catalogue.recipes
         stocked = {b.ingredient_id for b in catalogue.bottles.values()}
         stocked |= {i for i, d in catalogue.ingredients.items() if d.category == "garnish"}
@@ -139,10 +143,16 @@ class RecipeBook:
     def name(self, rid: str) -> str:
         return getattr(self.recipes[rid].name, self.language)
 
+    def _left(self, item: str) -> int:
+        """What is left of an item; none of one the level has not opened (T032)."""
+        open_ = self.progress is None or self.progress.item(item)
+        return self._stock(item) if open_ else 0
+
     def locked(self, rid: str) -> int | None:
-        """The level that unlocks it, if not reached yet."""
-        level = self.recipes[rid].unlock_level
-        return level if level > self.level else None
+        """The level that opens it, if not reached yet (T032)."""
+        if self.progress is None or self.progress.recipe(rid):
+            return None
+        return self.progress.unlocks.recipes[rid]
 
     def missing(self, rid: str) -> list[str]:
         """Its ingredients no bottle at the bar pours (and no garnish tray holds)."""

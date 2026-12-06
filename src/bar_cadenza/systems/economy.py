@@ -7,7 +7,8 @@ ingredient (a garnish, or a liquid no bottle pours); in µl for a liquid and in 
 garnish. Each is bought by its category's pack (`Balance.packs`), at the bottle's own price if
 it has one, which also sets what a µl or a piece of it is worth. A drink's menu price is what
 its recipe's ingredients as written cost (its muddled pieces too, not its garnish), each at
-the price of the bottles it was poured from, times `markup`, rounded up to `price_step` and
+the price of the bottles it was poured from (else its house pour's, or the bottle its line
+names), times `markup`, rounded up to `price_step` and
 at least `min_price`: a Blue Label drink costs far more than a Black Label one (D048). A served drink is paid for unless it was unfinished;
 the tip is a share of the price set by the conversation's band (D044), cut to
 `tip_poor_drink`% when the drink did not please. Ice and glasses are free.
@@ -97,9 +98,11 @@ def price(catalogue: Catalogue, recipe_id: str, poured: Mapping[str, int] | None
     bottles it was `poured` from (µl per item, each in the share it gave), else at its house
     pour's, so an overpour or a spill never raises it."""
     b, poured, cost = catalogue.balance, poured or {}, Fraction(0)
-    for iid, units in needs(catalogue.recipes[recipe_id], garnish=False).items():
+    recipe = catalogue.recipes[recipe_id]
+    named = recipe.brands()  # else its bottle (D052)
+    for iid, units in needs(recipe, garnish=False).items():
         given = {k: poured[k] for k in catalogue.items_of[iid] if poured.get(k, 0) > 0}
-        given = given or {house(catalogue, iid): 1}
+        given = given or {named.get(iid) or house(catalogue, iid): 1}
         rate = sum(
             Fraction(n * pack(catalogue, k).cents, pack(catalogue, k).units)
             for k, n in given.items()
@@ -126,17 +129,21 @@ def tip(balance: Balance, sale_cents: int, band: str, pleased: bool) -> int:
 
 def short(catalogue: Catalogue, recipe: RecipeDefinition, left: Callable[[str], int]) -> list[str]:
     """The ingredients there is too little of to make the recipe as written, all of each
-    one's bottles counted (`left`: what is left of an item)."""
+    one's bottles counted, or only the bottle a line names (D052) (`left`: what is left of an
+    item)."""
+    named = recipe.brands()
     return [
         iid
         for iid, units in needs(recipe).items()
-        if sum(left(item) for item in catalogue.items_of[iid]) < units
+        if sum(left(item) for item in ([named[iid]] if iid in named else catalogue.items_of[iid]))
+        < units
     ]
 
 
-def starting_stock(catalogue: Catalogue) -> dict[str, int]:
-    """A new game's stock: one pack of every item."""
-    return {item: pack(catalogue, item).units for item in catalogue.items}
+def packs_of(catalogue: Catalogue, items: Iterable[str]) -> dict[str, int]:
+    """One pack of each of `items`: a new game's stock of what level 1 opens, and each item's
+    free pack when a level opens it (T032)."""
+    return {item: pack(catalogue, item).units for item in items}
 
 
 def low(catalogue: Catalogue, stock: Mapping[str, int]) -> dict[str, int]:

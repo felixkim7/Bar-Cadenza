@@ -151,6 +151,7 @@ class RecipeIngredient(Record):
     ingredient_id: ID
     volume_ul: Microliters
     top: bool = False  # poured last, into the glass (T039): never shaken, stirred or blended
+    bottle_id: ID | None = None  # a brand (D052): only this bottle of the ingredient makes it
 
 
 class RecipeDefinition(Record):
@@ -192,6 +193,10 @@ class RecipeDefinition(Record):
         if (self.method is Method.BLEND) != (self.ice == "blended"):
             raise ValueError("a blended drink's ice is 'blended', and only a blended drink's")
         return self
+
+    def brands(self) -> dict[str, str]:
+        """The lines that name a bottle (D052): ingredient ID -> bottle ID."""
+        return {i.ingredient_id: i.bottle_id for i in self.ingredients if i.bottle_id}
 
 
 class Preferences(Record):
@@ -261,7 +266,9 @@ class VisitScript(Record):
     A guest's scripts are numbered by `visit` (T028): the first meeting plays visit 1, each
     return the next one, and the last one again once they run out. A first visit opens with
     the profile's `opening`, a return with `greeting`; `revealed` is what that line tells the
-    player, and `adjustments` the changes to a named recipe it asks for (T019). Each player
+    player, and `adjustments` the changes to a named recipe it asks for (T019). A return may
+    need a relationship `stage` with the guest (T032): of a visit's scripts, the one for the
+    highest stage the guest has reached plays (systems/visit.py). Each player
     message gets the guest's next line. Served, the guest drinks it over `drink_ms` of game
     time and leaves only once it is finished (T022, B021): at a pause in the talk, as the
     reply once the lines after serving have run out, or a few exchanges later; lines that run
@@ -271,6 +278,7 @@ class VisitScript(Record):
     character_id: ID
     visit: int = Field(default=1, ge=1)  # the guest's nth visit this is for (T028)
     greeting: Greeting | None = None  # a return's opening; required from visit 2
+    stage: ID | None = None  # a return's: the relationship stage it needs (T032); None: any
     recipe_id: ID | None = None  # a named order; None asks the player for a recommendation
     revealed: Preferences = Preferences()
     adjustments: tuple[Adjustment, ...] = ()
@@ -291,6 +299,8 @@ class VisitScript(Record):
             raise ValueError("adjustments change a named order; set recipe_id")
         if (self.visit > 1) != (self.greeting is not None):
             raise ValueError("a return (visit 2 on) has a greeting, a first visit none")
+        if self.visit == 1 and self.stage is not None:
+            raise ValueError("a first visit needs no stage")
         return self
 
 
@@ -337,6 +347,7 @@ class Balance(Record):
     wrong_glass: int = Field(ge=0)
     missing_garnish: int = Field(ge=0)
     wrong_garnish: int = Field(ge=0)  # each garnish that is not the recipe's
+    wrong_brand: int = Field(ge=0)  # poured from another bottle than its line names (D052)
     # muddled pieces (T017C): pressed fewer times leaves it unfinished, more over-muddles it
     min_muddle_presses: int = Field(ge=0)
     max_muddle_presses: int = Field(ge=0)
@@ -393,6 +404,114 @@ class Balance(Record):
         return self
 
 
+# What a level can open besides inventory items and recipes (T032): the bar's tools, each a
+# technique of its own. A new one needs its interaction in code first, then one line here.
+Tool = Literal["shaker", "mixing_glass", "bar_spoon", "crushed_ice", "muddler", "blender", "picks"]
+
+
+class ByOutcome(Record):
+    """Points for how a visit's drink went (T032)."""
+
+    pleased: int
+    poor_fit: int
+    poorly_made: int
+    unfinished: int
+    not_served: int
+
+
+class ByBand(Record):
+    """Points for the conversation's band (T029); not judged is neutral."""
+
+    low: int
+    neutral: int
+    high: int
+
+
+class PerBand(Record):
+    """A value for each band of levels (T032)."""
+
+    beginner: int = Field(ge=0)
+    intermediate: int = Field(ge=0)
+    advanced: int = Field(ge=0)
+
+
+ShakePattern = Literal["up_down", "front_back", "diagonal", "circular"]
+Strength = Literal["gentle", "standard", "vigorous"]  # weakest first
+
+
+class ShakeStyle(Record):
+    """How shaken recipes are to be shaken from a level on (T032, D052). It covers each
+    shaken recipe that takes one of `takes`, is of `tier` and is one of `recipes`, each only
+    if given (None: any). It asks for each part it gives: `strength` at least, `pattern` one
+    of, `levels` at least (front/back or diagonal strokes turning at that many heights);
+    gentle, levels 0 or 1, or every pattern ask nothing. For each part, the last rule that
+    covers a recipe at the level sets it (rules in level order, a level's in file order)."""
+
+    from_level: int = Field(ge=1)
+    takes: tuple[ID, ...] | None = None
+    tier: int | None = Field(default=None, ge=1, le=3)
+    recipes: tuple[ID, ...] | None = None
+    strength: Strength | None = None
+    pattern: tuple[ShakePattern, ...] | None = None
+    levels: int | None = Field(default=None, ge=0)
+
+
+class Stage(Record):
+    """A relationship stage (T032), reached at `bond` points with a guest."""
+
+    stage_id: ID
+    name: Localized
+    bond: int = Field(ge=0)
+
+
+class Level(Record):
+    """A bartender level (T032): the total XP that reaches it, and what it opens. Items are
+    the inventory's (D048: bottles by product, else the ingredient). What no level lists
+    opens by the rules of systems/progression.py."""
+
+    level: int = Field(ge=1)
+    xp: int = Field(ge=0)
+    items: tuple[ID, ...] = ()
+    tools: tuple[Tool, ...] = ()
+    recipes: tuple[ID, ...] = ()
+
+
+class Progression(Record):
+    """Levels, XP, bands and relationships (T032, systems/progression.py). Provisional until
+    calibrated (O009)."""
+
+    intermediate_from: int = Field(ge=2)  # the first intermediate level; before it, beginner
+    advanced_from: int = Field(ge=3)
+    visit_xp: ByOutcome  # XP for the drink
+    talk_xp: ByBand  # XP for the conversation
+    visit_bond: ByOutcome  # relationship points with the guest, likewise
+    talk_bond: ByBand
+    stages: tuple[Stage, ...] = Field(min_length=1)
+    levels: tuple[Level, ...] = Field(min_length=1)
+    shake_styles: tuple[ShakeStyle, ...] = ()
+    shake_cost: PerBand  # points for each part of the shake style missed, at a band's levels
+    shake_cost_max: PerBand  # at most, a drink
+    provenance: Text
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "Progression":
+        if [lv.level for lv in self.levels] != list(range(1, len(self.levels) + 1)):
+            raise ValueError("levels must be numbered 1, 2, … in order")
+        xp = [lv.xp for lv in self.levels]
+        if xp[0] != 0 or any(a >= b for a, b in zip(xp, xp[1:])):
+            raise ValueError("level 1 needs 0 XP and each later level more than the one before")
+        if not self.intermediate_from < self.advanced_from <= len(self.levels):
+            raise ValueError("intermediate_from < advanced_from <= the last level")
+        bonds = [s.bond for s in self.stages]
+        if bonds[0] != 0 or any(a >= b for a, b in zip(bonds, bonds[1:])):
+            raise ValueError("the first stage needs 0 bond and each later stage more")
+        if len({s.stage_id for s in self.stages}) != len(self.stages):
+            raise ValueError("stage_ids must be unique")
+        if any(r.from_level > len(self.levels) for r in self.shake_styles):
+            raise ValueError("a shake style's from_level is past the last level")
+        return self
+
+
 class ContentFile(Record):
     schema_version: Literal[1]
     example_only: bool = False  # content/examples: never part of the game's catalogue
@@ -403,6 +522,7 @@ class ContentFile(Record):
     visits: tuple[VisitScript, ...] = ()
     bottles: tuple[BottleDefinition, ...] = ()
     balance: Balance | None = None  # in one file only
+    progression: Progression | None = None  # in one file only (T032)
 
 
 ID_FIELDS = {
@@ -424,6 +544,7 @@ class Catalogue:
     visits: dict[str, VisitScript]
     bottles: dict[str, BottleDefinition] = field(default_factory=dict)
     balance: Balance | None = None  # the game needs one (app.main.load_catalogue)
+    progression: Progression | None = None  # likewise (T032)
 
     @cached_property
     def items(self) -> dict[str, str]:
@@ -458,6 +579,7 @@ def build_catalogue(files: Mapping[str, str | bytes], *, allow_examples=False) -
     problems: list[str] = []
     found: dict[str, dict[str, tuple[str, Any]]] = {kind: {} for kind in ID_FIELDS}
     balance: tuple[str, Balance] | None = None
+    progression: tuple[str, Progression] | None = None
     for name, text in files.items():
         try:
             content = ContentFile.model_validate_json(text, strict=True)
@@ -480,9 +602,14 @@ def build_catalogue(files: Mapping[str, str | bytes], *, allow_examples=False) -
             problems.append(f"{name}: duplicate balance, also in {balance[0]}")
         elif content.balance:
             balance = (name, content.balance)
+        if content.progression and progression:
+            problems.append(f"{name}: duplicate progression, also in {progression[0]}")
+        elif content.progression:
+            progression = (name, content.progression)
     catalogue = Catalogue(
         **{k: {i: rec for i, (_, rec) in v.items()} for k, v in found.items()},
         balance=balance and balance[1],
+        progression=progression and progression[1],
     )
     problems += [f"{found[kind][rid][0]}: {msg}" for kind, rid, msg in _references(catalogue)]
     if problems:
@@ -511,6 +638,15 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
                     "recipes",
                     rid,
                     where + f"garnish {item.ingredient_id!r} belongs in garnish_id",
+                )
+            elif item.bottle_id and (bottle := c.bottles.get(item.bottle_id)) is None:
+                yield "recipes", rid, where + f"unknown bottle {item.bottle_id!r}"
+            elif item.bottle_id and bottle.ingredient_id != item.ingredient_id:
+                yield (
+                    "recipes",
+                    rid,
+                    where + f"bottle {item.bottle_id!r} pours {bottle.ingredient_id!r}, "
+                    f"not {item.ingredient_id!r}",
                 )
         if recipe.garnish_id and (problem := check(recipe.garnish_id, "garnish")):
             yield "recipes", rid, where + f"garnish_id: {problem}"
@@ -556,13 +692,19 @@ def _references(c: Catalogue) -> Iterator[tuple[str, str, str]]:
             yield "bottles", bid, f"bottle {bid!r}: the ID of another ingredient"
     for cid, character in c.characters.items():
         yield from preferences("characters", cid, f"character {cid!r}: ", character.preferences)
-    numbers: dict[str, list[int]] = {}
+    numbers: dict[str, list[tuple[int, str | None]]] = {}  # (visit, stage) per guest
     for visit in c.visits.values():
-        numbers.setdefault(visit.character_id, []).append(visit.visit)
+        numbers.setdefault(visit.character_id, []).append((visit.visit, visit.stage))
     for vid, visit in c.visits.items():
         where = f"visit {vid!r}: "
-        if sorted(seen := numbers[visit.character_id]) != list(range(1, len(seen) + 1)):
-            yield "visits", vid, where + "the guest's visits must be numbered 1, 2, … once each"
+        seen = numbers[visit.character_id]
+        gaps = sorted({n for n, _ in seen}) != list(range(1, len({n for n, _ in seen}) + 1))
+        if gaps or len(set(seen)) != len(seen):  # a visit's scripts differ by stage (T032)
+            yield (
+                "visits",
+                vid,
+                where + "the guest's visits must be numbered 1, 2, …, once each for each stage",
+            )
         if (guest := c.characters.get(visit.character_id)) is None:
             yield "visits", vid, where + f"unknown character {visit.character_id!r}"
         for line in () if guest is None else (*visit.before_serving, *visit.after_serving):

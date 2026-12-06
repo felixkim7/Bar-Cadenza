@@ -131,17 +131,17 @@ def test_a_judgement_is_applied_once_and_never_after_settling(tmp_path, new_app)
     done = to_row(
         Result(EID, DRINK, assess(reply(attention=3, respect=3), new_app.catalogue.balance))
     )
-    assert apply_judgement(path, done) and not apply_judgement(path, done)
-    assert load_results(path) == [done]
+    assert apply_judgement(path, done, xp=50) and not apply_judgement(path, done, xp=99)
+    assert load_results(path) == [done._replace(xp=50)]  # its XP once (T032)
     failed, late = pending("shift2-margot_hale"), pending("shift3-margot_hale")
     record_visit(path, visit(2), failed)
     record_visit(path, visit(3), late)
     judgement_failed(path, failed.encounter_id, "network")
-    settle_results(path)
+    settle_results(path, xps={late.encounter_id: 10})
     rows = load_results(path)
-    assert [(r.pending, r.why, r.score) for r in rows[1:]] == [
-        (False, "network", None),
-        (False, "late", None),
+    assert [(r.pending, r.why, r.score, r.xp) for r in rows[1:]] == [
+        (False, "network", None, 0),
+        (False, "late", None, 10),
     ]
     assert not apply_judgement(path, done._replace(encounter_id=late.encounter_id))
     assert load_results(path) == rows

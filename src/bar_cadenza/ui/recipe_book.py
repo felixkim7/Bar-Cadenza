@@ -12,10 +12,14 @@ pauses."""
 
 import math
 from collections.abc import Callable
+from typing import get_args
 
 import pygame
 
 from bar_cadenza.app.paths import resource_root
+from bar_cadenza.domain.catalogue import Strength
+from bar_cadenza.systems.economy import name as item_name
+from bar_cadenza.systems.progression import shake_style
 from bar_cadenza.systems.recipe_book import GROUPS, RecipeBook
 from bar_cadenza.ui.fonts import load_font
 from bar_cadenza.ui.text_input import TextField, draw_field, wrap_spans
@@ -374,7 +378,10 @@ class BookView:
 
         glass = called(catalogue.glasses[recipe.glass_id])
         garnish = called(catalogue.ingredients[recipe.garnish_id]) if recipe.garnish_id else ""
-        names = [called(catalogue.ingredients[i.ingredient_id]) for i in recipe.ingredients]
+        names = [  # a line that names its bottle: the bottle's (D052)
+            getattr(item_name(catalogue, i.bottle_id or i.ingredient_id), lang)
+            for i in recipe.ingredients
+        ]
         mixed_in = {
             "shake": t("bar.prop_shaker"),
             "stir": t("bar.prop_mixing_glass"),
@@ -404,6 +411,9 @@ class BookView:
         blocks.append((10, lambda screen, x, y: _rule(screen, x, x + width, y + 4)))
         how = [t(f"bar.method.{recipe.method}"), glass, t(f"book.ice.{recipe.ice}")]
         text(f[19], INK, " · ".join(how))
+        progress = self.book.progress  # how the level asks it to be shaken (T032)
+        if progress and (asked := shake_style(catalogue.progression, recipe, progress.level)):
+            text(f[19], INK, shake_text(t, asked))
         flavors = [tag for tag in recipe.flavor_tags if tag not in ("strong", "light")]
         tags = [(TAGS.get(tag, (DARK_PARCHMENT, INK)), t(f"flavor.{tag}")) for tag in flavors]
         strength = self.book.strength(rid)  # last, with its alcohol by volume as served
@@ -670,6 +680,24 @@ class BookView:
 
 
 # --- drawing helpers (code-drawn UI: shapes and text, no art) ---
+def shake_part(t, value) -> str:
+    """A part of a shake style (T032), named: patterns (several: one of them), or a
+    strength (any but the strongest: that or harder)."""
+    if isinstance(value, tuple):
+        return " / ".join(t(f"bar.shake.{v}") for v in value)
+    name = t(f"bar.shake.{value}")
+    return name if value == get_args(Strength)[-1] else t("bar.shake.at_least", style=name)
+
+
+def shake_text(t, asked: dict) -> str:
+    """The shake style a recipe asks at the level (progression.shake_style), as the recipe
+    card and the book show it; empty if it asks none."""
+    parts = [shake_part(t, asked[k]) for k in ("strength", "pattern") if k in asked]
+    if "levels" in asked:
+        parts.append(t("bar.shake.levels", n=asked["levels"]))
+    return t("bar.shake_asked", style=" · ".join(parts)) if parts else ""
+
+
 def _rows(font, text: str, width: int) -> list[str]:
     return [text[a:b] for a, b in wrap_spans(text, width, lambda s: font.size(s)[0])]
 

@@ -15,6 +15,7 @@ from bar_cadenza.app.main import MANIFEST, StartupError, check_art, load_catalog
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Method
 from bar_cadenza.domain.encounter import InvalidOrder, Order
+from bar_cadenza.systems.progression import Unlocks
 from bar_cadenza.systems.recipe_book import RecipeBook
 
 ROOT = resource_root()
@@ -27,8 +28,8 @@ def catalogue():
 
 
 def available(catalogue, level: int) -> set[str]:
-    """Recipes unlocked at `level` (illustrative levels, O009); stock arrives with T031."""
-    return {rid for rid, r in catalogue.recipes.items() if r.unlock_level <= level}
+    """Recipes open at `level` (T032; provisional levels, O009)."""
+    return {rid for rid, lv in Unlocks(catalogue).recipes.items() if lv <= level}
 
 
 def order(**fields) -> Order:
@@ -51,7 +52,7 @@ def test_every_recipe_can_be_made_at_the_bar(catalogue):
     with (ROOT / "tools/import/recipes.csv").open(encoding="utf-8-sig", newline="") as f:
         listed = {row["recipe_id"] for row in csv.DictReader(f)}
     assert listed <= catalogue.recipes.keys()
-    book = RecipeBook(catalogue, "en", level=99)
+    book = RecipeBook(catalogue, "en")  # every level open
     assert [r for r in catalogue.recipes if not book.makeable(r)] == []
     assert len(catalogue.recipes) == 255 and len(catalogue.characters) == 2  # agreed (D042, D051)
 
@@ -72,13 +73,14 @@ def test_content_naming_art_the_manifest_lacks_stops_startup(catalogue):
 
 def test_a_named_order_resolves_and_respects_what_is_unlocked(catalogue):
     less_sweet = [{"ingredient_id": "honey_syrup", "volume_ul": 15_000}]
+    opens = Unlocks(catalogue).recipes
     order(kind="named", recipe_id="bees_knees", adjustments=less_sweet).check(
-        catalogue, available(catalogue, 1)
+        catalogue, available(catalogue, opens["bees_knees"])
     )
     negroni = order(kind="named", recipe_id="negroni")
     with pytest.raises(InvalidOrder, match="'negroni' is not available"):
-        negroni.check(catalogue, available(catalogue, 1))
-    negroni.check(catalogue, available(catalogue, 3))
+        negroni.check(catalogue, available(catalogue, opens["negroni"] - 1))
+    negroni.check(catalogue, available(catalogue, opens["negroni"]))
 
 
 def test_a_recommendation_for_the_guest_has_more_than_one_fitting_answer(catalogue):

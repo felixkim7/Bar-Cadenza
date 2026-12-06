@@ -1,0 +1,657 @@
+{
+  "schema_version": 1,
+  "progression": {
+    "intermediate_from": 8,
+    "advanced_from": 15,
+    "visit_xp": {
+      "pleased": 40,
+      "poor_fit": 20,
+      "poorly_made": 20,
+      "unfinished": 5,
+      "not_served": 0
+    },
+    "talk_xp": {
+      "low": 0,
+      "neutral": 10,
+      "high": 20
+    },
+    "visit_bond": {
+      "pleased": 1,
+      "poor_fit": 0,
+      "poorly_made": 0,
+      "unfinished": -1,
+      "not_served": 0
+    },
+    "talk_bond": {
+      "low": 0,
+      "neutral": 1,
+      "high": 2
+    },
+    "stages": [
+      {
+        "stage_id": "stranger",
+        "name": {
+          "en": "Stranger",
+          "ko": "낯선 손님"
+        },
+        "bond": 0
+      },
+      {
+        "stage_id": "acquaintance",
+        "name": {
+          "en": "Acquaintance",
+          "ko": "아는 손님"
+        },
+        "bond": 2
+      },
+      {
+        "stage_id": "regular",
+        "name": {
+          "en": "Regular",
+          "ko": "단골"
+        },
+        "bond": 5
+      },
+      {
+        "stage_id": "confidant",
+        "name": {
+          "en": "Confidant",
+          "ko": "속을 터놓는 사이"
+        },
+        "bond": 9
+      }
+    ],
+    "shake_styles": [
+      {"from_level": 8, "strength": "standard"},
+      {"from_level": 10, "takes": ["egg_white", "heavy_cream", "whole_milk"], "strength": "vigorous"},
+      {"from_level": 12, "pattern": ["front_back", "diagonal"]},
+      {"from_level": 14, "takes": ["egg_white", "heavy_cream", "whole_milk"], "levels": 2},
+      {"from_level": 15, "tier": 3, "levels": 2},
+      {"from_level": 17, "takes": ["lemon_juice", "lime_juice"], "strength": "vigorous"},
+      {"from_level": 18, "takes": ["egg_white", "heavy_cream"], "strength": "vigorous", "levels": 3},
+      {"from_level": 18, "tier": 3, "takes": ["lemon_juice", "lime_juice"], "strength": "vigorous", "levels": 3},
+      {"from_level": 20, "recipes": [], "pattern": ["circular"], "levels": 0}
+    ],
+    "shake_cost": {"beginner": 3, "intermediate": 3, "advanced": 5},
+    "shake_cost_max": {"beginner": 10, "intermediate": 10, "advanced": 15},
+    "levels": [
+      {
+        "level": 1,
+        "xp": 0,
+        "items": [
+          "gordons",
+          "bacardi_carta_blanca",
+          "house_lemon_juice",
+          "house_lime_juice",
+          "house_simple_syrup",
+          "singha_soda",
+          "lime_wedge",
+          "smirnoff",
+          "simply_orange"
+        ],
+        "tools": [
+          "shaker"
+        ],
+        "recipes": [
+          "daiquiri",
+          "gin_rickey",
+          "gimlet",
+          "gin_fizz",
+          "screwdriver",
+          "vodka_soda"
+        ]
+      },
+      {
+        "level": 2,
+        "xp": 60,
+        "items": [
+          "monkey_shoulder",
+          "disaronno",
+          "peachtree",
+          "ocean_spray_grapefruit",
+          "ocean_spray_cranberry",
+          "thomas_henry_tonic",
+          "coca_cola",
+          "cucumber_ribbon"
+        ],
+        "tools": [
+          "mixing_glass",
+          "bar_spoon"
+        ],
+        "recipes": [
+          "cape_codder",
+          "fuzzy_navel",
+          "gin_and_juice",
+          "godfather",
+          "greyhound",
+          "rum_and_coke",
+          "scotch_and_soda"
+        ]
+      },
+      {
+        "level": 3,
+        "xp": 130,
+        "items": [
+          "hennessy_vsop",
+          "house_honey_syrup",
+          "lemon_twist",
+          "cocktail_cherry",
+          "wild_turkey",
+          "kahlua",
+          "fernet_branca",
+          "moet_chandon"
+        ],
+        "tools": [
+          "crushed_ice"
+        ],
+        "recipes": [
+          "bees_knees",
+          "black_russian",
+          "fernet_and_coke",
+          "french_connection",
+          "john_collins",
+          "mimosa",
+          "whisky_sour",
+          "gold_rush"
+        ]
+      },
+      {
+        "level": 4,
+        "xp": 210,
+        "items": [
+          "jack_daniels",
+          "giffard_cassis",
+          "bundaberg_ginger_beer",
+          "vita_coco",
+          "drambuie",
+          "lillet_blanc",
+          "taylors_port"
+        ],
+        "tools": [
+          "muddler"
+        ],
+        "recipes": [
+          "gin_and_tonic",
+          "jack_and_coke",
+          "kir_royale",
+          "lillet_tonic",
+          "moscow_mule",
+          "port_and_tonic",
+          "rusty_nail",
+          "scotch_and_coconut_water",
+          "sea_breeze"
+        ]
+      },
+      {
+        "level": 5,
+        "xp": 300,
+        "items": [
+          "carpano_antica",
+          "campari",
+          "orange_wedge",
+          "cuervo_silver",
+          "red_bull",
+          "monin_peach",
+          "tajin_rim",
+          "aperol",
+          "martini_prosecco",
+          "sugar_rim",
+          "salt_rim"
+        ],
+        "tools": [],
+        "recipes": [
+          "americano",
+          "aperol_spritz",
+          "bellini",
+          "campari_soda",
+          "cuba_libre",
+          "garibaldi",
+          "milano_torino",
+          "vodka_red_bull",
+          "vodka_tonic"
+        ]
+      },
+      {
+        "level": 6,
+        "xp": 400,
+        "items": [
+          "malibu",
+          "dole_pineapple",
+          "giroux_grenadine",
+          "frangelico",
+          "tio_pepe",
+          "baileys",
+          "mint_sprig",
+          "pineapple_wedge"
+        ],
+        "tools": [
+          "blender"
+        ],
+        "recipes": [
+          "mojito",
+          "malibu_and_pineapple",
+          "mint_julep",
+          "nutty_irishman",
+          "sex_on_the_beach",
+          "tequila_sunrise",
+          "woo_woo"
+        ]
+      },
+      {
+        "level": 7,
+        "xp": 520,
+        "items": [
+          "bulleit_rye",
+          "cointreau",
+          "angostura_aromatic",
+          "orange_twist",
+          "coco_lopez",
+          "sprite",
+          "giffard_menthe_white",
+          "benedictine"
+        ],
+        "tools": [
+          "picks"
+        ],
+        "recipes": [
+          "old_fashioned",
+          "pina_colada",
+          "margarita",
+          "b_and_b",
+          "gin_and_it",
+          "pink_gin",
+          "rebujito",
+          "stinger"
+        ]
+      },
+      {
+        "level": 8,
+        "xp": 660,
+        "items": [
+          "martini_extra_dry",
+          "jose_cuervo",
+          "de_kuyper_blue_curacao",
+          "monin_agave",
+          "horizon_heavy_cream",
+          "giffard_cacao_white",
+          "house_egg_white"
+        ],
+        "tools": [],
+        "recipes": [
+          "alexander",
+          "algonquin",
+          "blinker",
+          "brown_derby",
+          "frisco",
+          "kamikaze",
+          "bacardi_cocktail",
+          "blue_kamikaze",
+          "brave_bull",
+          "caipirissima",
+          "caipiroska",
+          "chi_chi",
+          "dirty_mother",
+          "godmother",
+          "hairy_navel",
+          "malibu_bay_breeze"
+        ]
+      },
+      {
+        "level": 9,
+        "xp": 820,
+        "items": [
+          "angostura_orange",
+          "absolut_vodka",
+          "bacardi_carta_negra",
+          "canada_dry_ginger_ale",
+          "midori",
+          "jagermeister",
+          "galliano",
+          "luxardo_maraschino"
+        ],
+        "tools": [],
+        "recipes": [
+          "dry_martini",
+          "brass_monkey",
+          "dark_and_stormy",
+          "golden_cadillac",
+          "golden_dream",
+          "havana_special",
+          "horses_neck",
+          "japanese_slipper",
+          "mary_pickford",
+          "melon_ball",
+          "presbyterian",
+          "redheaded_slut",
+          "surfer_on_acid",
+          "fifty_fifty_martini",
+          "freddy_fudpucker",
+          "harvey_wallbanger",
+          "hemingway_special",
+          "jagerita"
+        ]
+      },
+      {
+        "level": 10,
+        "xp": 1000,
+        "items": [
+          "plantation_original_dark",
+          "giffard_orgeat",
+          "chambord",
+          "giffard_apricot",
+          "barsol_quebranta",
+          "giffard_menthe_green",
+          "boulard"
+        ],
+        "tools": [],
+        "recipes": [
+          "angel_face",
+          "army_and_navy",
+          "chilcano",
+          "french_martini",
+          "grasshopper",
+          "midori_sour",
+          "orange_blossom",
+          "orgasm",
+          "painkiller",
+          "paradise",
+          "pearl_harbor",
+          "pegu_club",
+          "pisco_sour",
+          "poinsettia",
+          "royal_hawaiian",
+          "scofflaw",
+          "calvados_sidecar",
+          "chambord_royale",
+          "flying_grasshopper",
+          "negroni_sbagliato"
+        ]
+      },
+      {
+        "level": 11,
+        "xp": 1210,
+        "items": [
+          "bacardi_carta_oro",
+          "appleton_signature",
+          "st_germain",
+          "monin_strawberry",
+          "martinellis_apple",
+          "southern_comfort",
+          "lairds_applejack",
+          "passoa"
+        ],
+        "tools": [],
+        "recipes": [
+          "appletini",
+          "batanga",
+          "hotel_nacional",
+          "hugo_spritz",
+          "jack_rose",
+          "pink_lady",
+          "rum_sour",
+          "scarlet_ohara",
+          "sherry_cobbler",
+          "sicilian_kiss",
+          "st_germain_cocktail",
+          "toasted_almond",
+          "velvet_hammer",
+          "white_lady",
+          "frozen_strawberry_daiquiri",
+          "passion_fruit_mule",
+          "rossini",
+          "salty_dog",
+          "smoky_martini",
+          "tommys_margarita",
+          "white_russian"
+        ]
+      },
+      {
+        "level": 12,
+        "xp": 1450,
+        "items": [
+          "bombay_sapphire",
+          "jameson",
+          "giffard_violette",
+          "house_espresso",
+          "cherry_heering",
+          "giffard_cacao_dark",
+          "pernod"
+        ],
+        "tools": [],
+        "recipes": [
+          "frozen_daiquiri",
+          "aviation",
+          "blood_and_sand",
+          "bobby_burns",
+          "brandy_sour",
+          "bronx",
+          "clover_club",
+          "espresso_martini",
+          "fitzgerald",
+          "hanky_panky",
+          "monkey_gland",
+          "bay_breeze",
+          "between_the_sheets",
+          "blue_margarita",
+          "boston_sour",
+          "boulevardier",
+          "brandy_alexander",
+          "campari_spritz",
+          "cardinale",
+          "irish_mule",
+          "juan_collins",
+          "kentucky_mule"
+        ]
+      },
+      {
+        "level": 13,
+        "xp": 1730,
+        "items": [
+          "reposado_1800",
+          "makers_mark",
+          "monin_passion_fruit",
+          "horizon_whole_milk",
+          "burlap_barrel_vanilla",
+          "olive",
+          "del_maguey_vida",
+          "pepper_shaker",
+          "celery_stalk"
+        ],
+        "tools": [],
+        "recipes": [
+          "manhattan",
+          "blue_hawaiian",
+          "blue_lagoon",
+          "brandy_milk_punch",
+          "champagne_cocktail",
+          "madras",
+          "mamie_taylor",
+          "matador",
+          "mexican_firing_squad",
+          "mudslide",
+          "passion_fruit_martini",
+          "south_side",
+          "vesper",
+          "ward_eight",
+          "bourbon_milk_punch",
+          "mexican_mule",
+          "mezcal_margarita",
+          "mezcal_negroni",
+          "oaxaca_old_fashioned",
+          "old_pal",
+          "perfect_martini",
+          "rob_roy",
+          "vodka_collins",
+          "vodka_martini"
+        ]
+      },
+      {
+        "level": 14,
+        "xp": 2050,
+        "items": [
+          "lemon_wedge",
+          "cuervo_anejo",
+          "campbells_tomato",
+          "aroy_d_coconut_milk",
+          "lea_perrins_worcestershire",
+          "tabasco",
+          "leblon"
+        ],
+        "tools": [],
+        "recipes": [
+          "perfect_manhattan",
+          "caipirinha",
+          "lemon_drop",
+          "bloody_mary",
+          "amaretto_sour",
+          "batida_de_coco",
+          "cosmopolitan",
+          "el_diablo",
+          "el_presidente",
+          "french_75",
+          "gin_sour",
+          "man_o_war",
+          "new_york",
+          "paloma",
+          "red_lion",
+          "rosita",
+          "whisky_smash",
+          "french_125",
+          "french_95",
+          "frozen_blue_lagoon",
+          "frozen_margarita",
+          "gin_gin_mule",
+          "income_tax",
+          "screaming_orgasm",
+          "silver_fizz",
+          "swimming_pool"
+        ]
+      },
+      {
+        "level": 15,
+        "xp": 2420,
+        "items": [
+          "tanqueray_no_ten",
+          "glenfiddich_12",
+          "green_chartreuse"
+        ],
+        "tools": [],
+        "recipes": [
+          "bentley",
+          "corpse_reviver_no_one",
+          "dream",
+          "earthquake",
+          "green_ghost",
+          "monte_carlo",
+          "fanciulli"
+        ]
+      },
+      {
+        "level": 16,
+        "xp": 2840,
+        "items": [
+          "hendricks_gin",
+          "talisker_10",
+          "yellow_chartreuse"
+        ],
+        "tools": [],
+        "recipes": [
+          "adonis",
+          "alaska",
+          "camerons_kick",
+          "division_bell",
+          "naked_and_famous",
+          "revolver",
+          "monte_cassino"
+        ]
+      },
+      {
+        "level": 17,
+        "xp": 3330,
+        "items": [
+          "grand_marnier",
+          "bacardi_151",
+          "johnnie_walker_black",
+          "amaro_nonino"
+        ],
+        "tools": [],
+        "recipes": [
+          "sidecar",
+          "negroni",
+          "caribou_lou",
+          "industry_sour",
+          "last_word",
+          "paper_plane",
+          "final_ward",
+          "remember_the_maine"
+        ]
+      },
+      {
+        "level": 18,
+        "xp": 3890,
+        "items": [
+          "macallan_12",
+          "fee_brothers_orange_flower_water"
+        ],
+        "tools": [],
+        "recipes": [
+          "bamboo",
+          "bijou",
+          "bourbon_renewal",
+          "dubliner",
+          "french_pearl",
+          "ramos_gin_fizz",
+          "tipperary",
+          "trinidad_sour"
+        ]
+      },
+      {
+        "level": 19,
+        "xp": 4540,
+        "items": [
+          "ardbeg_uigeadail",
+          "peychauds"
+        ],
+        "tools": [],
+        "recipes": [
+          "bahama_mama",
+          "london_calling",
+          "lucien_gaudin",
+          "russian_spring_punch",
+          "sazerac",
+          "siesta",
+          "toronto",
+          "twentieth_century",
+          "vieux_carre"
+        ]
+      },
+      {
+        "level": 20,
+        "xp": 5280,
+        "items": [
+          "johnnie_walker_blue",
+          "house_demerara_syrup"
+        ],
+        "tools": [],
+        "recipes": [
+          "brandy_crusta",
+          "bushwacker",
+          "champs_elysees",
+          "jungle_bird",
+          "long_island_iced_tea",
+          "mai_tai",
+          "old_cuban",
+          "planters_punch",
+          "satans_whiskers",
+          "singapore_sling",
+          "suffering_bastard",
+          "adios_motherfucker",
+          "long_beach_iced_tea",
+          "tokyo_iced_tea",
+          "tuxedo"
+        ]
+      }
+    ],
+    "provenance": "Provisional (T032, the user's decisions 2026-12-05/06; O009). 20 levels: beginner 1-7, intermediate 8-14, advanced 15-20. XP: each level costs 15% more than the one before, from 60, rounded to 10 (5,280 to level 20); a visit earns its drink's points (visit_xp) and its conversation's (talk_xp). Generated once from the catalogue, then edited by hand: the recipes keep their tier's band (unlock_level 1 beginner, 2 intermediate, 3 advanced); within a band its ingredients open a few a level in the order that opens the most recipes, each as its house pour (the cheapest bottle); the written guests' first orders open at level 1; the pricier bottles of an ingredient open one or two a level from 8 to 20 by price; tools: shaker 1, mixing glass and bar spoon 2, crushed ice 3, muddler 4, the rims (items) 5, blender 6, picks 7. Bond: points per visit with a guest (visit_bond, talk_bond), never below 0; stages from their bond."
+  }
+}

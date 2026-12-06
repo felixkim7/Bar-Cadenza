@@ -346,6 +346,8 @@ class VisitScript(Record):
     def _adjusts_a_named_order(self) -> "VisitScript":
         if self.asked() and self.recipe_id is None:
             raise ValueError("adjustments and asks change a named order; set recipe_id")
+        if any(line.asks for line in self.after_serving):
+            raise ValueError("a line after serving cannot ask for a change to the drink")
         if (self.visit > 1) != (self.greeting is not None):
             raise ValueError("a return (visit 2 on) has a greeting, a first visit none")
         if self.visit == 1 and self.stage is not None:

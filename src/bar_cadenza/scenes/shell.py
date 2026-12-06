@@ -3647,7 +3647,8 @@ def recipe_lines(
 ) -> list[tuple[pygame.font.Font, tuple[int, int, int], str, str | None]]:
     """The recipe card: the chosen recipe; each ingredient's target (→ marks the picked
     bottle, else ■ once some is in the drink; the amount poured stays hidden, D028); method
-    and glass. Targets are as the guest asked (T019), marked so. Once served, what went in
+    and glass. Targets are the house recipe's: what the guest asked is never shown (D054).
+    Once served, what went in
     (D028): each ingredient's ml and how far over (+) or under (-) its target, anything not
     in the recipe, the total, what spilled, how long and hard it was shaken (T015) and how
     long and how many turns it was stirred (T016); then the evaluation (T019): the craft and

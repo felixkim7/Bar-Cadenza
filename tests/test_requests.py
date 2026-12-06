@@ -1,24 +1,30 @@
-"""T033B round 1 (D046, D054): what a guest asks of their named drink, judged once each. Made
+"""T033B (D046, D054): what a guest asks of their named drink, judged once each. Round 1: made
 as asked scores as made by the book; made the house way is one fit finding (25); made some
 third way is craft's usual finding against what was asked (at most 30 for an amount); requests
-that do not fit the recipe are refused, and so are a script's at startup."""
+that do not fit the recipe are refused, and so are a script's at startup. Round 2: a script's
+line asks as it is said, never shown before the drink is judged; up to 3 pieces of a garnish."""
 
 import dataclasses
 import json
 import shutil
 
 import pytest
+from conftest import glass_on, strain
 from pydantic import ValidationError
 from test_evaluation import made
+from test_results import click
+from test_visit import pour, send, shake, talk
 
 from bar_cadenza.app.main import StartupError, load_catalogue
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.catalogue import Adjustment
 from bar_cadenza.domain.catalogue import Technique as T
 from bar_cadenza.domain.encounter import Order, Outcome
-from bar_cadenza.scenes.shell import finding_text
+from bar_cadenza.scenes.shell import Bar, Results, finding_text, recipe_lines
 from bar_cadenza.systems.evaluation import evaluate
+from bar_cadenza.systems.progression import Progress, Unlocks
 from bar_cadenza.systems.requests import problems
+from bar_cadenza.systems.visit import GARNISH_PIECES, Visit
 
 ROOT = resource_root()
 
@@ -303,3 +309,109 @@ def test_each_ignored_request_reads_in_both_languages(new_app, lang):
     if lang == "en":
         assert texts[0] == "Asked for more Fresh lime juice, got the house amount"
         assert texts[3] == "Asked for it stirred, got it shaken"
+
+
+# --- round 2: offline at the bar ---
+S = 1_000_000_000
+SUGAR = "Oh, and go easy on the sugar, please. I've been tasting caramel all night."
+
+
+def theo(catalogue, level=None, recipe_id="daiquiri") -> Visit:
+    """Theo's first visit: his Daiquiri (or `recipe_id`), and his second line asks for less
+    syrup."""
+    progress = Progress(Unlocks(catalogue), level) if level else None
+    script = catalogue.visits["theo_park_first_visit"].model_copy(update={"recipe_id": recipe_id})
+    return glass_on(Visit(catalogue, script, 1, "en", progress=progress))
+
+
+def daiquiri(v: Visit, now: int, syrup: int = 15_000):
+    """The Daiquiri, its syrup `syrup` µl: poured, shaken, strained and served."""
+    for iid, ul in (("white_rum", 60_000), ("lime_juice", 25_000), ("simple_syrup", syrup)):
+        now = pour(v, iid, ul, now)
+    return v.serve(strain(v, shake(v, now, 3.5)))
+
+
+def asks(v: Visit) -> list[tuple]:
+    return [(a.kind, a.way, a.ingredient_id) for a in v.order.adjustments]
+
+
+def about_it(v: Visit) -> list[tuple]:
+    """The findings a syrup request bears on: fit's, and craft's about the syrup (the test
+    drink's shaking and ice are judged as usual, and are not these tests')."""
+    return [
+        (f.part, f.kind, f.points)
+        for f in v.evaluation.findings
+        if f.part == "fit" or f.values.get("ingredient") == "simple_syrup"
+    ]
+
+
+def test_a_line_asks_as_it_is_said_and_never_changes_the_card(catalogue):
+    v = theo(catalogue)
+    talk(v)  # his news
+    assert asks(v) == []
+    assert talk(v, 2 * S) == SUGAR
+    assert asks(v) == [("amount", "less", "simple_syrup")]
+    assert v.targets["simple_syrup"] == 15_000  # the card's: the house amount (D054)
+    daiquiri(v, 4 * S)  # the house syrup: the request ignored
+    assert about_it(v) == [("fit", "ignored_less", 25)]
+
+    asked = theo(catalogue)
+    talk(asked)
+    talk(asked, 2 * S)
+    daiquiri(asked, 4 * S, syrup=9_000)
+    assert about_it(asked) == [] and asked.evaluation.fit == 100
+
+
+def test_a_request_not_said_yet_or_without_a_named_order_asks_nothing(catalogue):
+    early = theo(catalogue)
+    talk(early)  # served before his second line
+    daiquiri(early, 2 * S)
+    assert about_it(early) == []
+    talk(early, 20 * S)  # after serving his lines are the after-serving ones: no request
+    assert asks(early) == [] and SUGAR not in [line.text for line in early.lines]
+    locked = theo(catalogue, level=1, recipe_id="negroni")  # not open: a recommendation
+    talk(locked)
+    assert talk(locked, 2 * S) == SUGAR and locked.order.kind == "recommendation"
+    assert asks(locked) == []
+
+
+def test_up_to_three_pieces_of_a_garnish_go_on_a_glass(catalogue):
+    v = glass_on(Visit(catalogue, catalogue.visits["finn_dune_first_visit"], 3, "en"))
+    talk(v)
+    talk(v, 2 * S)  # "an extra lime wedge"
+    assert asks(v) == [("garnish", "extra", None)]
+    for _ in range(GARNISH_PIECES):
+        v.pick_garnish("lime_wedge")
+        assert v.add_garnish("glass", 3 * S)
+    v.pick_garnish("lime_wedge")
+    assert not v.add_garnish("glass", 3 * S) and v.garnish == "lime_wedge"  # still in hand
+    assert v.drink.garnishes == ["lime_wedge"] * 3 and v.used["lime_wedge"] == 3
+
+
+@pytest.mark.parametrize("lang", ["en", "ko"])
+def test_at_the_bar_the_request_is_in_the_talk_only_and_judged_on_the_results(new_app, lang):
+    app = new_app
+    app.new_game(lang)
+    app.session.visited.add("shift1-margot_hale")  # Theo next
+    app.go(Bar(app))
+    app.frame([], 0)
+    bar = app.scene
+    v = bar.visit
+    send(app, "Congratulations!")
+    send(app, "What's the dish?")
+    line = v.script.before_serving[1]
+    assert v.lines[-1].text == getattr(line, lang) and asks(v) == [
+        ("amount", "less", "simple_syrup")
+    ]
+    card = [row for *_, row, _ in recipe_lines(app, v)]
+    assert not [row for row in card if "요청" in row or "asked" in row.lower()]
+    assert any(row.startswith("□ 15 ml") for row in card)  # the house amount
+    daiquiri(v, app.sim.sim_ns)  # the house syrup
+    ignored = finding_text(app, v.evaluation.findings[0])
+    assert ignored in [row.split("	")[0] for *_, row, _ in recipe_lines(app, v)]  # once served
+    v.leave()
+    app.frame([], 0)
+    click(app, "close")
+    assert isinstance(app.scene, Results)
+    click(app, "page")  # Details
+    assert ignored in [row.split("	")[0] for _, _, row in app.scene.drink_rows(2000)]

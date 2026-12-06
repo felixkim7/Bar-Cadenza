@@ -114,6 +114,7 @@ DROPPED_IN = ("shaker", "mixing_glass", "blender", "glass")  # garnish pieces go
 RIMS = ("tajin_rim", "sugar_rim", "salt_rim")  # coatings: only on the glass's rim (T017C)
 PICKS = ("ball", "ring")  # the cocktail picks (T017C)
 ON_A_PICK = 3  # garnishes skewered on one pick, at most
+GARNISH_PIECES = 3  # pieces of one garnish on a glass, at most (D054: an extra lime wedge)
 SIPS = 8  # the served glass empties a sip at a time (T022)
 # The guest looks to be speaking a line for this long, by its length (T033).
 # ponytail: one rate for ko and en; tune by language after playtests if it reads wrong.
@@ -242,6 +243,8 @@ class Visit:
             revealed=script.revealed,
             adjustments=script.adjustments if recipe_id == script.recipe_id else (),
         )
+        # what the guest asks as they talk is for the drink their script names (T033B)
+        self._asks = self.order.kind == "named" and recipe_id == script.recipe_id
         self.order.check(catalogue, self.available)
         self.recipe_id = recipe_id or self.available[0]
         self.lines: list[Line] = []
@@ -816,12 +819,12 @@ class Visit:
         return True
 
     def add_garnish(self, vessel: str, now_ns: int) -> bool:
-        """Put the garnish in hand on the glass, recorded as it goes on; False if that
-        garnish is on it already (still in hand)."""
+        """Put the garnish in hand on the glass, recorded as it goes on; False if
+        GARNISH_PIECES of it are on it already (still in hand)."""
         self._check_open()
         if self.garnish is None or vessel != "glass" or self.glass_id is None:
             raise InvalidTransition("no garnish in hand, or no glass for it")
-        if self.drink and self.garnish in self.drink.garnishes:
+        if self.drink and self.drink.garnishes.count(self.garnish) >= GARNISH_PIECES:
             return False
         self._in_stock(self.garnish)
         if self.drink is None:  # a garnish first: the drink is started
@@ -1257,6 +1260,16 @@ class Visit:
             private = {f.fact_id for f in self.guest.private_facts}
             mood = "concerned" if private.intersection(reveals) else "neutral"
         self._speak(getattr(line, self.language), reveals, now_ns, wait, mood)
+        self._ask(getattr(line, "asks", ()))
+
+    def _ask(self, asks) -> None:
+        """The changes the guest asks for as they say them (T033B): kept on their named
+        order, unless the drink has been served; never shown before it is judged (D054)."""
+        if not (asks and self._asks) or self.served:
+            return
+        have = {a.key for a in self.order.adjustments}
+        new = tuple(a for a in asks if a.key not in have)
+        self.order = self.order.model_copy(update={"adjustments": (*self.order.adjustments, *new)})
 
     def _speak(
         self, text: str, reveals, now_ns: int | None = None, wait=True, mood: str = "neutral"

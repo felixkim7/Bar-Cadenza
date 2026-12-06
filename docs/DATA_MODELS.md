@@ -78,9 +78,9 @@ T023 additions (D034):
 - **`journal(catalogue, visits, live)`** (systems/journal.py): each guest met as a `Guest` (visits, facts told, tastes told, whether at the bar); facts or guests the content no longer has are left out.
 
 T024 additions (B022, B023, D035, D036):
-- **`DialogueRequest`** (`ai/dialogue.py`; built by `ai/client.py` `build_request(visit, now_ns, save_id)`): what the game posts; fields in B022. Frozen; built from the visit without changing it.
-- **`DialogueContext`** (`ai/server.py` `assemble(request, catalogue)`): what the model gets. `Profile`, `GuestFact` (fact_id, text in the save's language, `told`), `Turn` (bartender or guest), `Candidate` (recipe_id, name, ingredient names, flavors) and `DrinkSnapshot` (stage, ml poured by ingredient ID, outcome, share left).
-- **`DialogueReply`**, **`DialogueResponse`**, **`ErrorResponse`** and **`ErrorCode`**: the answer. `check_reply` runs on both sides; `client.accept` also checks the echoed IDs. `AIError` carries the code.
+- **`DialogueRequest`** (`ai/dialogue.py`; built by `ai/client.py` `build_request(visit, now_ns, save_id)`): what the game posts; fields in B022. Frozen; built from the visit without changing it. Since T033B: `can_ask` (the game takes the guest's requests; an older game sends none and never gets `requests`) and `asked` (those made so far, at most 3).
+- **`DialogueContext`** (`ai/server.py` `assemble(request, catalogue)`): what the model gets. `Profile`, `GuestFact` (fact_id, text in the save's language, `told`), `Turn` (bartender or guest), `Candidate` (recipe_id, name, ingredient names, flavors) and `DrinkSnapshot` (stage, ml poured by ingredient ID, outcome, share left). Since T033B `ask_options` (`AskOption`: a `request` and its ingredient's name in the save's language; `server.ask_options`, from `systems/requests.offered`) and `asked`.
+- **`DialogueReply`**, **`DialogueResponse`**, **`ErrorResponse`** and **`ErrorCode`**: the answer. `check_reply` runs on both sides; `client.accept` also checks the echoed IDs. `AIError` carries the code. Since T033B `DialogueReply.requests` (at most 3; only from `ask_options`, each once; left out of the answer for a game without `can_ask`).
 - **`MockGuest`** and **`mock_backend(catalogue)`** (`ai/mock.py`): the deterministic guest and the in-process backend; `client.transport(post)` is the `jobs.Provider`.
 
 T029 additions (B030, D044):

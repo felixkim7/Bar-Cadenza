@@ -75,9 +75,10 @@ def test_a_recommendation_pins_the_guests_choice_until_the_drink_starts(catalogu
     assert v.answer(v.say("Or a Margarita?", now, scripted=False), now + S, other)
     assert v.recipe_id == "gin_rickey" and v.lines[-1].speaker == "guest"
 
-    named = new_visit(catalogue, seat=1, glass=False)  # Theo named his daiquiri
+    named = new_visit(catalogue, seat=1, glass=False)  # Theo named his daiquiri, then agrees
     assert named.answer(named.say("A Gin Rickey?", 0, scripted=False), S, choice)
-    assert named.recipe_id == "daiquiri"
+    assert named.recipe_id == named.order.recipe_id == "gin_rickey"  # his order now (D055)
+    assert named.order.kind == "named"
 
 
 def test_the_guest_leaves_on_the_ais_cue_only_once_the_drink_is_finished(catalogue):

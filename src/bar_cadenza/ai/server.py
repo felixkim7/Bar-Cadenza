@@ -14,6 +14,7 @@ calls a network or a provider; no pygame.
 """
 
 import hashlib
+import json
 import re
 import unicodedata
 from collections.abc import Callable, Collection, Sequence
@@ -41,10 +42,11 @@ from bar_cadenza.domain.session import Language
 from bar_cadenza.systems import progression, requests
 from bar_cadenza.systems.recipe_book import fold
 
-PROMPT_VERSION = "customer_dialogue_v4"  # prompts/<version>.txt; a change is a new version
+PROMPT_VERSION = "customer_dialogue_v5"  # prompts/<version>.txt; a change is a new version
 MAX_BODY = 64 * 1024  # bytes of one request
 MAX_FACTS = 4  # character records per turn (handoff section 5; tune with fixtures)
 MAX_CANDIDATES = 3  # recipe candidates per turn
+TALKED_TURNS = 4  # recent lines whose recipe names make candidates (T033B)
 STATUS = {
     ErrorCode.UNAUTHORIZED: 401,
     ErrorCode.INVALID_CONTEXT: 400,
@@ -131,10 +133,12 @@ def candidate_recipes(
     similar: str | None = None,
     k: int = MAX_CANDIDATES,
     seed: str = "",
+    talk: str = "",
 ) -> list[RecipeDefinition]:
     """Up to `k` of the `available` recipes (locked ones never leave code), best first: the
     one the guest named, those the bartender's last message names exactly (either language),
-    the one most like that message (`similar`, from vector search: exact names come first),
+    those named in the recent `talk` by either side (a drink the guest suggested, T033B), the
+    one most like that message (`similar`, from vector search: exact names come first),
     then by the guest's tastes, equals in an order of the `seed`'s (one per visit, so the same
     few of a big catalogue are not offered every time). A recipe with something the guest
     avoids is left out."""
@@ -151,8 +155,9 @@ def candidate_recipes(
             - 3 * len(flavors & set(tastes.dislikes))
         )
         said_it = any(mentions(said, n) for n in (r.name.en, r.name.ko))
+        talked = any(mentions(talk, n) for n in (r.name.en, r.name.ko))
         tie = hashlib.sha256(f"{seed}:{r.recipe_id}".encode()).digest()
-        return (r.recipe_id != named, not said_it, r.recipe_id != similar, -taste, tie)
+        return (r.recipe_id != named, not said_it, not talked, r.recipe_id != similar, -taste, tie)
 
     pool = [catalogue.recipes[rid] for rid in available]
     return sorted((r for r in pool if not used(r) & avoid), key=rank)[:k]
@@ -213,8 +218,9 @@ def assemble(
     order = request.order_recipe_id
     similar = match(said, lang, recipes) if match and said.strip() else None
     visit_seed = f"{request.save_id}:{request.encounter_id}"
+    talk = " ".join(t.text for t in request.recent_turns[-TALKED_TURNS:])
     recipes = candidate_recipes(
-        catalogue, recipes, guest.preferences, said, order, similar, seed=visit_seed
+        catalogue, recipes, guest.preferences, said, order, similar, seed=visit_seed, talk=talk
     )
     return DialogueContext(
         language=lang,
@@ -230,6 +236,7 @@ def assemble(
         facts=tuple(facts.values()),
         told_tastes=tastes,
         order=getattr(catalogue.recipes[order].name, lang) if order else None,
+        order_id=order,
         visit_number=visit,
         visit_id=script.visit_id if script else None,
         relationship=Relationship(stage=stage.stage_id, manner=stage.manner) if stage else None,
@@ -285,13 +292,30 @@ def render(context: DialogueContext) -> tuple[str, str]:
 
 
 def parse_reply(raw: str | bytes, context: DialogueContext) -> DialogueReply:
-    """The model's reply, checked against the contract and this turn's context."""
-    reply = parse(DialogueReply, raw, ErrorCode.INVALID_RESPONSE)
+    """The model's reply, checked against the contract and this turn's context. An "order"
+    with no proposal has nothing to order: it is read as "chat" (the model's slip, which the
+    contract would refuse: T033B's paid check). A named order's own recipe is not proposed."""
+    reply = parse(DialogueReply, _nothing_ordered(raw), ErrorCode.INVALID_RESPONSE)
     told = {f.fact_id: f.told for f in context.facts}
-    candidates = {c.recipe_id for c in context.candidate_recipes}
+    candidates = {c.recipe_id for c in context.candidate_recipes} - {context.order_id}
     offered = [o.request for o in context.ask_options]
     check_reply(reply, context.language, candidates, told, offered)
     return reply
+
+
+def _nothing_ordered(raw: str | bytes) -> str | bytes:
+    """`raw` with an "order" intent and no proposal made "chat"; anything else unchanged."""
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return raw
+    if (
+        isinstance(data, dict)
+        and data.get("intent") == "order"
+        and data.get("order_proposal") is None
+    ):
+        return json.dumps(data | {"intent": "chat"})
+    return raw
 
 
 def handle(

@@ -389,12 +389,12 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
     assert bar.here and bar.visit.lines[-1].text == getattr(script.lingering, lang)
     while bar.here:  # she finishes it, then goes at a pause in the talk
         app.frame([], S)
-    assert bar.visit.finished(app.sim.sim_ns) and bar.visit.glass_id is None
+    assert bar.visit.finished(app.sim.sim_ns) and bar.visit.glass_id  # her glass stays
     assert bar.visit.lines[-1].text == getattr(script.farewell, lang)
-    assert bar.notice == "bar.guest_left" and bar.save_notice == "save.done"
+    assert bar.notice == "bar.clear_first" and bar.save_notice == "save.done"
     assert load_save(app.save_path).visited == {MARGOT}
-    click(app, "serve")
-    assert bar.notice == "bar.guest_left"  # nobody to serve
+    click(app, "shaker")
+    assert bar.notice == "bar.clear_first"  # nobody to make a drink for
 
     # Quit to the menu and reload: the finished visit is not replayed.
     app.frame([E(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0)], 0)

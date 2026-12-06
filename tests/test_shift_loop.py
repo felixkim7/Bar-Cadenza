@@ -180,6 +180,8 @@ def part(app, mode: str = "offline", served: bool = True) -> str:
         assert make(v, v.order.recipe_id or "gimlet", app.sim.sim_ns) is Outcome.PLEASED
     v.leave()
     app.frame([], 0)
+    if served:
+        click(app, "clear")  # the next guest comes once the bar is clear (2026-12-07)
     for _ in range(6):
         app.frame([], S)
     return v.script.visit_id
@@ -262,3 +264,37 @@ def test_a_save_from_the_released_package_plays_on_with_three_guests(new_app, mo
     assert night == ["margot_hale_return", "theo_park_return", "finn_dune_first_visit"]
     click(app, "close")
     assert load_save(path).shift == 4
+
+
+def actions(bar) -> list[str]:
+    return [action for action, _ in bar.buttons.items]
+
+
+def test_serve_becomes_clear_the_bar_and_the_next_guest_waits_for_it(new_app):
+    """The user's request 2026-12-07: the used tools and glass stay until Clear the bar."""
+    app = new_app
+    app.new_game("en")
+    app.go(PreShift(app))
+    click(app, "open")
+    bar = app.scene
+    v = bar.visit
+    assert "serve" in actions(bar) and "clear" not in actions(bar)
+    glass_on(v)
+    assert make(v, "gimlet", app.sim.sim_ns) is Outcome.PLEASED
+    bar.spirit = "gordons"  # a bottle fetched to the counter
+    app.frame([], 0)
+    assert "clear" in actions(bar) and "serve" not in actions(bar) and not bar.bar_tidy()
+    click(app, "clear")  # while she drinks: the tools, not her glass
+    assert bar.notice == "bar.cleared" and bar.spirit is None and bar.bar_tidy()
+    assert v.glass_id and not v.vessels["shaker"].total_ul and not v.shaker_top.strainer.on
+    v.leave()
+    app.frame([], 0)
+    assert v.glass_id and not bar.bar_tidy() and bar.notice == "bar.clear_first"
+    for _ in range(10):
+        app.frame([], S)
+    assert app.scene is bar  # nobody comes in to an uncleared bar
+    click(app, "clear")
+    assert v.glass_id is None and bar.bar_tidy() and bar.notice == "bar.guest_left"
+    for _ in range(6):
+        app.frame([], S)
+    assert app.scene is not bar and app.scene.visit.guest.character_id == "theo_park"

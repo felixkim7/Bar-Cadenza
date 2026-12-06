@@ -178,6 +178,8 @@ class DialogueContext(Record):
     relationship: Relationship | None = None  # None: a request from an older game
     # the script it plays (T032: a visit's scripts differ by stage); never sent to the model
     visit_id: ID | None = Field(default=None, exclude=True)
+    # the recipe the guest named (`order` is its name); never sent to the model
+    order_id: ID | None = Field(default=None, exclude=True)
     memory_summary: str
     memories: tuple[Remembered, ...]
     recent_turns: tuple[Turn, ...]

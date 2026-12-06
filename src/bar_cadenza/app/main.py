@@ -73,7 +73,7 @@ from bar_cadenza.persistence.saves import (
 from bar_cadenza.scenes.shell import MainMenu
 from bar_cadenza.systems import economy, progression, requests
 from bar_cadenza.systems.evaluation import Evaluation
-from bar_cadenza.systems.rapport import Rapport, assess, unjudgeable
+from bar_cadenza.systems.rapport import Rapport, assess, less_silence, unjudgeable
 from bar_cadenza.systems.results import Result, from_row, settled, to_row
 from bar_cadenza.systems.visit import encounter_id, guests_for_shift
 from bar_cadenza.ui.fonts import KOREAN, load_font
@@ -388,10 +388,12 @@ class App:
         used: Mapping[str, int] | None = None,
         wasted: Mapping[str, int] | None = None,
         poured: Mapping[str, int] | None = None,
+        silence: int = 0,
     ) -> str:
         """A finished visit is saved once, keyed by its encounter, so a reload never replays
         it, with its result (T030): the drink's evaluation and the conversation's, sent to be
-        judged unless it cannot be (`unjudgeable`, or no AI service). With it, once (T031):
+        judged unless it cannot be (`unjudgeable`, or no AI service), and what its long waits
+        cost the score once judged (`silence`, T033C). With it, once (T031):
         the sale (priced by the bottles the drink served was `poured` from, D048), the stock
         it `used` (of that `wasted`), and the tip and XP (T032) if it is not judged.
         Leaving mid-visit saves nothing: the visit starts over. Its summary goes after."""
@@ -408,8 +410,9 @@ class App:
             sale = economy.sale(self.catalogue, visit, poured)
             rapport = Rapport(None, "neutral", why)
             result = Result(
-                eid, drink, rapport, request is not None, sale, worth(used), worth(wasted or {})
-            )
+                eid, drink, rapport, request is not None, sale, worth(used), worth(wasted or {}),
+                silence,
+            )  # fmt: skip
             tip = result.tip(self.catalogue.balance) or 0
             xp = result.xp(self.catalogue.progression) or 0
             self.visits.append(visit)
@@ -471,6 +474,8 @@ class App:
         if why is None:
             try:
                 rapport = assess(accept_rapport(job.value, request), self.catalogue.balance)
+                silent = self.results[eid].silence  # the long waits' cost (T033C, D057)
+                rapport = less_silence(rapport, silent, self.catalogue.balance)
             except AIError as error:
                 why = error.code.name
         if why is not None:

@@ -1608,10 +1608,13 @@ class Bar:
 
     def _spent(self) -> tuple:
         """The finished visit's drink, the lines said while making it, the stock it used and
-        wasted (T031) and the bottles the drink served came from (D048): finish_visit's
-        arguments after the record."""
+        wasted (T031), the bottles the drink served came from (D048) and what its long waits
+        cost (T033C): finish_visit's arguments after the record."""
         visit = self.visit
-        return visit.evaluation, visit.busy_lines, visit.used, visit.wasted, visit.served_from
+        return (
+            visit.evaluation, visit.busy_lines, visit.used, visit.wasted, visit.served_from,
+            visit.silence(),
+        )  # fmt: skip
 
     def face(self, now: int) -> str:
         """How the guest looks (Visit.face): listening while a draft is in the chat field."""
@@ -4127,6 +4130,8 @@ class Results:
             else:
                 mood = t(f"results.mood.{rapport.band}")
                 add(app.font, WHISKEY_SOUR, t("results.score", score=rapport.score, mood=mood))
+                if result.silence:  # taken off the judged score (T033C, D057)
+                    add(small, WHISKEY_SOUR, t("results.silence", points=result.silence))
                 for name, judged in rapport.reply:
                     if judged is None:
                         continue

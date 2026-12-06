@@ -565,6 +565,11 @@ class Progression(Record):
     shake_styles: tuple[ShakeStyle, ...] = ()
     shake_cost: PerBand  # points for each part of the shake style missed, at a band's levels
     shake_cost_max: PerBand  # at most, a drink
+    # silence (T033C, D050, D057): each guest's wait past `silence_after_s` (0: free at the
+    # band) costs `silence_cost` points off a judged conversation, at most `silence_cost_max`
+    silence_after_s: PerBand = PerBand(beginner=0, intermediate=20, advanced=15)
+    silence_cost: PerBand = PerBand(beginner=0, intermediate=5, advanced=5)
+    silence_cost_max: PerBand = PerBand(beginner=0, intermediate=15, advanced=20)
     provenance: Text
 
     @model_validator(mode="after")

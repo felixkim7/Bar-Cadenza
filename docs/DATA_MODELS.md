@@ -121,6 +121,7 @@ T011 baseline (B013):
   - `progress` (save_id, shift);
   - `visits` (T013, migration 2): encounter_id, save_id, shift, character_id, served recipe_id, outcome, finished_at. One row per finished visit, written once (`record_visit`); a reload never replays a visit listed there. Since T023 (migration 3) also `lines` (JSON `[[speaker, text], ...]`), `facts` (JSON list of fact IDs) and `told` (JSON `Preferences`); a visit saved before has `[]`, `[]` and `{}`. `load_visits` reads them back, oldest first, and refuses a value that does not parse (`SaveError("unreadable")`, the file left unchanged).
 - **Since T032 (migration 7):** `results.xp`, the XP a visit earned, written once with its tip when the result is final (None while judged and before T032); levels come from their sum, a guest's bond from the visits and their bands (B033).
+- **Since T033C (migration 8):** `results.silence`, the points a visit's long silences cost (D057: from level 8, each wait from the guest's line to the player's first keystroke past `Progression.silence_after_s` costs `silence_cost`, at most `silence_cost_max`); measured by the game, saved with the result and taken off the judged score only (0 before T033C).
 - **Growth:** later tasks add tables and columns as appended migrations. Use foreign keys and transactions. Profile snapshots must stay available for saved visits even if authored content changes. Store structured event payloads as versioned JSON where useful; avoid dozens of tables for transient animation state.
 
 ## Save boundaries

@@ -145,6 +145,10 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
         # level 1 (D043). The stock row an item gets when it opens is its free pack.
         "ALTER TABLE results ADD COLUMN xp INTEGER CHECK (xp >= 0)",
     ),
+    (  # T033C: what the guest's long waits cost (D050, D057), taken off the score once the
+        # conversation is judged; 0 for a visit from before
+        "ALTER TABLE results ADD COLUMN silence INTEGER NOT NULL DEFAULT 0 CHECK (silence >= 0)",
+    ),
 )
 MAX_ATTEMPTS = 3  # a summary refused this often is given up (its visit stays)
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -168,6 +172,7 @@ class ResultRow(NamedTuple):
     used: int = 0
     wasted: int = 0
     xp: int | None = None  # as stored (T032); written apart, with the tip
+    silence: int = 0  # points the long waits cost a judged score (T033C)
 
 
 class Books(NamedTuple):
@@ -287,13 +292,14 @@ def record_visit(
             if added and result is not None:
                 db.execute(
                     "INSERT INTO results (encounter_id, craft, fit, findings, status, score, band,"
-                    " why, judgement, rubric, sale, used, wasted, xp, updated_at)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " why, judgement, rubric, sale, used, wasted, xp, silence, updated_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         *result[:4],
                         "pending" if result.pending else "final",
                         *result[5:13],
                         None if result.pending else xp,
+                        result.silence,
                         now,
                     ),
                 )
@@ -316,8 +322,8 @@ def load_results(path: Path) -> list[ResultRow]:
             _upgrade(db, path)
             rows = db.execute(
                 "SELECT encounter_id, craft, fit, findings, status = 'pending', score, band, why,"
-                " judgement, rubric, coalesce(sale, 0), coalesce(used, 0), coalesce(wasted, 0), xp"
-                " FROM results ORDER BY rowid"
+                " judgement, rubric, coalesce(sale, 0), coalesce(used, 0), coalesce(wasted, 0), xp,"
+                " silence FROM results ORDER BY rowid"
             ).fetchall()
         return [ResultRow(*row[:4], bool(row[4]), *row[5:]) for row in rows]
     except (OSError, sqlite3.Error) as exc:

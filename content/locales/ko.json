@@ -71,6 +71,7 @@
   "results.not_judged": "평가하지 않음: 점수는 없고 잃는 것도 없습니다.",
   "results.failed": "아직 대화를 평가하지 못했습니다.",
   "results.score": "{score}/100 · {mood}",
+  "results.silence": "긴 침묵: −{points}",
   "results.mood.high": "대화가 좋았어요",
   "results.mood.neutral": "대화가 무난했어요",
   "results.mood.low": "대화가 아쉬웠어요",

@@ -103,6 +103,7 @@ from bar_cadenza.systems.pouring import (
     Vessel,
 )
 from bar_cadenza.systems.progression import Progress
+from bar_cadenza.systems.rapport import silence
 from bar_cadenza.systems.requests import problems
 from bar_cadenza.systems.shaking import Shake, ShakerTop
 from bar_cadenza.systems.stirring import Stir
@@ -266,6 +267,7 @@ class Visit:
         self._unprompted = 0  # nudges and discard remarks said (T022)
         self.expression = "neutral"  # the mood of the guest's newest line
         self._spoke = (now_ns, 0)  # when the newest line was said, and its length (`face`)
+        self.left_ns: int | None = None  # when the guest went (T033C: a wait's last moment)
         self.outcome: Outcome | None = None  # set when served
         self.served_ns: int | None = None  # when it was handed over (T022)
         self.evaluation: Evaluation | None = None  # how the served drink was judged
@@ -605,6 +607,7 @@ class Visit:
         this way too. A drink not served is thrown out with its glass; a served one's glass
         stays on the counter, empty, until the bar is cleared (`clear_bar`)."""
         if not self.gone:
+            self.left_ns = self._now
             self._guest_says(self.script.farewell, wait=False)
             self.shake = self.stir = self.pour = self.target = None  # nobody waits
             self.muddle = self.blend_ns = None
@@ -1279,6 +1282,13 @@ class Visit:
         new = [a for a in asks if a.key not in have and (not live or self._can_follow(a))]
         new = new[: max(MAX_ASKED - len(have), 0)]
         self.order = self.order.model_copy(update={"adjustments": (*self.order.adjustments, *new)})
+
+    def silence(self) -> int:
+        """What the guest's long waits cost the conversation at the player's level (T033C,
+        systems/rapport.py `silence`): taken off its score only if it is judged."""
+        level = self.progress.level if self.progress else None
+        end = self.left_ns if self.left_ns is not None else self._now
+        return silence(self.catalogue.progression, level, self.encounter.turns, end)
 
     @property
     def tidy(self) -> bool:

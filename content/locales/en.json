@@ -71,6 +71,7 @@
   "results.not_judged": "Not judged: no score, and nothing lost.",
   "results.failed": "The conversation couldn't be judged yet.",
   "results.score": "{score}/100 · {mood}",
+  "results.silence": "Long silences: −{points}",
   "results.mood.high": "The talk was warm",
   "results.mood.neutral": "The talk was fine",
   "results.mood.low": "The talk was cool",

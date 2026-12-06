@@ -149,7 +149,8 @@ def test_any_vessel_can_be_poured_into_and_the_jigger_tipped_into_any(catalogue)
 def bar_at(app) -> Bar:
     app.session = Session(language="en")
     app.go(Bar(app))
-    glass_on(app.scene.visit)
+    glass_on(app.scene.visit)  # a recipe pinned too (D057)
+    app.frame([], 0)  # its card rows
     return app.scene
 
 

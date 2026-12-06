@@ -51,7 +51,7 @@ def test_a_return_greets_by_the_last_visit_and_orders_a_pleasing_drink_again(lan
     script = CATALOGUE.visits["margot_hale_return"]
     pleased = Visit(CATALOGUE, script, 3, lang, earlier=[first()])
     assert pleased.lines[0].text == getattr(script.greeting.pleased, lang)
-    assert (pleased.order.kind, pleased.recipe_id) == ("named", "bees_knees")
+    assert (pleased.order.kind, pleased.order.recipe_id) == ("named", "bees_knees")
     let_down = Visit(CATALOGUE, script, 3, lang, earlier=[first(Outcome.POOR_FIT)])
     assert let_down.lines[0].text == getattr(script.greeting.otherwise, lang)
     assert let_down.order.kind == "recommendation"  # as her script says
@@ -129,7 +129,9 @@ def test_after_a_reload_a_return_whose_reply_fails_keeps_to_the_saved_story(new_
         bar = app.scene
         script = CATALOGUE.visits["margot_hale_return"]
         assert bar.visit.script == script and bar.visit.lines[0].text == script.greeting.pleased.en
-        assert bar.visit.known == ("margot_team_lead",) and bar.visit.recipe_id == "bees_knees"
+        assert (
+            bar.visit.known == ("margot_team_lead",) and bar.visit.order.recipe_id == "bees_knees"
+        )
         send(app, "How was your week?")
         wait_for(app, lambda: bar.failed is not None)
         choose(app, "script")

@@ -223,7 +223,7 @@ def test_a_named_order_the_level_has_not_opened_is_asked_as_a_recommendation(cat
     theo = script_for_shift(catalogue, 1, seat=1).model_copy(update={"recipe_id": "negroni"})
     early = Visit(catalogue, theo, 2, "en", progress=Progress(u, 1))
     assert early.order.kind == "recommendation" and early.order.recipe_id is None
-    assert early.recipe_id in early.available
+    assert early.recipe_id is None  # the card waits for the player's pin (D057)
     later = Visit(catalogue, theo, 2, "en", progress=Progress(u, u.recipes["negroni"]))
     assert later.order.kind == "named" and later.order.recipe_id == "negroni"
 
@@ -660,7 +660,7 @@ def test_a_story_return_needs_acquaintance_and_a_casual_one_plays_until_then(cat
     assert script(5, theo) == "theo_park_casual" and script(2, theo) == "theo_park_first_visit"
     visit = Visit(catalogue, catalogue.visits["theo_park_casual"], 5, "en", earlier=theo)
     assert visit.lines[0].text == catalogue.visits["theo_park_casual"].greeting.otherwise.en
-    assert (visit.order.kind, visit.recipe_id) == ("named", "daiquiri")
+    assert (visit.order.kind, visit.order.recipe_id) == ("named", "daiquiri")
     status, body = mock_backend(catalogue)(
         build_request(visit, 0, "a" * 32).model_dump_json().encode()
     )

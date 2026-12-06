@@ -61,11 +61,28 @@ def new_app(monkeypatch, tmp_path):
     pygame.display.quit()
 
 
+def pin(visit):
+    """Pin a recipe if none is, as a player would from the book (D057: only the player
+    pins): the guest's named one, else the first that can be made, else the first on offer
+    (what the card held on its own before T033C)."""
+    if visit.recipe_id is None:
+        visit.choose_recipe(visit.order.recipe_id or next(iter(visit.makeable), visit.available[0]))
+    return visit
+
+
+def pin_in_game(app) -> None:
+    """In the bar: pin a recipe if none is (`pin`); the card's rows come with the next
+    frame."""
+    if app.scene.visit is not None and app.scene.visit.recipe_id is None:
+        pin(app.scene.visit)
+        app.frame([], 0)
+
+
 def glass_on(visit):
-    """The recipe's glass on the counter, as if chosen at the work station (D031), unless
-    one is there already."""
+    """The pinned recipe's glass on the counter, as if chosen at the work station (D031),
+    unless one is there already; a recipe pinned first if none is."""
     if visit.glass_id is None:
-        visit.choose_glass(visit.recipe.glass_id)
+        visit.choose_glass(pin(visit).recipe.glass_id)
     return visit
 
 
@@ -82,7 +99,8 @@ def glass_in_game(app, glass_id=None) -> None:
     """In the bar: down to the work station, click a glass in the rack (the recipe's by
     default), or in the right fridge (a click on its door) if the rack has none; the view
     comes back up."""
-    bar, name = app.scene, f"glass:{glass_id or app.scene.visit.recipe.glass_id}"
+    bar = app.scene
+    name = f"glass:{glass_id or pin(bar.visit).recipe.glass_id}"
     app.frame([E(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0, unicode="", scancode=0)], VIEW_NS)
     app.frame([], 0)
     if name not in bar.router.holds:

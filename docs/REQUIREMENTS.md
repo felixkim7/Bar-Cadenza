@@ -10,7 +10,7 @@ All implementation requirements initially **not_verified**. R032/R033 include ex
 | R004 | Continuous time | Reading, typing, busy actions and pending AI do not pause simulation. | T002, T007, T021 | verified |
 | R005 | Independent encounter states | Dialogue continues during preparation and after serving until departure. | T007, T013, T021, T022 | verified |
 | R006 | Data-driven catalogue | Recipes/ingredients load by IDs and validate without per-recipe screen code; no six-drink cap. | T010, T012, T039, T040 | verified |
-| R007 | Named and recommended orders | Both modes respect available recipes and revealed preferences; invalid IDs are rejected. | T010, T012, T013, T019, T024, T033B, T040 | not_verified |
+| R007 | Named and recommended orders | Both modes respect available recipes and revealed preferences; invalid IDs are rejected. | T010, T012, T013, T019, T024, T033B, T040 | verified |
 | R008 | Measured pouring | Actual quantity is recorded independently of target and consistently across frame rates. | T014, T020 | verified |
 | R009 | Shaking | Track duration and intensity with clear start/end feedback and comparable results across frame rates. | T015 | verified |
 | R010 | Stirring | Track rotations and duration, ignoring jitter/reverse artifacts according to documented rules. | T016 | verified |
@@ -26,7 +26,7 @@ All implementation requirements initially **not_verified**. R032/R033 include ex
 | R020 | Offline and failures | A complete localized offline demo runs without API key/network; recover from live failure. | T004, T013, T026, T045, T046 | not_verified |
 | R021 | Progression unlocks | Level/technique/ingredient unlocks change makeable recipes and survive reload. | T032, T033, T044 | not_verified |
 | R022 | Economy | Stock/cost/sales/tips are consistent and awarded once; figures are configurable. | T031, T033, T044 | not_verified |
-| R023 | Multi-shift loop | Pre-shift, service, results, next shift and save/load form a playable loop. | T006, T013, T033, T046 | not_verified |
+| R023 | Multi-shift loop | Pre-shift, service, results, next shift and save/load form a playable loop. | T006, T013, T033, T046 | verified |
 | R024 | Reliable saves | Atomic saves, schema versioning, migration and clear failure handling preserve progress. | T011, T027, T030, T031, T033, T045 | not_verified |
 | R025 | Confirmed visual direction | Characters, props, backgrounds and UI match ART_DIRECTION at gameplay size. | T009, T035, T041 | not_verified |
 | R026 | Layered readable assets | Manifest/anchors/layers/hit regions support movement, expressions and interaction. | T008, T009, T035, T041 | not_verified |

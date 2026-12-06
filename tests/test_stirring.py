@@ -143,7 +143,8 @@ def bar_with_drink(app, vessel="mixing_glass", lang="en") -> Bar:
     app.session = Session(language=lang)
     app.go(Bar(app))
     bar = app.scene
-    glass_on(bar.visit)
+    glass_on(bar.visit)  # a recipe pinned too (D057)
+    app.frame([], 0)  # its card rows
     for name in ("row:gin", f"vessel:{vessel}"):
         tap(app, bar.router.holds[name].center)
     pour = bar.router.holds["pour"].center

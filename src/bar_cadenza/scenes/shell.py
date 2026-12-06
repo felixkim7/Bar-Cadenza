@@ -864,8 +864,9 @@ class Bar:
     The recipe book (T018, ui/recipe_book.py): the Recipe book button or Ctrl+F opens it over
     the stage, typing in its search; the guest talks on and time goes on. A click on the chat
     field types there again, on the search back there, each keeping its draft. Pin to card
-    (or Enter in the search) puts an unlocked recipe on the card before the drink is started
-    and closes it; so do the button again, Esc and a click outside it.
+    (or Enter in the search) puts an unlocked recipe on the card, or changes it, at any time
+    before the drink is served, and closes it; so do the button again, Esc and a click outside
+    it. The card starts empty and nothing else pins (D057); Serve needs a pin.
 
     The guest journal (T023, ui/journal.py) is the book's Guests tab, or Ctrl+J: typing stays
     in the chat field, and the facts the guest at the bar reveals show as they are said."""
@@ -1189,9 +1190,7 @@ class Bar:
             return t("book.no_bottle", names=names)
         if blocked := self._drink_blocked():
             return t(blocked, name=self.guest_name())
-        if self.visit.drink is not None:
-            return t("bar.recipe_locked")
-        return t("book.pinned") if rid == self.visit.recipe_id else None
+        return t("book.pinned") if rid == self.visit.recipe_id else None  # any time (D057)
 
     def _apply(self, routed) -> None:
         if routed is None:
@@ -1415,7 +1414,8 @@ class Bar:
         some left, else the cheapest with some left (the house pour, D048), else the
         cheapest; a garnish's jar. None if no bottle holds it."""
         catalogue = self.app.catalogue
-        if self.visit and (named := self.visit.recipe.brands().get(ingredient_id)):
+        recipe = self.visit.recipe if self.visit else None
+        if recipe and (named := recipe.brands().get(ingredient_id)):
             return named  # the bottle the recipe's line names (D052)
         mine = [b for b, d in catalogue.bottles.items() if d.ingredient_id == ingredient_id]
         if not mine or catalogue.items_of[ingredient_id] == [ingredient_id]:
@@ -1669,7 +1669,9 @@ class Bar:
             else:
                 visit.close_shaker(now)
         elif action == "serve":  # hands over the glass (D031)
-            if visit.glass_id is None:
+            if visit.recipe_id is None:  # what it is to be judged as (D057)
+                self.notice = "bar.pin_first"
+            elif visit.glass_id is None:
                 self.notice = "bar.no_glass"
             elif not visit.vessels["glass"].total_ul:
                 held = any(visit.vessels[v].total_ul for v in STRAINED_FROM)
@@ -2075,7 +2077,10 @@ class Bar:
     def _glass_id(self) -> str:
         if self.visit is None:
             return next(iter(self.app.catalogue.glasses))
-        return self.visit.glass_id or self.visit.recipe.glass_id
+        recipe = self.visit.recipe
+        return self.visit.glass_id or (
+            recipe.glass_id if recipe else next(iter(self.app.catalogue.glasses))
+        )
 
     def vessel_rects(self) -> dict[str, pygame.Rect]:
         """Where each vessel is pressed; the shaker with its top on is the whole of it."""
@@ -3695,6 +3700,11 @@ def recipe_lines(
             (small, BALSAMICO, t("bar.no_guest"), None),
         ]
     recipe, drink = visit.recipe, visit.drink
+    if recipe is None:  # nothing pinned yet: the player pins one from the book (D057)
+        return [
+            (small, HONEY_GARLIC, t("bar.recipe_card"), None),
+            (small, BALSAMICO, t("bar.no_pin"), None),
+        ]
     added = drink.additions if drink else {}
     targets = visit.targets  # the house recipe's: never what the guest asked (D054)
     if visit.served:

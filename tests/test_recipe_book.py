@@ -8,7 +8,7 @@ import itertools
 
 import pygame
 import pytest
-from conftest import house
+from conftest import house, pin
 
 from bar_cadenza.domain.session import Session
 from bar_cadenza.scenes.shell import Bar
@@ -174,10 +174,12 @@ def test_esc_closes_the_book_before_it_pauses(new_app):
     assert not bar.book_open
 
 
-def test_only_an_unlocked_recipe_is_pinned_and_only_before_the_drink(new_app):
+def test_only_an_unlocked_recipe_is_pinned_and_at_any_time_before_serving(new_app):
     app = new_app
     app.cheat_level = 7  # the Negroni opens later (T032)
     bar = open_bar(app)
+    assert bar.visit.recipe_id is None  # nothing on the card until pinned (D057)
+    pin(bar.visit)
     key(app, pygame.K_f, pygame.KMOD_CTRL)
     first = bar.visit.recipe_id
     assert bar.book.selected == first and bar.why_not(first) == "On the card now."
@@ -193,7 +195,7 @@ def test_only_an_unlocked_recipe_is_pinned_and_only_before_the_drink(new_app):
     bar.visit.aim("shaker", now)
     bar.visit.start_pour(now)
     bar.visit.end_pour(now + S // 10)
-    assert bar.why_not("daiquiri") == app.t("bar.recipe_locked")
+    assert bar.why_not("daiquiri") is None  # still pinnable: until served (D057)
 
 
 def test_dropdowns_filter_as_checked_and_close_when_left(house_app):

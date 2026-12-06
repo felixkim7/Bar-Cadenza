@@ -5,7 +5,7 @@ The work station is laid out on the user's painting (bg_well)."""
 
 import pygame
 import pytest
-from conftest import E, glass_on, strain
+from conftest import E, glass_on, pin, strain
 from test_visit import S, new_visit, pour, shake
 
 from bar_cadenza.app.main import load_catalogue
@@ -126,6 +126,7 @@ def test_in_the_bar_the_glass_and_garnish_come_from_the_work_station(new_app):
     tap("glass:coupe")
     assert bar.notice == "bar.glass_in_use" and bar.visit.glass_id == "highball"
     assert bar.view == FRIDGE
+    pin(bar.visit)  # from the book (D057): Bee's Knees, as the card held before T033C
     card = [row for _, _, row, _, _ in bar._recipe_layout()]
     assert any("Lemon twist" in row for row in card)  # Bee's Knees: Shake · Coupe · Lemon twist
     app.frame([], S)

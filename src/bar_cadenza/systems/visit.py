@@ -40,9 +40,8 @@ recorded as a garnish on that pick. A rim's coating goes only on the glass's rim
 
 Replies from the AI service (T025, D036): with live dialogue on, the bar sends the player's
 message to the backend instead of waiting for the script, and the validated reply comes back
-through `answer`: the guest's line, expression and revealed facts; on a recommendation, a
-recipe the guest settles on is pinned to the card if no drink is started (the order stays a
-recommendation for scoring); and they leave only once the drink is finished (B021). The
+through `answer`: the guest's line, expression and revealed facts; a recipe the guest settles
+on changes a named order (D055) but is never pinned to the card (D057); and they leave only once the drink is finished (B021). The
 greeting, the reaction to the drink, nudges, discard remarks and the farewell stay scripted;
 a reply that fails is answered by the script's next line.
 
@@ -53,8 +52,8 @@ What they told before counts as told (`known`), so it is not told again.
 Stock (T031, D047, systems/economy.py): given the bar's stock, kept per inventory item (each
 bottle on its own, D048), a bottle or garnish with none left cannot be picked (OutOfStock), a
 pour stops when the bottle runs dry, and `used` and `wasted` say what the visit took from
-each item and what of that never reached the guest. A recommendation's card starts on a
-recipe there is enough of to make, all of each ingredient's bottles counted.
+each item and what of that never reached the guest. The card starts empty: the player pins
+a recipe from the book, at any time before serving, and serving needs one (D057).
 
 Levels (T032, systems/progression.py): given the player's progress, only the recipes the
 level has opened are offered, an item it has not opened cannot be picked (Locked) and its
@@ -249,7 +248,8 @@ class Visit:
         # what the guest asks as they talk is for the drink their script names (T033B)
         self._asks = self.order.kind == "named" and recipe_id == script.recipe_id
         self.order.check(catalogue, self.available)
-        self.recipe_id = recipe_id or self.available[0]
+        # the recipe on the card: pinned by the player only, never on its own (D056, D057)
+        self.recipe_id: str | None = None
         self.lines: list[Line] = []
         # what the guest told in earlier visits (T028): known, never told again
         self.known = tuple(dict.fromkeys(f for v in earlier for f in v.facts))
@@ -292,8 +292,6 @@ class Visit:
         self.pour: Pour | Strain | None = None
         self._in_glass: dict[str, int] = {}  # what the served glass held (T031)
         self._clear_counter()
-        if recipe_id is None:  # a recommendation: a recipe there is enough of (T031)
-            self.recipe_id = next(iter(self.makeable), self.recipe_id)
         # The guest arrives, sits down and orders: a return greets by how the last visit went.
         greeting = script.greeting
         opening = (greeting.pleased if pleased else greeting.otherwise) if greeting else None
@@ -355,14 +353,15 @@ class Visit:
         return None if drink is None or drink.state is DrinkState.DISCARDED else drink
 
     @property
-    def recipe(self) -> RecipeDefinition:
-        return self.catalogue.recipes[self.recipe_id]
+    def recipe(self) -> RecipeDefinition | None:
+        """The recipe pinned to the card, if any."""
+        return self.catalogue.recipes[self.recipe_id] if self.recipe_id else None
 
     @property
     def targets(self) -> dict[str, int]:
         """µl per ingredient for the chosen recipe: the house recipe's, never what the guest
         asked for (D054: the player has to catch it in the conversation)."""
-        return targets(self.recipe)
+        return targets(self.recipe) if self.recipe else {}
 
     def can_pour_into(self, vessel: str, now_ns: int) -> bool:
         """The shaker takes a pour, a tipped jigger or ice only while it is open (D029); the
@@ -621,10 +620,10 @@ class Visit:
 
     # --- the drink ---
     def choose_recipe(self, recipe_id: str) -> None:
-        """Pin an unlocked recipe to the card (T018); only before the first ingredient goes
-        in."""
-        if self.drink is not None:
-            raise InvalidTransition("the drink is already started")
+        """Pin an unlocked recipe to the card (T018), or change the pin, at any time before
+        the drink is served (D057): it says what the drink is to be judged as."""
+        if self.served:
+            raise InvalidTransition("the drink is served")
         if recipe_id not in self.available:
             raise ValueError(f"recipe {recipe_id!r} is locked or unknown")
         self.recipe_id = recipe_id
@@ -1138,6 +1137,8 @@ class Visit:
         """Hand over the glass (D031); the guest reacts as it reaches them. Needs something
         in the glass: a shaken or stirred drink is strained into it first."""
         self._check_open()
+        if self.recipe_id is None:
+            raise InvalidTransition("no recipe pinned")  # what it is to be judged as (D057)
         if not self.vessels["glass"].total_ul:
             raise InvalidTransition("nothing in the glass")
         self.finish_pour(now_ns)
@@ -1312,11 +1313,10 @@ class Visit:
 
     def _settle_on(self, recipe_id: str) -> None:
         """The guest settles on a recipe the AI proposed, checked on both sides (T025). One
-        who asked for a recommendation: it is pinned to the card if no drink is started, and
-        the order stays a recommendation for scoring. One who named a drink and agrees to the
-        bartender's suggestion of another (the user's request 2026-12-07): their order becomes
-        that drink until it is served, keeping only the requests that fit it, and the card
-        follows if no drink is started."""
+        who asked for a recommendation: the order stays a recommendation for scoring. One who
+        named a drink and agrees to the bartender's suggestion of another (D055): their order
+        becomes that drink until it is served, keeping only the requests that fit it. Nothing
+        is pinned to the card: only the player pins (D057)."""
         if recipe_id not in self.available or self.served:
             return
         if self.order.kind == "named" and recipe_id != self.order.recipe_id:
@@ -1326,8 +1326,6 @@ class Visit:
                 update={"recipe_id": recipe_id, "adjustments": tuple(kept)}
             )
             self._asks = self._asks and recipe_id == self.script.recipe_id
-        if self.drink is None:
-            self.choose_recipe(recipe_id)  # on the card
 
     def _can_follow(self, ask: Adjustment) -> bool:
         """Whether a garnish or an addition asked for is open and in stock (an amount, a

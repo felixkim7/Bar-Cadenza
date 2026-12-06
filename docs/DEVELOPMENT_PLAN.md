@@ -10,7 +10,7 @@ Goal: complete the game by the deadline, 2026-12-07 (D043; was 2026-12-02, D041)
 | P3: general bartending | T014–T020 | Shared preparation methods and recipe evaluation |
 | P4: integrated conversation | T021–T023 | Continuous-time free typing, long/post-service visits (M2) |
 | P5: AI and memory | T024–T028 | Provider, resilience, returning customer (M3) |
-| P6: progression and economy | T029–T033, T033B | Rapport, feedback, earnings, unlocks, shifts (M4); guest-requested drink adjustments in live dialogue (T033B, D046) |
+| P6: progression and economy | T029–T033, T033B, T033C | Rapport, feedback, earnings, unlocks, shifts (M4); guest-requested drink adjustments in live dialogue (T033B, D046); the recipe card by the player's pin, guests' questions and nudges, silence by level, more scripts per guest (T033C, D056) |
 | P7: characters and later chat features | T034–T038 | Decided generation/portrait path, varied cast, suggestions |
 | P8: content and production | T039–T042 | Expanded catalogue/cast (M5), approved art, sound |
 | P9: polish and submission | T043–T046 | Balance, regression, tested Windows build (M6) |

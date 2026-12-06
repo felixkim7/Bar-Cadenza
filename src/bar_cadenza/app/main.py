@@ -75,6 +75,7 @@ from bar_cadenza.systems import economy, progression
 from bar_cadenza.systems.evaluation import Evaluation
 from bar_cadenza.systems.rapport import Rapport, assess, unjudgeable
 from bar_cadenza.systems.results import Result, from_row, settled, to_row
+from bar_cadenza.systems.visit import encounter_id, guests_for_shift
 from bar_cadenza.ui.fonts import KOREAN, load_font
 from bar_cadenza.ui.palette import BURNT_COFFEE, CHAMPAGNE
 
@@ -146,6 +147,8 @@ def load_catalogue(root: Path) -> Catalogue:
         raise StartupError(f"No balance data (T019) found in {', '.join(CONTENT_DIRS)}")
     if found := progression.problems(catalogue):
         raise StartupError("Invalid progression (T032):\n" + "\n".join(found))
+    if found := [g for g in catalogue.balance.guest_order if g not in catalogue.characters]:
+        raise StartupError(f"Invalid balance (T033): guest_order names unknown guests {found}")
     return catalogue
 
 
@@ -326,7 +329,11 @@ class App:
                 log.warning("cannot settle the results: %s", exc)
         before = self.xp, self.shift_level
         self.xp = sum(r.xp or 0 for r in rows) + sum(xps.values())
-        self.shift_level = progression.level_for(self.catalogue.progression, self.xp)
+        # The level the night is played at: what was earned before it (T033), as `rise` set it.
+        tonight = {v.encounter_id for v in visits if v.shift >= session.shift}
+        earlier = sum(r.xp or 0 for r in rows if r.encounter_id not in tonight)
+        earlier += sum(x for eid, x in xps.items() if eid not in tonight)
+        self.shift_level = progression.level_for(self.catalogue.progression, earlier)
         try:  # a save from before T031: a new game's; an item its level opens: a pack (T032)
             books = open_books(path, *self._start())
         except SaveError as exc:
@@ -339,6 +346,14 @@ class App:
         self._forget()
         self.summarize()  # what an earlier session left to make
         return None
+
+    def night_begun(self) -> bool:
+        """Whether a guest of tonight's has been seen to (T033): a reload goes back to the
+        bar for the next one, not before opening, so nothing is bought and no level rises
+        mid-night."""
+        s = self.session
+        guests = guests_for_shift(self.catalogue, s.shift)
+        return any(encounter_id(s.shift, g) in s.visited for g in guests)
 
     def has_save(self) -> bool:
         return latest_save(self.saves) is not None

@@ -45,6 +45,17 @@ def load(tmp_path):
         if rule.get("recipes"):
             rule["recipes"] = [r for r in rule["recipes"] if r not in gone]
     levels.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    left = []  # nor a guest who orders one (Finn's Moscow Mule, D053)
+    for guest in (tmp_path / "content/characters").glob("*.json"):
+        visits = json.loads(guest.read_text(encoding="utf-8")).get("visits", ())
+        if any(v.get("recipe_id") in gone for v in visits):
+            guest.unlink()
+        else:
+            left += [v["character_id"] for v in visits]
+    balance = tmp_path / "content/catalog/balance.json"
+    data = json.loads(balance.read_text(encoding="utf-8"))
+    data["balance"]["guest_order"] = [g for g in data["balance"]["guest_order"] if g in left]
+    balance.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
     def load(*changes, write=False, encoding="utf-8-sig"):
         path = tmp_path / "recipes.csv"

@@ -21,11 +21,17 @@ from bar_cadenza.domain.encounter import (
     VisitRecord,
 )
 from bar_cadenza.persistence.saves import load_save
-from bar_cadenza.scenes.shell import Bar, MainMenu, PreShift, Results
+from bar_cadenza.scenes.shell import Bar, MainMenu, Results
 from bar_cadenza.systems.pouring import JIGGER_UL, POUR_RATE_UL_PER_S
 from bar_cadenza.systems.progression import Progress, Unlocks
 from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
-from bar_cadenza.systems.visit import REPLY_DELAY_NS, Visit, script_for_shift
+from bar_cadenza.systems.visit import (
+    REPLY_DELAY_NS,
+    SPEAK_NS,
+    SPEAK_NS_PER_CHAR,
+    Visit,
+    script_for_shift,
+)
 
 MS = 1_000_000
 S = 1_000 * MS
@@ -38,9 +44,10 @@ def catalogue():
     return load_catalogue(resource_root())
 
 
-def new_visit(catalogue, lang="en", shift=1, glass=True) -> Visit:
-    """A visit; with `glass`, the recipe's glass is on the counter (D031)."""
-    visit = Visit(catalogue, script_for_shift(catalogue, shift), shift, lang)
+def new_visit(catalogue, lang="en", shift=1, glass=True, seat=0) -> Visit:
+    """A visit of the night's guest in `seat` (0 Margot, 1 Theo, 2 Finn; T033); with `glass`,
+    the recipe's glass is on the counter (D031)."""
+    visit = Visit(catalogue, script_for_shift(catalogue, shift, seat=seat), shift, lang)
     return glass_on(visit) if glass else visit
 
 
@@ -162,7 +169,33 @@ def test_her_reaction_follows_the_drink(catalogue, recipe_id, ingredients, shake
     least = catalogue.balance.min_mix_ms
     assert mixed >= least if shake_s > 3 else mixed < least
     assert v.lines[-1].text == getattr(v.script.reactions, outcome.value).en
-    assert v.expression == ("pleased" if outcome is Outcome.PLEASED else "disappointed")
+    mood = {Outcome.PLEASED: "pleased", Outcome.UNFINISHED: "concerned"}  # (T033)
+    assert v.expression == mood.get(outcome, "disappointed")
+
+
+def test_the_guest_speaks_listens_and_shows_concern_line_by_line(catalogue):
+    """T033: the guest's sprite follows the talk: speaking while a line is said (at most
+    SPEAK_NS), listening while the player types or a reply is due, a line telling a private
+    fact said with concern, which stays until the next line."""
+    v = Visit(catalogue, catalogue.visits["finn_dune_return"], 6, "en")
+    now = min(max(len(v.lines[0].text) * SPEAK_NS_PER_CHAR, SPEAK_NS[0]), SPEAK_NS[1])
+    assert v.face(0) == "speaking" and v.face(now - 1) == "speaking" and v.face(now) == "neutral"
+    assert v.face(now, typing=True) == "thoughtful"  # listening
+    v.say("Big week?", now)
+    assert v.face(now) == "thoughtful"  # the reply on its way
+    now += REPLY_DELAY_NS
+    v.update(now)  # a line with no private fact
+    assert (v.expression, v.face(now), v.face(now + SPEAK_NS[1])) == (
+        "neutral",
+        "speaking",
+        "neutral",
+    )
+    now += SPEAK_NS[1]
+    v.say("Oh?", now)
+    now += REPLY_DELAY_NS
+    v.update(now)
+    assert v.facts == ["finn_maya_move"]
+    assert v.face(now) == v.face(now + SPEAK_NS[1], typing=True) == "concerned"
 
 
 def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalogue):
@@ -369,9 +402,11 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
     app.frame([E(pygame.MOUSEBUTTONDOWN, pos=click_modal, button=1)], 0)
     app.frame([E(pygame.MOUSEBUTTONUP, pos=click_modal, button=1)], 0)
     assert isinstance(app.scene, MainMenu)
-    click(app, "continue")
-    assert isinstance(app.scene, PreShift) and app.session.visited == {MARGOT}
-    click(app, "open")
+    click(app, "continue")  # mid-night (T033): back at the bar for the night's next guest
+    assert isinstance(app.scene, Bar) and app.session.visited == {MARGOT}
+    assert app.scene.visit.guest.character_id == "theo_park"  # her visit is not replayed
+    app.session.visited |= {"shift1-theo_park", "shift1-finn_dune"}  # as if they had been
+    app.go(Bar(app))
     assert app.scene.visit is None and app.scene.notice == "bar.no_guest"
     app.frame(
         [E(pygame.TEXTINPUT, text="hello?"), E(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)], 0
@@ -382,8 +417,8 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
     assert isinstance(app.scene, Results) and load_save(app.save_path).shift == 2
     click(app, "next")
     click(app, "open")
-    assert isinstance(app.scene, Bar)  # the next guest's turn (T022: Theo's short visit)
-    assert app.scene.encounter.encounter_id == "shift2-theo_park"
+    assert isinstance(app.scene, Bar)  # a new night: Margot first again (T033)
+    assert app.scene.encounter.encounter_id == "shift2-margot_hale"
 
 
 def test_leaving_mid_visit_saves_nothing_and_the_visit_starts_over(new_app):

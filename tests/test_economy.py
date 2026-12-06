@@ -46,10 +46,12 @@ def catalogue():
     return load_catalogue(resource_root())
 
 
-def stocked(catalogue, shift=1, **changes) -> Visit:
-    """A visit with a new game's stock, `changes` (item=units) made to it."""
+def stocked(catalogue, shift=1, seat=0, **changes) -> Visit:
+    """A visit of the night's guest in `seat` (0 Margot, 1 Theo; T033) with a new game's
+    stock, `changes` (item=units) made to it."""
     stock = packs_of(catalogue, catalogue.items) | changes
-    return Visit(catalogue, script_for_shift(catalogue, shift), shift, "en", stock=stock)
+    script = script_for_shift(catalogue, shift, seat=seat)
+    return Visit(catalogue, script, shift, "en", stock=stock)
 
 
 def tap(app, at) -> None:
@@ -168,7 +170,7 @@ def test_only_what_can_be_made_is_offered(catalogue):
     assert margot.order.kind == "recommendation"
     assert margot.recipe_id != first and margot.recipe_id in margot.makeable
     assert first not in margot.makeable
-    theo = stocked(catalogue, 2, bacardi_carta_blanca=0)  # his Daiquiri is listed all the same
+    theo = stocked(catalogue, seat=1, bacardi_carta_blanca=0)  # his Daiquiri listed all the same
     offered = build_request(theo, 0, "0" * 32).available_recipe_ids
     assert theo.order.recipe_id == "daiquiri" and "daiquiri" in offered
     rum = {r for r in theo.available if "white_rum" in catalogue.recipes[r].model_dump_json()}
@@ -337,7 +339,7 @@ def test_the_bill_shows_the_money_and_fits(new_app, lang):
 def test_the_bar_says_when_a_bottle_is_out_or_runs_dry(new_app, lang):
     app = new_app
     app.new_game(lang)
-    app.session.shift = 2  # Theo's named Daiquiri: white rum on the card
+    app.session.visited.add("shift1-margot_hale")  # Theo next: his Daiquiri, white rum
     app.stock["bacardi_carta_blanca"] = 0
     app.go(Bar(app))
     app.frame([], 0)

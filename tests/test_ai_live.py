@@ -75,7 +75,7 @@ def test_a_recommendation_pins_the_guests_choice_until_the_drink_starts(catalogu
     assert v.answer(v.say("Or a Margarita?", now, scripted=False), now + S, other)
     assert v.recipe_id == "gin_rickey" and v.lines[-1].speaker == "guest"
 
-    named = new_visit(catalogue, shift=2, glass=False)  # Theo named his daiquiri
+    named = new_visit(catalogue, seat=1, glass=False)  # Theo named his daiquiri
     assert named.answer(named.say("A Gin Rickey?", 0, scripted=False), S, choice)
     assert named.recipe_id == "daiquiri"
 

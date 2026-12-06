@@ -53,6 +53,7 @@ T021 additions (B020):
 
 T022 additions (B021):
 - **`VisitScript.drink_ms`** (ms, > 0): how long the served drink lasts, so the visit's length (Margot 240 000, Theo 90 000). **`VisitScript.lingering`**: the guest's line, repeated, once the lines after serving run out while the drink lasts.
+- **`Balance.guest_order`** (T033, D053): the written guests' character IDs in their order of arrival; a guest not listed comes after, by the ID of their first visit; startup refuses an unknown ID. **`Balance.guests_per_shift`** (3; default 1): guests a night, at most all of them. **`Balance.next_guest_ms`** (provisional 6 000): how long after one guest has gone the next comes in (B034). **`CharacterProfile.expressions`** may map `speaking` and `thoughtful` (the listening sprite, ASSET_SPEC) too; `Visit.face` picks the sprite from the newest line's mood, the line being said and the player typing or awaiting a reply.
 - **`Balance.closing_pause_ms`** (provisional 10 000): once the drink is finished, the guest leaves after this long with no message, no reply on its way and nothing typed. **`Balance.closing_exchanges`** (3): or with the reply to this many messages after finishing. **`Balance.max_unprompted`** (3): nudges and discard remarks in one visit.
 - `Visit.served_ns`; `Visit.drink_left(now)`: the share still in the glass, 1 until served, then down in eighths to 0 over `drink_ms`; `Visit.finished(now)`. Leaving clears the glass (`Visit.glass_id` None).
 

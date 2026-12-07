@@ -205,6 +205,7 @@ def test_only_the_listed_fields_are_stored(tmp_path, monkeypatch):
             "used",
             "wasted",
             "xp",
+            "silence",  # what long waits cost a judged score (T033C)
         ],
         "saves": ["save_id", "language", "content_version", "created_at", "updated_at"],
         "stock": ["ingredient_id", "units"],

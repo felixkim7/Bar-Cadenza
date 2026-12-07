@@ -409,6 +409,7 @@ def test_at_the_bar_the_request_is_in_the_talk_only_and_judged_on_the_results(ne
     assert v.lines[-1].text == getattr(line, lang) and asks(v) == [
         ("amount", "less", "simple_syrup")
     ]
+    bar._pin("daiquiri")  # the player pins his Daiquiri (D057)
     card = [row for *_, row, _ in recipe_lines(app, v)]
     assert not [row for row in card if "요청" in row or "asked" in row.lower()]
     assert any(row.startswith("□ 15 ml") for row in card)  # the house amount

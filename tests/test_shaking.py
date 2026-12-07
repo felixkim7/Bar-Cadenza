@@ -9,7 +9,7 @@ import math
 
 import pygame
 import pytest
-from conftest import click_away, strain_in_game
+from conftest import click_away, pin_in_game, strain_in_game
 
 from bar_cadenza.domain.catalogue import Technique
 from bar_cadenza.domain.session import Session
@@ -197,6 +197,7 @@ def bar_with_drink(app, lang="en", closed=True) -> Bar:
     app.session = Session(language=lang)
     app.go(Bar(app))
     bar = app.scene
+    pin_in_game(app)  # the player pins a recipe from the book (D057)
     for name in ("row:gin", "vessel:shaker"):
         tap(app, app.scene.router.holds[name].center)
     pour = bar.router.holds["pour"].center

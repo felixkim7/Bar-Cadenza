@@ -259,6 +259,13 @@ class Preferences(Record):
     avoid: tuple[ID, ...] = ()  # ingredients the guest will not drink
 
 
+# the lines a visit repeats, which a guest may say in other words (T033C): the script's
+# `waiting`, `lingering`, `nudge` and `discarded`, and its reactions by outcome
+VARIANTS = Literal[
+    "waiting", "lingering", "nudge", "discarded", "pleased", "poor_fit", "poorly_made", "unfinished"
+]
+
+
 class CharacterProfile(Record):
     character_id: ID
     name: Localized
@@ -272,6 +279,14 @@ class CharacterProfile(Record):
     ] = ()  # backstory: in the journal only once told, never penalized
     preferences: Preferences = Preferences()
     opening: Localized
+    # the guest's own questions for the bartender in a lull (T033C, D057), by the relationship
+    # stage (stage ID -> questions: small talk with a stranger, personal with a regular), and
+    # the most they ask in a visit (within `Balance.max_questions`): a reserved guest asks less
+    curiosity: int = Field(default=0, ge=0)
+    questions: dict[ID, tuple[Localized, ...]] = {}
+    # the guest's other ways to say the lines a visit repeats (T033C, D057), by the script's
+    # field: said in turn after the script's own, never the same twice in a row
+    variants: dict[VARIANTS, tuple[Localized, ...]] = {}
     portrait_id: ID  # the neutral portrait
     expressions: dict[Expression, ID] = {}  # other expressions' portraits, when supplied
     provenance: Text
@@ -329,7 +344,7 @@ class VisitScript(Record):
     before_serving: tuple[ScriptLine, ...] = Field(min_length=1)
     waiting: Localized  # repeated once the lines before serving run out
     discarded: Localized  # said when the player throws the drink out to start again (T020)
-    nudge: Localized  # said once when a line has waited the reply grace unanswered (T021)
+    nudge: Localized  # said when a line has waited the reply grace unanswered (T021, T033C)
     reactions: Reactions
     after_serving: tuple[ScriptLine, ...] = ()
     lingering: Localized  # repeated once those run out while the drink lasts (T022)
@@ -410,14 +425,18 @@ class Balance(Record):
     disliked: int = Field(ge=0)  # each disliked flavour
     missing_spirit: int = Field(ge=0)
     no_liked_flavor: int = Field(ge=0)
-    # conversation (T021): the guest's wait for a reply, counted only while the player's
-    # hands are free and nothing is typed, before the guest's one nudge
+    # conversation (T021, T033C, D057): the guest's wait for a reply, counted while nothing is
+    # typed (below level 8 only with the hands free), before a nudge; after the guest's reply
+    # to the player, the quiet before they ask a question of their own; the most of each a visit
     reply_grace_ms: int = Field(ge=0)
+    question_after_ms: int = Field(default=15_000, ge=0)
+    max_questions: int = Field(default=2, ge=0)
+    max_nudges: int = Field(default=1, ge=0)
     # leaving (T022, B021), once the drink is finished: after this long with no message, no
     # reply on its way and nothing typed, or with the reply to this many messages after it
     closing_pause_ms: int = Field(ge=0)
     closing_exchanges: int = Field(ge=1)
-    max_unprompted: int = Field(ge=0)  # nudges and discard remarks in one visit
+    max_unprompted: int = Field(ge=0)  # discard remarks in one visit (nudges too until T033C)
     # rapport (T029, systems/rapport.py): each dimension's weight; fewer dimensions judged than
     # `rapport_min_judged` is not judged; under `rapport_low` a low tip, from `rapport_high` a
     # high one, between them a neutral one
@@ -565,6 +584,11 @@ class Progression(Record):
     shake_styles: tuple[ShakeStyle, ...] = ()
     shake_cost: PerBand  # points for each part of the shake style missed, at a band's levels
     shake_cost_max: PerBand  # at most, a drink
+    # silence (T033C, D050, D057): each guest's wait past `silence_after_s` (0: free at the
+    # band) costs `silence_cost` points off a judged conversation, at most `silence_cost_max`
+    silence_after_s: PerBand = PerBand(beginner=0, intermediate=20, advanced=15)
+    silence_cost: PerBand = PerBand(beginner=0, intermediate=5, advanced=5)
+    silence_cost_max: PerBand = PerBand(beginner=0, intermediate=15, advanced=20)
     provenance: Text
 
     @model_validator(mode="after")

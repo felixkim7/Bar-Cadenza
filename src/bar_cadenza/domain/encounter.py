@@ -327,10 +327,11 @@ class VisitRecord:
 @dataclass
 class GuestTurn:
     """A spell of the guest waiting for a reply (T021, B020): from the first line the player
-    has not answered to the player's next message, in game time. `silent_ns` counts only
-    while the player's hands were free and nothing was typed, so busy actions, typing speed
-    and the guest's own thinking (before the line) never count as silence; the conversation's
-    evaluation (T029/T030) reads these."""
+    has not answered to the player's next message, in game time. `silent_ns` counts while
+    nothing was typed and, below level 8, the player's hands were free (D050, D057), so typing
+    speed and the guest's own thinking (before the line) never count as silence; it brings the
+    guest's question or nudge (T033C). A wait the guest lets go to ask a question ends there
+    (`ended_ns`). How long each wait ran is what silence costs (systems/rapport.py)."""
 
     said_ns: int
     read_ns: int | None = None  # first on screen
@@ -339,6 +340,8 @@ class GuestTurn:
     busy_ns: int = 0  # hands busy (a pour, shake or stir held) while it waited
     silent_ns: int = 0
     nudged: bool = False  # the guest has said the script's `nudge`
+    reply: bool = False  # opened by the guest's reply to the player's message (T033C)
+    ended_ns: int | None = None  # let go: the guest asked a question instead (T033C)
 
 
 @dataclass

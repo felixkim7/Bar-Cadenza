@@ -30,6 +30,7 @@ class Result:
     sale: int = 0  # cents (T031)
     used: int = 0  # cents of stock, waste included
     wasted: int = 0
+    silence: int = 0  # points the long waits cost the score once judged (T033C, D057)
 
     def tip(self, balance: Balance) -> int | None:
         """Cents; None while being judged."""
@@ -73,6 +74,7 @@ def to_row(result: Result) -> ResultRow:
         result.sale,
         result.used,
         result.wasted,
+        silence=result.silence,
     )
 
 
@@ -91,4 +93,7 @@ def from_row(row: ResultRow, outcome: Outcome) -> Result:
         drink = Evaluation(row.craft, row.fit, outcome, findings)
     reply = RapportReply.model_validate_json(row.judgement) if row.judgement else None
     rapport = Rapport(row.score, row.band, row.why, reply)
-    return Result(row.encounter_id, drink, rapport, row.pending, row.sale, row.used, row.wasted)
+    return Result(
+        row.encounter_id, drink, rapport, row.pending, row.sale, row.used, row.wasted,
+        row.silence,
+    )  # fmt: skip

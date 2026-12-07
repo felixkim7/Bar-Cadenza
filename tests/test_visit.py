@@ -7,7 +7,7 @@ import socket
 
 import pygame
 import pytest
-from conftest import click_away, glass_in_game, glass_on, strain, strain_in_game
+from conftest import click_away, glass_in_game, glass_on, pin_in_game, strain, strain_in_game
 
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
@@ -210,8 +210,8 @@ def test_only_unlocked_recipes_are_offered_and_the_drink_is_one_per_visit(catalo
     v.choose_recipe("gin_rickey")
     assert v.recipe_id == "gin_rickey"
     pour(v, "gin", 1_000)
-    with pytest.raises(InvalidTransition):
-        v.choose_recipe("daiquiri")  # the drink is started (discard comes with T020)
+    v.choose_recipe("daiquiri")  # the drink is started: the pin still changes (D057)
+    v.choose_recipe("gin_rickey")
     v.pick_bottle("gin")
     v.aim("glass", 0)
     v.start_pour(0)
@@ -261,7 +261,8 @@ def test_the_jigger_is_not_tipped_into_the_shaker_while_its_top_is_on(catalogue)
 def test_she_waits_for_her_drink_and_a_reply_after_she_left_is_dropped(catalogue):
     v = new_visit(catalogue)
     lines = [talk(v, i * 10 * S) for i in range(len(v.script.before_serving) + 2)]
-    assert lines[-2:] == [v.script.waiting.en] * 2
+    waiting = [v.script.waiting.en, *(x.en for x in v.guest.variants["waiting"])]
+    assert lines[-2:] == waiting[:2]  # in turn, never the same twice in a row (T033C)
     v.say("Wait—", 100 * S)
     record = v.leave()  # closing the bar before her reply
     v.update(200 * S)
@@ -307,6 +308,8 @@ def hold(app, pos, seconds, step=S):
 
 
 def press(app, name):
+    if name.startswith("row:"):  # a card row: a recipe pinned first (D057)
+        pin_in_game(app)
     hold(app, app.scene.router.holds[name].center, 0)
 
 
@@ -361,6 +364,9 @@ def test_one_full_visit_in_the_game_offline_and_a_reload_at_its_checkpoint(new_a
 
     send(app, "긴 하루였나요?" if lang == "ko" else "Long day?")
     assert bar.visit.lines[-1].text == getattr(script.before_serving[0], lang)
+    assert bar.visit.recipe_id is None  # the card waits for the player's pin (D057)
+    bar._pin("bees_knees")  # pinned from the book
+    app.frame([], 0)  # its card rows
     assert bar.visit.recipe_id == "bees_knees"
     for ingredient_id, seconds in [("gin", 3), ("lemon_juice", 1.125), ("honey_syrup", 1.125)]:
         assert pour_in_game(app, ingredient_id, seconds) == "bar.transferred"

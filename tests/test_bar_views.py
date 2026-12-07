@@ -30,7 +30,8 @@ def open_bar(app, lang="en") -> Bar:
     app.session = Session(language=lang)
     app.go(Bar(app))
     app.frame([], 0)
-    glass_on(app.scene.visit)
+    glass_on(app.scene.visit)  # a recipe pinned too (D057)
+    app.frame([], 0)  # its card rows
     return app.scene
 
 

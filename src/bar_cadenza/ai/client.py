@@ -42,6 +42,7 @@ from bar_cadenza.ai.dialogue import (
     MAX_TURN,
     RECENT_TURNS,
     AIError,
+    Cue,
     DialogueReply,
     DialogueRequest,
     DialogueResponse,
@@ -111,12 +112,14 @@ def build_request(
     save_id: str,
     content_version: int = CONTENT_VERSION,
     memory: tuple[str, Sequence[MemoryItem]] = ("", ()),
+    cue: Cue = "reply",
 ) -> DialogueRequest:
     """The visit as the backend may see it, bounded: the last RECENT_TURNS lines, each cut to
     MAX_TURN characters; what has been told, in earlier visits too; the guest's `memory` of
     them (T028: the summary and the newest MAX_MEMORIES current items, told facts aside, since
-    those go as facts); the recipes that can be made; the drink. It reads the visit and
-    changes nothing. Scores and money are never in it."""
+    those go as facts); the recipes that can be made; the drink; with `cue`, the line the game
+    calls for (T033C). It reads the visit and changes nothing. Scores and money are never in
+    it."""
     summary, items = memory
     remembered = [
         Remembered(
@@ -134,6 +137,8 @@ def build_request(
     poured = drink.additions if drink else {}
     makeable = set(visit.makeable)  # in stock (T031); a named order is listed all the same
     offered = [r for r in visit.available if r in makeable or r == visit.order.recipe_id]
+    greeting = cue == "greeting"  # the guest coming in: no lines yet, the order theirs to make
+    lines = () if greeting else visit.lines[-RECENT_TURNS:]
     return DialogueRequest(
         request_id=uuid.uuid4().hex,
         save_id=save_id,
@@ -146,7 +151,7 @@ def build_request(
             Turn(
                 speaker="bartender" if line.speaker == "you" else "guest", text=line.text[:MAX_TURN]
             )
-            for line in visit.lines[-RECENT_TURNS:]
+            for line in lines
         ),
         memory_summary=summary[:MAX_SUMMARY],
         memories=tuple(remembered),
@@ -155,7 +160,7 @@ def build_request(
         stage=visit.stage,
         told_facts=(*visit.known, *visit.facts),
         told_tastes=visit.order.revealed,
-        order_recipe_id=visit.order.recipe_id,
+        order_recipe_id=None if greeting else visit.order.recipe_id,
         available_recipe_ids=tuple(offered),
         drink=DrinkSnapshot(
             stage=stage,
@@ -166,7 +171,9 @@ def build_request(
         phase=visit.encounter.phase,
         bartender_busy=visit.busy,
         can_ask=True,  # this game takes the guest's requests (T033B)
-        asked=visit.order.adjustments,
+        asked=() if greeting else visit.order.adjustments,
+        cue=cue,
+        last_recipe_id=visit.last_recipe_id if greeting else None,
     )
 
 

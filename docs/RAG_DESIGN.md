@@ -39,7 +39,7 @@ At startup the backend checks the artifact against the content it ships: the sam
 
 ## Bounds and costs
 
-- At most 4 facts and 3 recipe candidates per turn; 12 recent lines of at most 500 characters each; a context under about 12 000 characters of JSON.
+- At most 4 facts and 3 recipe candidates per turn; 20 recent lines of at most 500 characters each (12 before T033C); a context under about 12 000 characters of JSON.
 - One query embedding per request at most. The last few query vectors stay in process memory only, so the fact and recipe searches share one.
 - No relevance threshold: none is calibrated. The KOSMOS threshold is not reused, and the single semantic recipe slot keeps a weak match from crowding out the guest's tastes.
 

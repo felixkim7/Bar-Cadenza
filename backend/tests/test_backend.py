@@ -32,8 +32,8 @@ from bar_cadenza.ai.client import (
     build_request,
     build_summary,
 )
-from bar_cadenza.ai.dialogue import DialogueReply, ErrorCode, GuestFact
-from bar_cadenza.ai.server import assemble, eligible_facts, render
+from bar_cadenza.ai.dialogue import DialogueReply, DrinkSnapshot, ErrorCode, GuestFact
+from bar_cadenza.ai.server import PROMPT_VERSION, assemble, eligible_facts, render
 from bar_cadenza.domain.catalogue import Fact, Localized
 from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
 from bar_cadenza.domain.memory import MemoryItem
@@ -490,6 +490,33 @@ def test_the_reply_schema_allows_only_this_turns_choices(catalogue):
     }
 
 
+def test_a_line_the_game_calls_for_is_only_talk(catalogue):
+    """T033C: a question, nudge, reaction or discard remark (`cue`): chat, no order and no
+    request in its schema; the instructions say what each one is for."""
+    visit = Visit(catalogue, catalogue.visits["theo_park_first_visit"], 2, "en", stage="stranger")
+    visit.say("Congratulations!", 0, scripted=False)
+    for cue in ("question", "nudge", "reaction", "discarded", "farewell"):
+        context = assemble(build_request(visit, 1, uuid.uuid4().hex, cue=cue), catalogue)
+        fields = reply_schema(context)["properties"]
+        assert fields["intent"]["enum"] == ["chat"] and fields["order_proposal"] == {"type": "null"}
+        assert "requests" not in fields and json.loads(render(context)[1])["cue"] == cue
+    instructions = render(context)[0]
+    assert PROMPT_VERSION == "customer_dialogue_v7"
+    cues = ("reply", "question", "nudge", "reaction", "discarded", "greeting", "farewell")
+    assert all(f'"{cue}"' in instructions for cue in cues)
+    # a returning guest's greeting orders a drink offered, or none; never leaves or asks
+    earlier = VisitRecord("shift1-theo_park", 1, "theo_park", "daiquiri", Outcome.PLEASED)
+    back = Visit(
+        catalogue, catalogue.visits["theo_park_return"], 2, "en", 0, [earlier],
+        stage="acquaintance", arriving=True,
+    )  # fmt: skip
+    context = assemble(build_request(back, 0, uuid.uuid4().hex, cue="greeting"), catalogue)
+    fields = reply_schema(context)["properties"]
+    assert fields["intent"]["enum"] == ["chat", "order"] and "requests" not in fields
+    offered = fields["order_proposal"]["anyOf"][1]["properties"]["recipe_id"]["enum"]
+    assert offered[0] == "daiquiri" and json.loads(render(context)[1])["last_drink"] == "Daiquiri"
+
+
 def test_the_generator_sends_the_versioned_instructions(catalogue):
     fake = FakeOpenAI()
     context = assemble(visit_request(catalogue, "Hi"), catalogue)
@@ -748,7 +775,7 @@ def test_live_return_visit_in_korean_and_english(catalogue):
         request = return_request(catalogue, lang)
         answer = post(api, request)
         assert answer.status_code == 200, answer.json()
-        assert answer.json()["prompt_version"] == "customer_dialogue_v4"
+        assert answer.json()["prompt_version"] == PROMPT_VERSION
         print(lang, accept((200, answer.content), request, catalogue).model_dump_json())
 
 
@@ -908,3 +935,93 @@ def test_live_rapport_calibration(catalogue, caplog):
     tokens = [int(m) for m in re.findall(r"rapport tokens: \d+ in, (\d+) out", caplog.text)]
     print(f"{len(billed)} calls, ${sum(billed):.4f}; most output tokens {max(tokens, default=0)}")
     assert not problems, "\n".join(problems)
+
+
+@paid
+def test_live_lines_the_game_calls_for(catalogue):
+    """T033C round 4 (D057): Margot, a stranger, in both languages: two questions of her own (the
+    second after the first is answered: not the same), a nudge, a discard remark and reactions
+    to a drink that pleased her and one badly made; each passes both sides' checks."""
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_BUDGET_USD="0.3")
+    env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
+    api = TestClient(create_app(env))
+    said = {
+        "en": ("Evening! Long day?", "About three years now. I like the quiet nights."),
+        "ko": ("어서 오세요! 하루 길었어요?", "삼 년쯤 됐어요. 조용한 밤이 좋더라고요."),
+    }
+    for lang, (hello, answer) in said.items():
+        script = catalogue.visits["margot_hale_first_visit"]
+        visit = Visit(catalogue, script, 1, lang, stage="stranger")
+        visit.say(hello, 0)
+        visit.update(2 * 10**9)  # her written reply
+
+        def line(cue, drink=None):
+            request = build_request(visit, 3 * 10**9, uuid.uuid4().hex, cue=cue)
+            if drink:
+                request = request.model_copy(update={"drink": drink})
+            reply = post(api, request)
+            assert reply.status_code == 200, reply.json()
+            text = accept((200, reply.content), request, catalogue).utterance
+            print(lang, cue, drink.outcome if drink else "", text)
+            return text
+
+        first = line("question")
+        visit.lines.append(Line("guest", first))
+        visit.say(answer, 3 * 10**9)
+        visit.lines.append(Line("guest", line("reply")))
+        assert line("question") != first
+        line("nudge")
+        line("discarded")
+        poured = {"gin": 60, "lime_juice": 15, "simple_syrup": 15}
+        for outcome in (Outcome.PLEASED, Outcome.POORLY_MADE):
+            line("reaction", DrinkSnapshot(stage="served", poured_ml=poured, outcome=outcome))
+
+
+@paid
+def test_live_greetings_choose_the_order_and_farewells_say_goodbye(catalogue):
+    """T033C round 5 (D057): returning guests greet and order from what they remember, in
+    both languages: Margot, whose Gimlet pleased her, once as is and once having said she
+    wanted to try something new next time; Theo after his Daiquiri. Then Margot's farewell.
+    Each passes both sides' checks; what they ordered is printed for review."""
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_BUDGET_USD="0.3")
+    env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
+    api = TestClient(create_app(env))
+    new = {
+        "en": "Margot said she wants to try something new next time instead of her usual.",
+        "ko": "마고는 다음에는 늘 마시던 것 말고 새로운 걸 마셔 보고 싶다고 말했다.",
+    }
+    served = {"en": "Served {drink}: pleased", "ko": "{drink} 제공: pleased"}
+
+    def greet(guest, script, lang, recipe, drink, *more):
+        eid = f"shift1-{guest}"
+        earlier = VisitRecord(eid, 1, guest, recipe, Outcome.PLEASED, (), ())
+        visit = Visit(
+            catalogue, catalogue.visits[script], 2, lang, 0, [earlier],
+            stage="acquaintance", arriving=True,
+        )  # fmt: skip
+        items = [
+            MemoryItem(f"{eid}:served", guest, eid, "event", "game",
+                       served[lang].format(drink=drink), (eid,)),
+            *(MemoryItem(f"{eid}:ai:{n}", guest, eid, "said", "guest", text, (f"{eid}#2",))
+              for n, text in enumerate(more)),
+        ]  # fmt: skip
+        request = build_request(visit, 0, uuid.uuid4().hex, memory=("", items), cue="greeting")
+        answer = post(api, request)
+        assert answer.status_code == 200, answer.json()
+        reply = accept((200, answer.content), request, catalogue)
+        ordered = reply.order_proposal.recipe_id if reply.order_proposal else "a recommendation"
+        print(guest, lang, f"[{ordered}]", reply.utterance)
+        visit.arrive(reply, 0)
+        return visit
+
+    for lang in ("en", "ko"):
+        gimlet = "Gimlet" if lang == "en" else "김렛"
+        margot = greet("margot_hale", "margot_hale_return", lang, "gimlet", gimlet)
+        greet("margot_hale", "margot_hale_return", lang, "gimlet", gimlet, new[lang])
+        daiquiri = "Daiquiri" if lang == "en" else "다이키리"
+        greet("theo_park", "theo_park_return", lang, "daiquiri", daiquiri)
+        margot.say("Safe home! See you next week." if lang == "en" else "조심히 가세요!", 1)
+        request = build_request(margot, 2, uuid.uuid4().hex, cue="farewell")
+        answer = post(api, request)
+        assert answer.status_code == 200, answer.json()
+        print("farewell", lang, accept((200, answer.content), request, catalogue).utterance)

@@ -223,7 +223,7 @@ def test_a_named_order_the_level_has_not_opened_is_asked_as_a_recommendation(cat
     theo = script_for_shift(catalogue, 1, seat=1).model_copy(update={"recipe_id": "negroni"})
     early = Visit(catalogue, theo, 2, "en", progress=Progress(u, 1))
     assert early.order.kind == "recommendation" and early.order.recipe_id is None
-    assert early.recipe_id in early.available
+    assert early.recipe_id is None  # the card waits for the player's pin (D057)
     later = Visit(catalogue, theo, 2, "en", progress=Progress(u, u.recipes["negroni"]))
     assert later.order.kind == "named" and later.order.recipe_id == "negroni"
 
@@ -660,7 +660,7 @@ def test_a_story_return_needs_acquaintance_and_a_casual_one_plays_until_then(cat
     assert script(5, theo) == "theo_park_casual" and script(2, theo) == "theo_park_first_visit"
     visit = Visit(catalogue, catalogue.visits["theo_park_casual"], 5, "en", earlier=theo)
     assert visit.lines[0].text == catalogue.visits["theo_park_casual"].greeting.otherwise.en
-    assert (visit.order.kind, visit.recipe_id) == ("named", "daiquiri")
+    assert (visit.order.kind, visit.order.recipe_id) == ("named", "daiquiri")
     status, body = mock_backend(catalogue)(
         build_request(visit, 0, "a" * 32).model_dump_json().encode()
     )
@@ -676,10 +676,16 @@ def test_a_returns_stage_is_checked_at_startup(catalogue):
 
     unknown = {**catalogue.visits, story.visit_id: story.model_copy(update={"stage": "pal"})}
     assert with_visits(unknown) == ["visit 'margot_hale_return': unknown stage 'pal'"]
-    alone = {k: v for k, v in catalogue.visits.items() if k != casual}
+    alone = {k: v for k, v in catalogue.visits.items() if k not in (casual, f"{casual}_2")}
     assert with_visits(alone) == [
         f"visit 'margot_hale_{v}': needs {s!r}, but no return needs no stage"
-        for v, s in (("return", "acquaintance"), ("regular", "regular"), ("confidant", "confidant"))
+        for v, s in (
+            ("return", "acquaintance"),
+            ("regular", "regular"),
+            ("confidant", "confidant"),
+            ("everyday", "confidant"),  # (T033C)
+            ("everyday_2", "confidant"),
+        )
     ]
     first = catalogue.visits["margot_hale_first_visit"].model_dump() | {"stage": "acquaintance"}
     with pytest.raises(ValidationError, match="a first visit needs no stage"):

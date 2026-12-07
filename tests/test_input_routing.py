@@ -2,7 +2,7 @@
 
 import pygame
 import pytest
-from conftest import click_away, strain_in_game
+from conftest import click_away, pin_in_game, strain_in_game
 
 from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.domain.encounter import DrinkState, InputContext, Talk
@@ -121,6 +121,8 @@ def click(app, action):
 
 
 def press(app, name):
+    if name.startswith("row:"):  # a card row: a recipe pinned first (D057)
+        pin_in_game(app)
     pos = app.scene.router.holds[name].center
     app.frame([down(pos), up(pos)], 0)
 

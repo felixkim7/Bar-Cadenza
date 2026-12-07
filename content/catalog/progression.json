@@ -110,6 +110,9 @@
     ],
     "shake_cost": {"beginner": 3, "intermediate": 3, "advanced": 5},
     "shake_cost_max": {"beginner": 10, "intermediate": 10, "advanced": 15},
+    "silence_after_s": {"beginner": 0, "intermediate": 20, "advanced": 15},
+    "silence_cost": {"beginner": 0, "intermediate": 5, "advanced": 5},
+    "silence_cost_max": {"beginner": 0, "intermediate": 15, "advanced": 20},
     "levels": [
       {
         "level": 1,

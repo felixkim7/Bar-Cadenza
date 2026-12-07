@@ -62,22 +62,22 @@ def test_a_failed_reply_is_answered_by_the_script(catalogue):
     assert v.lines[-1].text == v.script.before_serving[0].ko
 
 
-def test_a_recommendation_pins_the_guests_choice_until_the_drink_starts(catalogue):
+def test_a_recommendation_the_guest_settles_on_is_never_pinned(catalogue):
     v = new_visit(catalogue, glass=False)
     assert v.order.kind == "recommendation"
     choice = reply("A Gin Rickey sounds perfect.", intent="order")
     choice = choice.model_copy(update={"order_proposal": OrderProposal(recipe_id="gin_rickey")})
     assert v.answer(v.say("A Gin Rickey?", 0, scripted=False), S, choice)
-    assert v.recipe_id == "gin_rickey"  # on the card
-    assert v.order.kind == "recommendation" and v.order.recipe_id is None  # still scored so
+    assert v.recipe_id is None  # only the player pins (D057)
+    assert v.order.kind == "recommendation" and v.order.recipe_id is None  # scored so
     now = pour(v, "gin", 30_000, 2 * S)  # the drink is started
     other = choice.model_copy(update={"order_proposal": OrderProposal(recipe_id="margarita")})
     assert v.answer(v.say("Or a Margarita?", now, scripted=False), now + S, other)
-    assert v.recipe_id == "gin_rickey" and v.lines[-1].speaker == "guest"
+    assert v.recipe_id is None and v.lines[-1].speaker == "guest"
 
     named = new_visit(catalogue, seat=1, glass=False)  # Theo named his daiquiri, then agrees
     assert named.answer(named.say("A Gin Rickey?", 0, scripted=False), S, choice)
-    assert named.recipe_id == named.order.recipe_id == "gin_rickey"  # his order now (D055)
+    assert named.order.recipe_id == "gin_rickey" and named.recipe_id is None  # D055, D057
     assert named.order.kind == "named"
 
 
@@ -89,8 +89,10 @@ def test_the_guest_leaves_on_the_ais_cue_only_once_the_drink_is_finished(catalog
     assert v.answer(v.say("Another?", served + S, scripted=False), served + 2 * S, bye)
     assert not v.gone and v.lines[-1].text == "Well, I should go."  # still drinking (B021)
     finished = served + v.script.drink_ms * MS
+    bye = reply("Good night, and thanks.", intent="finish_visit")
     assert v.answer(v.say("Take care.", finished, scripted=False), finished + S, bye)
-    assert v.gone and v.lines[-1].text == v.script.farewell.en  # the farewell stays scripted
+    assert v.gone and v.lines[-1].text == "Good night, and thanks."  # the goodbye (T033C)
+    assert v.script.farewell.en not in [line.text for line in v.lines]
 
 
 # --- the bar ---

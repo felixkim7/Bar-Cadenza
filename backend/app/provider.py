@@ -78,8 +78,14 @@ def reply_schema(context: DialogueContext) -> dict:
     """The reply's JSON schema for this turn (strict mode: every field required, no others;
     `null` for no proposal)."""
     # a guest who named their drink may switch to another the bartender suggests (T033B),
-    # never to the one they named
+    # never to the one they named; a greeting may order one, or none (a recommendation); any
+    # other line the game calls for is only talk (T033C)
     recipes = [c.recipe_id for c in context.candidate_recipes if c.recipe_id != context.order_id]
+    recipes = recipes if context.cue in ("reply", "greeting") else []
+    intents = {
+        "reply": ["chat", "order", "finish_visit"] if recipes else ["chat", "finish_visit"],
+        "greeting": ["chat", "order"] if recipes else ["chat"],
+    }.get(context.cue, ["chat"])
     untold = [f.fact_id for f in context.facts if not f.told]
     proposal = {
         "type": "object",
@@ -90,10 +96,7 @@ def reply_schema(context: DialogueContext) -> dict:
     fields = {
         "utterance": {"type": "string"},
         "expression_id": {"type": "string", "enum": list(context.allowed_expression_ids)},
-        "intent": {
-            "type": "string",
-            "enum": ["chat", "order", "finish_visit"] if recipes else ["chat", "finish_visit"],
-        },
+        "intent": {"type": "string", "enum": intents},
         "order_proposal": {"anyOf": [{"type": "null"}, proposal]} if recipes else {"type": "null"},
         "new_revelations": {
             "type": "array",

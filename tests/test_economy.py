@@ -164,11 +164,11 @@ def test_a_bottle_runs_dry_and_an_empty_one_or_garnish_cannot_be_picked(catalogu
 
 
 def test_only_what_can_be_made_is_offered(catalogue):
-    first = Visit(catalogue, script_for_shift(catalogue, 1), 1, "en").recipe_id
+    first = Visit(catalogue, script_for_shift(catalogue, 1), 1, "en").makeable[0]
     needs = catalogue.recipes[first].ingredients[0].ingredient_id
     margot = stocked(catalogue, **dict.fromkeys(catalogue.items_of[needs], 0))  # on one there is
     assert margot.order.kind == "recommendation"
-    assert margot.recipe_id != first and margot.recipe_id in margot.makeable
+    assert margot.recipe_id is None  # the card waits for the player's pin (D057)
     assert first not in margot.makeable
     theo = stocked(catalogue, seat=1, bacardi_carta_blanca=0)  # his Daiquiri listed all the same
     offered = build_request(theo, 0, "0" * 32).available_recipe_ids

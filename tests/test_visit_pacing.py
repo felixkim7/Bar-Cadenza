@@ -2,7 +2,7 @@
 glass emptying a sip at a time, and never leaves before finishing; then at a pause in the
 talk, as the reply once the lines after serving have run out, or with the reply to the third
 message after finishing. Lines that run out while she drinks are answered with a lingering
-line. Nudges and discard remarks are capped per visit. Once the guest has gone nothing
+line. Discard remarks are capped per visit, and nudges apart (T033C). Once the guest has gone nothing
 happens: a late reply is dropped, nothing can be said, served or thrown out, and the visit
 is saved once. A long visit (Margot, shift 1) and a short one (Theo, shift 2)."""
 
@@ -92,17 +92,18 @@ def test_once_finished_she_leaves_with_the_reply_to_the_third_message(catalogue)
     assert replies[-1] == v.script.farewell.en and v.gone
 
 
-def test_nudges_and_discard_remarks_are_capped_per_visit(catalogue):
+def test_discard_remarks_are_capped_per_visit_and_the_nudge_apart(catalogue):
     v = new_visit(catalogue)
     cap, now = catalogue.balance.max_unprompted, 0
     for _ in range(cap + 1):
         now = pour(v, "gin", 15_000, now)
         assert v.discard(now)
-    remarks = [line for line in v.lines if line.text == v.script.discarded.en]
-    assert len(remarks) == cap  # the last one is thrown out without a word
+    said = [v.script.discarded.en, *(x.en for x in v.guest.variants["discarded"])]
+    remarks = [line.text for line in v.lines if line.text in said]
+    assert remarks == said[:cap]  # in turn (T033C); the last one thrown out without a word
     now += catalogue.balance.reply_grace_ms * MS
-    v.update(now)  # a silence past the grace: no nudge either
-    assert v.open_turn.nudged and v.lines[-1].text == v.script.discarded.en
+    v.update(now)  # a silence past the grace: her one nudge, capped apart (T033C, D057)
+    assert v.open_turn.nudged and v.lines[-1].text == v.script.nudge.en
     serve(v, now)  # her reaction and farewell are not remarks: still said
     assert v.lines[-1].text == v.script.reactions.pleased.en
     v.leave()

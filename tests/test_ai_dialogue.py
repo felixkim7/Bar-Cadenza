@@ -449,22 +449,19 @@ def agreed(visit, recipe_id="gin_rickey"):
 def test_a_guest_who_named_a_drink_can_switch_to_the_bartenders_suggestion(catalogue):
     visit = margot_back(catalogue)
     agreed(visit)
-    assert (visit.order.kind, visit.order.recipe_id, visit.recipe_id) == (
-        "named",
-        "gin_rickey",
-        "gin_rickey",
-    )
+    assert (visit.order.kind, visit.order.recipe_id) == ("named", "gin_rickey")
+    assert visit.recipe_id is None  # only the player pins (D057)
     rickey = catalogue.recipes["gin_rickey"]
     result = evaluate(catalogue, rickey, made(catalogue, "gin_rickey"), visit.order)
     assert "wrong_recipe" not in [f.kind for f in result.findings]  # judged as agreed
 
-    started = margot_back(catalogue)  # the gimlet's gin already in: the card stays
+    started = margot_back(catalogue)  # the drink already started: her order switches all the same
     started.pick_bottle("gin")
     started.aim("glass" if started.glass_id else "jigger", 0)
     started.start_pour(0)
     started.end_pour(S // 2)
     agreed(started)
-    assert started.order.recipe_id == "gin_rickey" and started.recipe_id == "gimlet"
+    assert started.order.recipe_id == "gin_rickey" and started.recipe_id is None
 
     asked = margot_back(catalogue)  # a request about the gimlet that the rickey cannot take
     asked.order = asked.order.model_copy(

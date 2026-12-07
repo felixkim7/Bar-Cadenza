@@ -42,7 +42,7 @@ from bar_cadenza.domain.session import Language
 from bar_cadenza.systems import progression, requests
 from bar_cadenza.systems.recipe_book import fold
 
-PROMPT_VERSION = "customer_dialogue_v5"  # prompts/<version>.txt; a change is a new version
+PROMPT_VERSION = "customer_dialogue_v7"  # prompts/<version>.txt; a change is a new version
 MAX_BODY = 64 * 1024  # bytes of one request
 MAX_FACTS = 4  # character records per turn (handoff section 5; tune with fixtures)
 MAX_CANDIDATES = 3  # recipe candidates per turn
@@ -195,6 +195,8 @@ def assemble(
         problems.append(f"unknown stage {request.stage!r}")
     elif stage and script and progression.needs(p, script.stage) > stage.bond:
         problems.append(f"visit {request.visit_id!r} needs more than stage {stage.stage_id!r}")
+    if request.last_recipe_id and request.last_recipe_id not in catalogue.recipes:
+        problems.append(f"unknown recipe {request.last_recipe_id!r}")
     order_recipe = catalogue.recipes.get(request.order_recipe_id or "")
     if request.asked and order_recipe is None:  # requests change a named order (T033B)
         problems.append("requests without a named order")
@@ -219,8 +221,11 @@ def assemble(
     similar = match(said, lang, recipes) if match and said.strip() else None
     visit_seed = f"{request.save_id}:{request.encounter_id}"
     talk = " ".join(t.text for t in request.recent_turns[-TALKED_TURNS:])
+    first, last = order, request.last_recipe_id
+    if request.cue == "greeting":  # their last drink first, then their script's (T033C)
+        first, similar = last, script.recipe_id if script else None
     recipes = candidate_recipes(
-        catalogue, recipes, guest.preferences, said, order, similar, seed=visit_seed, talk=talk
+        catalogue, recipes, guest.preferences, said, first, similar, seed=visit_seed, talk=talk
     )
     return DialogueContext(
         language=lang,
@@ -261,15 +266,18 @@ def assemble(
         bartender_busy=request.bartender_busy,
         ask_options=ask_options(catalogue, request),
         asked=request.asked,
+        cue=request.cue,
+        last_drink=getattr(catalogue.recipes[last].name, lang) if last else None,
     )
 
 
 def ask_options(catalogue: Catalogue, request: DialogueRequest) -> tuple[AskOption, ...]:
     """What the guest may still ask of their named drink (T033B): only for a game that takes
-    requests, a named order and a drink not served yet; each with its ingredient's name in
-    the request's language."""
+    requests, a named order and a drink not served yet, in a reply (never a line the game
+    calls for, T033C); each with its ingredient's name in the request's language."""
     recipe = catalogue.recipes.get(request.order_recipe_id or "")
-    if not request.can_ask or recipe is None or request.drink.stage == "served":
+    served = request.drink.stage == "served"
+    if not request.can_ask or recipe is None or served or request.cue != "reply":
         return ()
     found = requests.offered(catalogue, recipe, request.available_recipe_ids, request.asked)
     lang = request.language

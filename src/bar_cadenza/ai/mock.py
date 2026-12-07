@@ -15,17 +15,25 @@ from bar_cadenza.persistence.saves import CONTENT_VERSION
 class MockGuest:
     def __init__(self, catalogue: Catalogue) -> None:
         self.visits = catalogue.visits
+        self.guests = catalogue.characters
         self.firsts = {v.character_id: v for v in catalogue.visits.values() if v.visit == 1}
 
     def reply(self, context: DialogueContext) -> DialogueReply:
         """The script's next line for the stage (before or after serving) not said yet; once
         they run out, its waiting or lingering line. A recommendation guest takes a recipe the
-        bartender's last message names, if it is a candidate."""
+        bartender's last message names, if it is a candidate. A line the game calls for
+        (`cue`, T033C) is the script's: its nudge, reaction or discard remark, or the guest's
+        next question for the stage not heard yet."""
         # the script played (T028, T032); none named: the guest's first
         script = self.visits.get(context.visit_id or "") or self.firsts[context.guest.character_id]
         lang = context.language
         served = context.drink.stage == "served"
         heard = {t.text for t in context.recent_turns if t.speaker == "guest"}
+        if context.cue != "reply":
+            line = self._called_for(context, script, heard)
+            return DialogueReply(
+                utterance=getattr(line, lang), expression_id="neutral", intent="chat"
+            )
         known = {f.fact_id: f.told for f in context.facts}
         told = {f for f, was in known.items() if was}
         # ponytail: a line counts as said while it is in the recent turns or its facts are
@@ -55,6 +63,17 @@ class MockGuest:
             new_revelations=reveals[:MAX_REVELATIONS],
             requests=asks,
         )
+
+    def _called_for(self, context: DialogueContext, script, heard: set[str]):
+        if context.cue == "nudge":
+            return script.nudge
+        if context.cue == "reaction":
+            return getattr(script.reactions, context.drink.outcome or "pleased")
+        if context.cue == "discarded":
+            return script.discarded
+        stage = context.relationship.stage if context.relationship else ""
+        asks = self.guests[context.guest.character_id].questions.get(stage, ()) or (script.waiting,)
+        return next((q for q in asks if getattr(q, context.language) not in heard), asks[0])
 
 
 def mock_backend(catalogue: Catalogue, content_version: int = CONTENT_VERSION):

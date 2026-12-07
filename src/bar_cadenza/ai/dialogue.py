@@ -13,6 +13,10 @@ backend. No pygame, no provider SDK, no network.
   money has no field to travel in. Since T033B (D054) it may carry the guest's `requests` about
   their named drink, only from the `ask_options` offered in code, and only to a game that says
   it takes them (`can_ask`): the released package never receives the field (D043).
+- `cue` (T033C, D057): what the guest's line is for: a reply to the bartender (the default,
+  all an older game asks), or a line nobody asked for that the game calls for: a question of
+  the guest's own in a lull, a nudge, the reaction to the served drink, a remark on a drink
+  thrown out. The reply is the same; such a line is only talk (no order, no request).
 - `DialogueResponse` / `ErrorResponse`: the answer on the wire.
 """
 
@@ -37,7 +41,7 @@ from bar_cadenza.domain.encounter import Outcome, Phase
 from bar_cadenza.domain.session import Language
 
 CONTRACT_VERSION = 1
-RECENT_TURNS = 12  # lines of this visit sent; earlier visits come as the memory summary (T027)
+RECENT_TURNS = 20  # lines of this visit sent (12 until T033C); earlier visits: the memory (T027)
 MAX_TURN = 500  # characters of one line
 MAX_SUMMARY = 2_000  # characters
 MAX_MEMORIES = 12  # remembered items sent with a dialogue request (T028), the newest
@@ -48,6 +52,7 @@ MAX_REVELATIONS = 2  # facts one reply may tell
 MAX_OPTIONS = 80  # requests offered to the model about one drink (T033B)
 HANGUL = re.compile(r"[가-힣ㄱ-ㆎ]")  # syllables and compatibility letters
 Hex32 = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]  # uuid4().hex: request and save IDs
+Cue = Literal["reply", "question", "nudge", "reaction", "discarded"]  # what a line is for (T033C)
 
 
 class ErrorCode(StrEnum):
@@ -123,6 +128,7 @@ class DialogueRequest(Record):
     # game does not, and is never sent any); those made so far this visit
     can_ask: bool = False
     asked: tuple[Adjustment, ...] = Field(default=(), max_length=MAX_ASKED)
+    cue: Cue = "reply"  # T033C: a line the game calls for; an older game sends none
 
 
 # --- the backend to the model ---
@@ -192,6 +198,7 @@ class DialogueContext(Record):
     # game that does not take requests) and what they asked already
     ask_options: tuple[AskOption, ...] = Field(default=(), max_length=MAX_OPTIONS)
     asked: tuple[Adjustment, ...] = ()
+    cue: Cue = "reply"  # T033C: what this line is for
 
 
 # --- what may come back ---

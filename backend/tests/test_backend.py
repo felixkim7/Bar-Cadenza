@@ -32,8 +32,8 @@ from bar_cadenza.ai.client import (
     build_request,
     build_summary,
 )
-from bar_cadenza.ai.dialogue import DialogueReply, ErrorCode, GuestFact
-from bar_cadenza.ai.server import assemble, eligible_facts, render
+from bar_cadenza.ai.dialogue import DialogueReply, DrinkSnapshot, ErrorCode, GuestFact
+from bar_cadenza.ai.server import PROMPT_VERSION, assemble, eligible_facts, render
 from bar_cadenza.domain.catalogue import Fact, Localized
 from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
 from bar_cadenza.domain.memory import MemoryItem
@@ -490,6 +490,21 @@ def test_the_reply_schema_allows_only_this_turns_choices(catalogue):
     }
 
 
+def test_a_line_the_game_calls_for_is_only_talk(catalogue):
+    """T033C: a question, nudge, reaction or discard remark (`cue`): chat, no order and no
+    request in its schema; the instructions say what each one is for."""
+    visit = Visit(catalogue, catalogue.visits["theo_park_first_visit"], 2, "en", stage="stranger")
+    visit.say("Congratulations!", 0, scripted=False)
+    for cue in ("question", "nudge", "reaction", "discarded"):
+        context = assemble(build_request(visit, 1, uuid.uuid4().hex, cue=cue), catalogue)
+        fields = reply_schema(context)["properties"]
+        assert fields["intent"]["enum"] == ["chat"] and fields["order_proposal"] == {"type": "null"}
+        assert "requests" not in fields and json.loads(render(context)[1])["cue"] == cue
+    instructions = render(context)[0]
+    assert PROMPT_VERSION == "customer_dialogue_v6"
+    assert all(f'"{cue}"' in instructions for cue in ("reply", "question", "nudge", "reaction"))
+
+
 def test_the_generator_sends_the_versioned_instructions(catalogue):
     fake = FakeOpenAI()
     context = assemble(visit_request(catalogue, "Hi"), catalogue)
@@ -748,7 +763,7 @@ def test_live_return_visit_in_korean_and_english(catalogue):
         request = return_request(catalogue, lang)
         answer = post(api, request)
         assert answer.status_code == 200, answer.json()
-        assert answer.json()["prompt_version"] == "customer_dialogue_v4"
+        assert answer.json()["prompt_version"] == PROMPT_VERSION
         print(lang, accept((200, answer.content), request, catalogue).model_dump_json())
 
 
@@ -908,3 +923,43 @@ def test_live_rapport_calibration(catalogue, caplog):
     tokens = [int(m) for m in re.findall(r"rapport tokens: \d+ in, (\d+) out", caplog.text)]
     print(f"{len(billed)} calls, ${sum(billed):.4f}; most output tokens {max(tokens, default=0)}")
     assert not problems, "\n".join(problems)
+
+
+@paid
+def test_live_lines_the_game_calls_for(catalogue):
+    """T033C round 4 (D057): Margot, a stranger, in both languages: two questions of her own (the
+    second after the first is answered: not the same), a nudge, a discard remark and reactions
+    to a drink that pleased her and one badly made; each passes both sides' checks."""
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_BUDGET_USD="0.3")
+    env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
+    api = TestClient(create_app(env))
+    said = {
+        "en": ("Evening! Long day?", "About three years now. I like the quiet nights."),
+        "ko": ("어서 오세요! 하루 길었어요?", "삼 년쯤 됐어요. 조용한 밤이 좋더라고요."),
+    }
+    for lang, (hello, answer) in said.items():
+        script = catalogue.visits["margot_hale_first_visit"]
+        visit = Visit(catalogue, script, 1, lang, stage="stranger")
+        visit.say(hello, 0)
+        visit.update(2 * 10**9)  # her written reply
+
+        def line(cue, drink=None):
+            request = build_request(visit, 3 * 10**9, uuid.uuid4().hex, cue=cue)
+            if drink:
+                request = request.model_copy(update={"drink": drink})
+            reply = post(api, request)
+            assert reply.status_code == 200, reply.json()
+            text = accept((200, reply.content), request, catalogue).utterance
+            print(lang, cue, drink.outcome if drink else "", text)
+            return text
+
+        first = line("question")
+        visit.lines.append(Line("guest", first))
+        visit.say(answer, 3 * 10**9)
+        visit.lines.append(Line("guest", line("reply")))
+        assert line("question") != first
+        line("nudge")
+        line("discarded")
+        poured = {"gin": 60, "lime_juice": 15, "simple_syrup": 15}
+        for outcome in (Outcome.PLEASED, Outcome.POORLY_MADE):
+            line("reaction", DrinkSnapshot(stage="served", poured_ml=poured, outcome=outcome))

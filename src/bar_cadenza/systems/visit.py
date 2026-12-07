@@ -48,9 +48,12 @@ Replies from the AI service (T025, D036): with live dialogue on, the bar sends t
 message to the backend instead of waiting for the script, and the validated reply comes back
 through `answer`: the guest's line, expression and revealed facts; a recipe the guest settles
 on changes a named order (D055) but is never pinned to the card (D057); and they leave only
-once the drink is finished (B021). The greeting, the reaction to the drink, questions,
-nudges, discard remarks and the farewell stay scripted (until T033C's rounds 4 and 5); a
-reply that fails is answered by the script's next line.
+once the drink is finished (B021); a reply that fails is answered by the script's next
+line. With `ai_lines` on (T033C, D057), the lines nobody asked for, a question, a nudge,
+the reaction to the drink and a discard remark, wait as `cue` for the bar to have the AI
+write them (`cue_said`); the written line stands in if the AI fails or takes CUE_WAIT_NS,
+or is said at once (a reaction or discard remark) when the player speaks first. The greeting
+and the farewell stay scripted (until T033C's round 5).
 
 Returning guests (T028): a guest met before plays their next script (`script_for`),
 greets by how the last visit went and, if its drink pleased them, orders it again by name.
@@ -69,6 +72,7 @@ stock does not count, and a named order it has not opened is asked as a recommen
 
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
 
 from bar_cadenza.ai.dialogue import DialogueReply
 from bar_cadenza.domain.catalogue import (
@@ -130,6 +134,21 @@ SIPS = 8  # the served glass empties a sip at a time (T022)
 # ponytail: one rate for ko and en; tune by language after playtests if it reads wrong.
 SPEAK_NS_PER_CHAR = 60 * NS_PER_MS
 SPEAK_NS = (1_200 * NS_PER_MS, 5_000 * NS_PER_MS)  # at least, at most
+# How long a line the game calls for waits for the AI before the written one stands in (T033C).
+# ponytail: one game-time wait for every cue; tune per cue after live playtests if it reads wrong.
+CUE_WAIT_NS = 10_000 * NS_PER_MS
+
+
+@dataclass(frozen=True)
+class Cue:
+    """A line nobody asked for that the guest is about to say (T033C): `kind` as the dialogue
+    contract's cue, the written `line` standing in, its `mood` (None: the AI's expression), and
+    since when it waits."""
+
+    kind: str
+    line: Localized
+    mood: str | None
+    since_ns: int
 
 
 class OutOfStock(InvalidTransition):
@@ -273,6 +292,8 @@ class Visit:
         self._after = 0  # the player's messages since the drink was finished (T022)
         self._unprompted = 0  # discard remarks said (T022)
         self._nudges = self._questions = 0  # said this visit (T033C)
+        self.ai_lines = False  # the AI writes the lines nobody asked for (T033C): the bar's
+        self.cue: Cue | None = None  # such a line waiting for the AI's words
         self.expression = "neutral"  # the mood of the guest's newest line
         self._spoke = (now_ns, 0)  # when the newest line was said, and its length (`face`)
         self.left_ns: int | None = None  # when the guest went (T033C: a wait's last moment)
@@ -492,7 +513,11 @@ class Visit:
     def say(self, text: str, now_ns: int, scripted: bool = True) -> int:
         """The player's message; returns its revision. The script's reply comes after
         REPLY_DELAY_NS of game time; with `scripted` False the AI service's comes through
-        `answer` instead (T025)."""
+        `answer` instead (T025). A reaction or discard remark still waiting for the AI is
+        said first, written; a question or nudge is no longer called for (T033C)."""
+        if self.cue and self.cue.kind in ("reaction", "discarded"):
+            self.cue_said(None, now_ns)
+        self.cue = None
         revision = self.encounter.send_player_turn()
         self.lines.append(Line("you", text))
         turn = self.open_turn
@@ -538,7 +563,7 @@ class Visit:
         said_ns, length = self._spoke
         if now_ns - said_ns < min(max(length * SPEAK_NS_PER_CHAR, SPEAK_NS[0]), SPEAK_NS[1]):
             return "speaking"
-        if typing or self.encounter.talk is Talk.REQUEST_PENDING:
+        if typing or self.encounter.talk is Talk.REQUEST_PENDING or self.cue:
             return "thoughtful"
         return "neutral"
 
@@ -551,6 +576,8 @@ class Visit:
             self.pour.update(now_ns)
         if self.blend_ns is not None:
             self._blend(now_ns)
+        if self.cue and (not self.ai_lines or now_ns - self.cue.since_ns >= CUE_WAIT_NS):
+            self.cue_said(None, now_ns)  # the AI off, or too slow: the written line (T033C)
         self._wait(now_ns, typing)
         if typing:
             self._active_ns = now_ns
@@ -604,18 +631,20 @@ class Visit:
             turn.busy_ns += dt
         if not typing and not (self.busy and self._busy_pauses):
             turn.silent_ns += dt
+        if self.cue:  # a line already on its way
+            return
         b = self.catalogue.balance
         if turn.reply and turn.silent_ns >= b.question_after_ms * NS_PER_MS:
             if question := self._question():
                 turn.ended_ns = now_ns
                 self._questions += 1
-                self._guest_says(question, now_ns)  # its own wait
+                self._unbidden("question", question, now_ns)  # its own wait
                 return
         if not turn.nudged and turn.silent_ns >= b.reply_grace_ms * NS_PER_MS:
             turn.nudged = True
             if self._nudges < b.max_nudges:
                 self._nudges += 1
-                self._guest_says(self.script.nudge, now_ns)
+                self._unbidden("nudge", self.script.nudge, now_ns)
 
     @property
     def _busy_pauses(self) -> bool:
@@ -650,7 +679,7 @@ class Visit:
         this way too. A drink not served is thrown out with its glass; a served one's glass
         stays on the counter, empty, until the bar is cleared (`clear_bar`)."""
         if not self.gone:
-            self.left_ns = self._now
+            self.left_ns, self.cue = self._now, None
             self._guest_says(self.script.farewell, wait=False)
             self.shake = self.stir = self.pour = self.target = None  # nobody waits
             self.muddle = self.blend_ns = None
@@ -1201,7 +1230,7 @@ class Visit:
         self.outcome, self.served_ns = self.evaluation.outcome, now_ns
         mood = {Outcome.PLEASED: "pleased", Outcome.UNFINISHED: "concerned"}  # (T033)
         reaction = getattr(self.script.reactions, self.outcome.value)
-        self._guest_says(reaction, now_ns, mood=mood.get(self.outcome, "disappointed"))
+        self._unbidden("reaction", reaction, now_ns, mood.get(self.outcome, "disappointed"))
         self._next_line = 0
         self.encounter.move(Phase.VISITING)
         return self.outcome
@@ -1412,4 +1441,29 @@ class Visit:
         have their own cap since T033C)."""
         if self._unprompted < self.catalogue.balance.max_unprompted:
             self._unprompted += 1
-            self._guest_says(line, now_ns)
+            self._unbidden("discarded", line, now_ns)
+
+    def _unbidden(
+        self, kind: str, line: Localized, now_ns: int | None = None, mood: str | None = None
+    ) -> None:
+        """A line nobody asked for (T033C): with `ai_lines`, held as `cue` for the bar to have
+        the AI write it; else the written `line` at once."""
+        now_ns = self._now if now_ns is None else now_ns
+        if self.ai_lines:
+            self.cue = Cue(kind, line, mood, now_ns)
+        else:
+            self._guest_says(line, now_ns, mood=mood)
+
+    def cue_said(self, reply: DialogueReply | None, now_ns: int) -> bool:
+        """The guest says the waiting `cue` (T033C): the AI's line, already validated, with its
+        expression unless the cue has its own mood, and the facts it tells; with None the
+        written line. False if none waits or the guest has gone."""
+        cue, self.cue = self.cue, None
+        if cue is None or self.gone:
+            return False
+        if reply is None:
+            self._guest_says(cue.line, now_ns, mood=cue.mood)
+        else:
+            mood = cue.mood or reply.expression_id
+            self._speak(reply.utterance, reply.new_revelations, now_ns, mood=mood)
+        return True

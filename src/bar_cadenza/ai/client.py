@@ -42,6 +42,7 @@ from bar_cadenza.ai.dialogue import (
     MAX_TURN,
     RECENT_TURNS,
     AIError,
+    Cue,
     DialogueReply,
     DialogueRequest,
     DialogueResponse,
@@ -111,12 +112,14 @@ def build_request(
     save_id: str,
     content_version: int = CONTENT_VERSION,
     memory: tuple[str, Sequence[MemoryItem]] = ("", ()),
+    cue: Cue = "reply",
 ) -> DialogueRequest:
     """The visit as the backend may see it, bounded: the last RECENT_TURNS lines, each cut to
     MAX_TURN characters; what has been told, in earlier visits too; the guest's `memory` of
     them (T028: the summary and the newest MAX_MEMORIES current items, told facts aside, since
-    those go as facts); the recipes that can be made; the drink. It reads the visit and
-    changes nothing. Scores and money are never in it."""
+    those go as facts); the recipes that can be made; the drink; with `cue`, the line the game
+    calls for (T033C). It reads the visit and changes nothing. Scores and money are never in
+    it."""
     summary, items = memory
     remembered = [
         Remembered(
@@ -167,6 +170,7 @@ def build_request(
         bartender_busy=visit.busy,
         can_ask=True,  # this game takes the guest's requests (T033B)
         asked=visit.order.adjustments,
+        cue=cue,
     )
 
 

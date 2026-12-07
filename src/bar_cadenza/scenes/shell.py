@@ -29,7 +29,7 @@ from bar_cadenza.ai.client import (
     save_code,
 )
 from bar_cadenza.ai.dialogue import AIError, DialogueRequest
-from bar_cadenza.ai.jobs import JobResult
+from bar_cadenza.ai.jobs import JobRequest, JobResult
 from bar_cadenza.app.audio import KINDS, STEPS
 from bar_cadenza.app.clock import NS_PER_S
 from bar_cadenza.app.paths import resource_root
@@ -900,9 +900,12 @@ class Bar:
             )
         )
         live = app.runner and self.visit
+        if self.visit:  # the AI writes their lines nobody asked for (T033C)
+            self.visit.ai_lines = app.runner is not None
         self.save_id = app.save_id() if live else None  # for AI requests
         self.memory = app.memory_of(cid) if live else ("", ())  # the guest's, for AI requests
         self.failed: tuple[DialogueRequest, int, str] | None = None  # a reply that failed (T026)
+        self._cue_job: tuple[object, JobRequest] | None = None  # the AI asked for a cue (T033C)
         if app.runner and self.visit:  # a reply to an earlier, abandoned visit never lands here
             app.runner.cancel_encounter(self.visit.encounter.encounter_id)
         self.field = TextField()
@@ -1736,6 +1739,47 @@ class Bar:
             return
         self.visit.answer(revision, now, None)
 
+    def _call_for(self, now: int) -> None:
+        """Have the AI write the line the guest is about to say (T033C: `Visit.cue`), once a
+        cue, in the background; a cue said or replaced drops its job. The runner full: the
+        written line."""
+        cue, runner, sent = self.visit.cue, self.app.runner, self._cue_job
+        if sent and sent[0] is not cue:
+            if runner:
+                runner.cancel(sent[1].request_id)
+            self._cue_job = None
+        if cue is None or self._cue_job or runner is None:
+            return
+        request = build_request(self.visit, now, self.save_id, memory=self.memory, cue=cue.kind)
+        encounter = self.visit.encounter
+        job = runner.submit(encounter.encounter_id, encounter.revision, "cue", request)
+        if job is None:
+            self.visit.cue_said(None, now)
+        else:
+            self._cue_job = (cue, job)
+
+    def _cued(self, result: JobResult, now: int) -> None:
+        """The AI's line for the cue it was asked for (T033C), if that cue still waits and the
+        line keeps to the contract; else the written line. A lasting failure turns live
+        dialogue off, as for a reply; only the error's code is logged."""
+        sent = self._cue_job
+        if sent is None or result.request.request_id != sent[1].request_id:
+            return  # its cue was said or replaced
+        self._cue_job, reply, why = None, None, result.error or ""
+        if result.ok:
+            try:
+                reply = accept(result.value, result.request.payload, self.app.catalogue)
+            except AIError as error:
+                why = error.code
+            else:
+                self.app.ai_state = "ready"
+        if reply is None:
+            log.warning("no AI line for the guest (%s)", why.split(":")[0])
+            if (lasting := reason(why)) in LASTING:
+                self.app.go_offline(f"ai.off.{lasting}")
+                self.notice = self.app.ai_notice
+        self.visit.cue_said(reply, now)
+
     def _choose(self, action: str) -> None:
         """Retry sends the failed request again (the backend gives back a reply it already
         made); or the script answers; or play offline, for the rest of the session."""
@@ -1754,10 +1798,15 @@ class Bar:
     def update(self) -> None:
         now = self.app.sim.sim_ns
         if self.here:  # the guest's wait: a draft in the field is an answer coming (T021)
+            self.visit.ai_lines = self.app.runner is not None  # their lines nobody asked for
             for result in self.app.runner.poll(self._revision) if self.app.runner else ():
-                self._answered(result, result.request.revision, now)  # the AI's (T025)
+                if result.request.kind == "cue":  # (T033C)
+                    self._cued(result, now)
+                else:
+                    self._answered(result, result.request.revision, now)  # the AI's (T025)
             seeing = "transcript" not in self.shrunk and not self.chat_scroll
             self.visit.update(now, bool(self.field.text or self.field.composition), seeing)
+            self._call_for(now)
         visit, app = self.visit, self.app
         if visit and visit.gone and visit.encounter.encounter_id not in app.session.visited:
             # goodbye said: the visit is a safe checkpoint, saved once

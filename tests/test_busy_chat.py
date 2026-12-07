@@ -16,7 +16,7 @@ from test_visit import E, S, click, new_visit, pour_in_game, send
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
 from bar_cadenza.domain.encounter import Talk
-from bar_cadenza.scenes.shell import CHAT_ROWS, TRANSCRIPT_RECT, WHISKEY_SOUR
+from bar_cadenza.scenes.shell import CHAT_ROWS, COGNAC, TRANSCRIPT_RECT
 from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
 from bar_cadenza.systems.visit import REPLY_DELAY_NS, Line
 
@@ -158,7 +158,7 @@ def test_unread_lines_wait_for_the_player_folded_or_scrolled_back(new_app):
     assert v.unread == 1 and v.encounter.talk is Talk.RESPONSE_AVAILABLE
     bar.draw(app.screen)  # a badge under the tab's arrow
     x, y = bar.transcript_rect().centerx, bar.arrow_rect("transcript").bottom + 20
-    assert app.screen.get_at((x - 9, y))[:3] == WHISKEY_SOUR
+    assert app.screen.get_at((x - 9, y))[:3] == COGNAC[:3]
     tap(app, bar.arrow_rect("transcript").center)  # unfolded: read
     assert v.unread == 0 and v.encounter.talk is Talk.AWAITING_PLAYER
 

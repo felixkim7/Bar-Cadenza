@@ -89,7 +89,21 @@ from bar_cadenza.ui.bar_view import (
 from bar_cadenza.ui.buttons import ButtonList
 from bar_cadenza.ui.fonts import load_font
 from bar_cadenza.ui.input_router import InputRouter
-from bar_cadenza.ui.palette import BALSAMICO, BURNT_COFFEE, CHAMPAGNE, HONEY_GARLIC, WHISKEY_SOUR
+from bar_cadenza.ui.palette import (
+    BALSAMICO,
+    BRASS,
+    BURNT_COFFEE,
+    CHAMPAGNE,
+    COGNAC,
+    DARK_BRASS,
+    GOLD,
+    HONEY_GARLIC,
+    IVORY,
+    PARCHMENT,
+    WALNUT,
+    WARM_GREY,
+    WHISKEY_SOUR,
+)
 from bar_cadenza.ui.recipe_book import BOOK, BookView, _fit, shake_part, shake_text
 from bar_cadenza.ui.shaker_swing import Swing
 from bar_cadenza.ui.text_input import TextField, draw_field, wrap_spans
@@ -142,13 +156,16 @@ PIECE = 0.7  # a dropped piece, × its garnish's size
 RIM_BAND = 0.3  # a garnish clicked on the glass's top band goes on the rim; lower, into it
 VESSEL_ART = {"jigger": JIGGER, "shaker": TIN, "mixing_glass": MIXING_GLASS, "blender": BLENDER}
 PAD = 14
+FRAME = 6  # the panels' walnut frame, as the recipe book's (D058)
+CHAT_ALPHA = 215  # the conversation's walnut page: the room shows through (D058)
+YOU = GOLD  # the player's lines on it; the guest's in ivory, as the book's list
 COLUMN_GAP = 8  # between a recipe card row's name and its right-aligned amount
 TRANSCRIPT_RECT = pygame.Rect(16, 44, 340, 548)
 RECIPE_RECT = pygame.Rect(1060, 44, 204, 332)  # 60% of its first width, at the right edge
 CARD_VIEW = RECIPE_RECT.inflate(-2 * PAD, -2 * PAD)  # its rows; a longer card scrolls (D030)
 SCROLL = 40  # px the recipe card scrolls per mouse-wheel notch
 CHAT_ROWS = 3  # rows the conversation scrolls back per notch (T021)
-FIELD_RECT = pygame.Rect(16, 604, 1248, 108)
+FIELD_RECT = pygame.Rect(CENTER_X - 514, 604, 1028, 108)  # centered (D058)
 STAGE = pygame.Rect(TRANSCRIPT_RECT.right, 0, RECIPE_RECT.left - TRANSCRIPT_RECT.right, 720)
 # The results screen (T030): the drink at the left, the conversation at the right, the bill
 # across under them (T031), the save's notice and the buttons in a row at the bottom.
@@ -166,6 +183,8 @@ def result_width(panel: pygame.Rect) -> int:
     return panel.w - 2 * RESULT_PAD - 36
 
 
+MENU = "menu"  # assets/manifest.json: the menus' painting
+MENU_DIM = (110, 110, 110)  # multiplies it by ~43%: its text reads over the lamps
 ROOM_DIM = (200, 200, 200)  # multiply the room by ~78% so the guest and tools read first
 # Shaking (T015, B016): picked up, the point the shaker was grabbed by stays under the pointer,
 # anywhere in SHAKE_AREA; set down, it goes back over the tin.
@@ -461,11 +480,14 @@ def _pressed(app: App, buttons: ButtonList, event) -> str | None:
 
 
 def _draw_frame(app: App, screen, title: str, subtitle: str = "", top: int = 90) -> None:
-    screen.fill(BALSAMICO)
-    text = app.title_font.render(title, True, CHAMPAGNE)
+    """The menus' screens: the user's painting of the bar outside (D058), dimmed so the
+    buttons read first, under the title."""
+    app.assets.draw(screen, MENU)
+    screen.fill(MENU_DIM, special_flags=pygame.BLEND_RGB_MULT)
+    text = app.title_font.render(title, True, IVORY)
     screen.blit(text, text.get_rect(midtop=(CENTER_X, top)))
     if subtitle:
-        text = app.font.render(subtitle, True, WHISKEY_SOUR)
+        text = app.font.render(subtitle, True, GOLD)
         screen.blit(text, text.get_rect(midtop=(CENTER_X, top + 70)))
 
 
@@ -509,7 +531,7 @@ def _locked_why(app: App, rid: str, level: int) -> str:
 
 def _draw_notice(app: App, screen, key: str | None, y: int = 560) -> None:
     if key:
-        text = app.small_font.render(app.t(key), True, CHAMPAGNE)
+        text = app.small_font.render(app.t(key), True, IVORY)
         screen.blit(text, text.get_rect(midtop=(CENTER_X, y)))
 
 
@@ -573,9 +595,7 @@ class MainMenu:
         self.buttons.draw(screen, self.app.font)
         if self.notice:
             for i, lang in enumerate(("ko", "en")):
-                text = self.app.small_font.render(
-                    self.app.strings[lang][self.notice], True, CHAMPAGNE
-                )
+                text = self.app.small_font.render(self.app.strings[lang][self.notice], True, IVORY)
                 screen.blit(text, text.get_rect(midtop=(CENTER_X, 600 + i * 32)))
 
 
@@ -660,12 +680,12 @@ class Settings:
         _draw_frame(app, screen, app.bilingual("menu.settings"))
         self.buttons.draw(screen, app.font)
         for kind, bar in self.bars().items():
-            pygame.draw.rect(screen, HONEY_GARLIC, bar, border_radius=3)
+            pygame.draw.rect(screen, DARK_BRASS, bar, border_radius=3)
             full = pygame.Rect(bar.topleft, (bar.w * getattr(app.audio.volumes, kind) // STEPS, 6))
-            pygame.draw.rect(screen, WHISKEY_SOUR, full, border_radius=3)
+            pygame.draw.rect(screen, GOLD, full, border_radius=3)
         if not app.audio.on:
             for i, lang in enumerate(("ko", "en")):
-                text = app.small_font.render(app.strings[lang]["volume.no_device"], True, CHAMPAGNE)
+                text = app.small_font.render(app.strings[lang]["volume.no_device"], True, IVORY)
                 screen.blit(text, text.get_rect(midtop=(CENTER_X, 600 + i * 32)))
 
 
@@ -801,11 +821,9 @@ class PreShift:
         app = self.app
         subtitle = app.t("shift.number", n=app.session.shift)
         _draw_frame(app, screen, app.t("preshift.title"), subtitle)
-        cash = app.small_font.render(
-            app.t("preshift.cash", cash=dollars(app.cash)), True, CHAMPAGNE
-        )
+        cash = app.small_font.render(app.t("preshift.cash", cash=dollars(app.cash)), True, IVORY)
         screen.blit(cash, cash.get_rect(midtop=(CENTER_X, 236)))
-        level = app.small_font.render(self.level_text(), True, WHISKEY_SOUR)
+        level = app.small_font.render(self.level_text(), True, GOLD)
         screen.blit(level, level.get_rect(midtop=(CENTER_X, 272)))
         self.buttons.draw(screen, app.font)
         _draw_notice(app, screen, self.notice)
@@ -813,7 +831,7 @@ class PreShift:
             rows = _wrapped(app.small_font, self.level_up_text(), 900)
             y = 600 - len(rows) * app.small_font.get_linesize()
             for row in rows:
-                text = app.small_font.render(row, True, WHISKEY_SOUR)
+                text = app.small_font.render(row, True, GOLD)
                 screen.blit(text, text.get_rect(midtop=(CENTER_X, y)))
                 y += app.small_font.get_linesize()
         if self.book_open:
@@ -1040,7 +1058,6 @@ class Bar:
         self._overflow: dict[str, tuple[int, int]] = {}  # vessel: (µl spilled, when it grew)
         self._world: pygame.Surface | None = None  # the zoomed view's 2× canvas
         self._ime_rect = None
-        self._backs: dict[tuple[int, int], pygame.Surface] = {}  # the conversation's, by size
         self.view = SCENE  # or WELL, the work station, or FRIDGE, open there (D030)
         self.down = 0.0  # 0..1 in game time: how far the view has tilted down to it
         self.open = 0.0  # 0..1: how far it has moved on from there into the fridge
@@ -2510,14 +2527,18 @@ class Bar:
         self._draw_status(screen, now)
 
         focused, field = router.text_focus and not self._searching(), self.field_rect()
-        pygame.draw.rect(screen, BURNT_COFFEE, field, border_radius=6)
-        border = WHISKEY_SOUR if focused else HONEY_GARLIC
-        pygame.draw.rect(screen, border, field, 4 if focused else 2, border_radius=6)
-        if not (self.field.text or self.field.composition):
-            hint = small.render(app.t("bar.chat_hint"), True, WHISKEY_SOUR)
-            screen.blit(hint, (field.x + 16, field.y + 12))
+        pygame.draw.rect(screen, WALNUT, field, border_radius=4)  # as the book's list (D058)
+        lit = focused or field.collidepoint(pygame.mouse.get_pos())
+        pygame.draw.rect(screen, GOLD if focused else BRASS, field, 2 if lit else 1, 4)
         typed = field.inflate(-ARROW - 12, 0).move(-(ARROW + 12) // 2, 0)  # clear of its arrow
-        typed_at = draw_field(screen, small, self.field, typed, CHAMPAGNE, caret=focused)
+        if not (self.field.text or self.field.composition):
+            line = small.get_linesize()
+            rows = _wrapped(small, app.t("bar.chat_hint"), typed.w - 24)  # draw_field's padding
+            for i, row in enumerate(rows[: max(1, (field.h - 24) // line)]):
+                screen.blit(
+                    small.render(row, True, WARM_GREY), (field.x + 16, field.y + 12 + i * line)
+                )
+        typed_at = draw_field(screen, small, self.field, typed, IVORY, caret=focused)
         caret = caret if self.book_open and self._searching() else typed_at
         self._draw_arrows(screen)
         if router.text_focus and caret != self._ime_rect:  # the IME's window at the caret
@@ -3686,31 +3707,27 @@ class Bar:
         newest, saying when a new line has come. Shrunk, a tab at the left edge, with the
         number of the guest's lines not yet read."""
         app, small, rect = self.app, self.app.small_font, self.transcript_rect()
-        if (back := self._backs.get(rect.size)) is None:  # translucent, made once per size
-            back = self._backs[rect.size] = pygame.Surface(rect.size, pygame.SRCALPHA)
-            pygame.draw.rect(back, (*BURNT_COFFEE, 225), ((0, 0), rect.size), border_radius=8)
-        screen.blit(back, rect)
-        pygame.draw.rect(screen, HONEY_GARLIC, rect, 2, border_radius=8)
+        screen.blit(_page(rect.size, CHAT_ALPHA, WALNUT[:3]), rect)
         name, lines = self.guest_name(), self.visit.lines if self.visit else []
         entries = [
-            (app.t("bar.you", text=line.text), WHISKEY_SOUR)
+            (app.t("bar.you", text=line.text), YOU)
             if line.speaker == "you"
-            else (app.t("bar.guest", name=name, text=line.text), CHAMPAGNE)
+            else (app.t("bar.guest", name=name, text=line.text), IVORY)
             for line in lines
         ]
         if self.failed:  # the player chooses below (T026)
-            entries.append((app.t(f"bar.ai_failed.{self.failed[2]}", name=name), WHISKEY_SOUR))
+            entries.append((app.t(f"bar.ai_failed.{self.failed[2]}", name=name), YOU))
         elif self.visit and self.visit.encounter.talk is Talk.REQUEST_PENDING:
-            entries.append((app.t("bar.ai_pending", name=name), CHAMPAGNE))
+            entries.append((app.t("bar.ai_pending", name=name), IVORY))
         unread = self.visit.unread if self.visit else 0
         if "transcript" in self.shrunk:
             if unread:  # a badge under its arrow
                 at = (rect.centerx, self.arrow_rect("transcript").bottom + 20)
-                pygame.draw.circle(screen, WHISKEY_SOUR, at, 12)
-                count = small.render(str(unread) if unread < 10 else "9+", True, BURNT_COFFEE)
+                pygame.draw.circle(screen, COGNAC, at, 12)
+                count = small.render(str(unread) if unread < 10 else "9+", True, IVORY)
                 screen.blit(count, count.get_rect(center=at))
             return
-        title = app.font.render(app.t("bar.transcript"), True, WHISKEY_SOUR)
+        title = app.font.render(app.t("bar.transcript"), True, BRASS)
         screen.blit(title, (rect.x + PAD, rect.y + PAD))
         width, line_h = rect.width - 2 * PAD, small.get_linesize()
         rows = [(row, color) for text, color in entries for row in _wrapped(small, text, width)]
@@ -3728,17 +3745,13 @@ class Bar:
             y -= line_h
         if self.chat_scroll:
             plate = self.latest_rect()
-            lit = plate.collidepoint(pygame.mouse.get_pos())
-            pygame.draw.rect(screen, BURNT_COFFEE, plate, border_radius=6)
-            pygame.draw.rect(screen, WHISKEY_SOUR if lit else HONEY_GARLIC, plate, 1, 6)
+            _plate(screen, plate)
             text = app.t("bar.new_lines" if unread else "bar.latest")
-            label = small.render(text, True, CHAMPAGNE if unread else WHISKEY_SOUR)
+            label = small.render(text, True, IVORY if unread else GOLD)
             screen.blit(label, label.get_rect(center=plate.center))
         for action, plate in self.choice_rects().items():  # after a failed reply (T026)
-            lit = plate.collidepoint(pygame.mouse.get_pos())
-            pygame.draw.rect(screen, BURNT_COFFEE, plate, border_radius=6)
-            pygame.draw.rect(screen, WHISKEY_SOUR if lit else HONEY_GARLIC, plate, 1, 6)
-            label = small.render(app.t(f"bar.ai.{action}"), True, CHAMPAGNE)
+            _plate(screen, plate)
+            label = small.render(app.t(f"bar.ai.{action}"), True, IVORY)
             screen.blit(label, label.get_rect(center=plate.center))
 
     def _recipe_layout(self) -> list[tuple[pygame.font.Font, tuple, str, str | None, tuple]]:
@@ -3760,8 +3773,7 @@ class Bar:
         (T018). A click on an ingredient picks its bottle. Shrunk, a tab at the right
         edge."""
         card = self.recipe_rect()
-        pygame.draw.rect(screen, CHAMPAGNE, card, border_radius=8)
-        pygame.draw.rect(screen, HONEY_GARLIC, card, 2, border_radius=8)
+        screen.blit(_page(card.size), card)
         if "recipe" in self.shrunk:
             return
         rows = self._recipe_layout()
@@ -3776,12 +3788,13 @@ class Bar:
         most = self.card_scroll + max(0, y + font.get_linesize() - CARD_VIEW.bottom)
         if most:  # it scrolls: rows pass under the arrow; a thin bar shows where it is
             arrow = self.arrow_rect("recipe")
-            pygame.draw.rect(screen, CHAMPAGNE, arrow.inflate(8, 8))
+            pygame.draw.rect(screen, PARCHMENT, arrow.inflate(8, 8).clip(_inside(card)))
             top = arrow.bottom + 8
             track = CARD_VIEW.bottom - top
             thumb = max(16, track * CARD_VIEW.h // (CARD_VIEW.h + most))
             y = top + (track - thumb) * self.card_scroll // most
-            pygame.draw.rect(screen, HONEY_GARLIC, (card.right - 7, y, 3, thumb), border_radius=2)
+            bar = (card.right - FRAME - 6, y, 3, thumb)
+            pygame.draw.rect(screen, BRASS, bar, border_radius=2)
         screen.set_clip(None)
 
 
@@ -3985,25 +3998,50 @@ def _level(points, fraction: float) -> float:
     return (top + bottom) / 2
 
 
+def _plate(screen, rect: pygame.Rect) -> None:
+    """A walnut button on a brass line, lit gold under the pointer (the recipe book's, D058)."""
+    lit = rect.collidepoint(pygame.mouse.get_pos())
+    pygame.draw.rect(screen, WALNUT, rect, border_radius=4)
+    pygame.draw.rect(screen, GOLD if lit else BRASS, rect, 2 if lit else 1, border_radius=4)
+
+
+def _inside(rect: pygame.Rect) -> pygame.Rect:
+    """A panel's page, inside its frame."""
+    return rect.inflate(-2 * FRAME, -2 * FRAME)
+
+
+@lru_cache(maxsize=16)
+def _page(size: tuple[int, int], alpha: int = 255, fill=PARCHMENT[:3]) -> pygame.Surface:
+    """A panel drawn as the recipe book (D058): a walnut frame with a brass line round a
+    page of `fill` (an RGB tuple, parchment by default), `alpha` see-through, made once per
+    size."""
+    out = pygame.Surface(size, pygame.SRCALPHA)
+    rect = out.get_rect()
+    pygame.draw.rect(out, WALNUT, rect, border_radius=8)
+    pygame.draw.rect(out, BRASS, rect.inflate(-6, -6), 1, border_radius=6)
+    page = _inside(rect)
+    pygame.draw.rect(out, (*fill, alpha), page)  # replaces the frame's walnut: see-through
+    pygame.draw.rect(out, BRASS, page, 1)
+    return out
+
+
 def _arrow(screen, rect: pygame.Rect, way: str) -> None:
     """A small arrow button pointing `way` (up, down, left or right; code-drawn UI), lit
     under the pointer."""
-    lit = rect.collidepoint(pygame.mouse.get_pos())
-    pygame.draw.rect(screen, BURNT_COFFEE, rect, border_radius=4)
-    pygame.draw.rect(screen, WHISKEY_SOUR if lit else HONEY_GARLIC, rect, 1, border_radius=4)
+    _plate(screen, rect)
     c, size = pygame.Vector2(rect.center), min(rect.size) * 0.25
     tip = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[way]
     ahead, side = pygame.Vector2(tip) * size, pygame.Vector2(tip).rotate(90) * size * 1.3
-    pygame.draw.polygon(screen, CHAMPAGNE, [c + ahead, c - ahead + side, c - ahead - side])
+    pygame.draw.polygon(screen, IVORY, [c + ahead, c - ahead + side, c - ahead - side])
 
 
 def _tag(screen, font, text: str, midbottom: tuple[int, int], within=STAGE) -> None:
-    """A small label on a dark plate, kept between the panels (`within`), clear of the
+    """A small label on a walnut plate, kept between the panels (`within`), clear of the
     buttons."""
-    label = font.render(text, True, CHAMPAGNE)
+    label = font.render(text, True, IVORY)
     box = label.get_rect(midbottom=midbottom).inflate(16, 8).clamp(within)
-    pygame.draw.rect(screen, BURNT_COFFEE, box, border_radius=6)
-    pygame.draw.rect(screen, HONEY_GARLIC, box, 1, border_radius=6)
+    pygame.draw.rect(screen, WALNUT, box, border_radius=4)
+    pygame.draw.rect(screen, BRASS, box, 1, border_radius=4)
     screen.blit(label, label.get_rect(center=box.center))
 
 

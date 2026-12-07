@@ -22,24 +22,25 @@ from bar_cadenza.systems.economy import name as item_name
 from bar_cadenza.systems.progression import shake_style
 from bar_cadenza.systems.recipe_book import GROUPS, RecipeBook
 from bar_cadenza.ui.fonts import load_font
+from bar_cadenza.ui.palette import (  # the book's palette (D032), the interface's since D058
+    BRASS,
+    COGNAC,
+    DARK_BRASS,
+    DARK_PARCHMENT,
+    GOLD,
+    INK,
+    IVORY,
+    LIGHT_WALNUT,
+    MUTED,
+    OLIVE,
+    PARCHMENT,
+    WALNUT,
+    WARM_GREY,
+    WHITE,
+)
 from bar_cadenza.ui.text_input import TextField, draw_field, wrap_spans
 
 C = pygame.Color
-# The recipe book's palette (the user's, 2026-12-02, D032).
-WALNUT = C("#39251F")  # the frame, the recipe list
-PARCHMENT = C("#E9D7B9")  # the page; menus' section headers
-COGNAC = C("#A86635")  # the chosen recipe, an open dropdown, a checked box, Pin to card
-LIGHT_WALNUT = C("#604334")  # a recipe under the pointer; Clear
-BRASS = C("#BD9556")  # borders and ornaments
-INK = C("#30231C")  # text
-MUTED = C("#816D59")  # secondary text
-IVORY = C("#F5E8D1")  # text on dark; dropdowns, their menus, the search box
-DARK_PARCHMENT = C("#DBC3A0")  # ingredient rows' shading, an option under the pointer
-OLIVE = C("#62694C")  # makeable
-WARM_GREY = C("#A99B8A")  # locked recipes
-GOLD = C("#D8B477")  # the pinned recipe
-DARK_BRASS = C("#967047")  # checkbox borders
-WHITE = C("#FFFFFF")  # checkmarks
 TAGS = {  # flavor: (background, text); others in dark parchment and ink
     "sweet": (C("#E4C38C"), C("#79501F")),
     "sour": (C("#DDD9A2"), C("#5C5B27")),

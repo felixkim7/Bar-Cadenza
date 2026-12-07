@@ -16,7 +16,9 @@ backend. No pygame, no provider SDK, no network.
 - `cue` (T033C, D057): what the guest's line is for: a reply to the bartender (the default,
   all an older game asks), or a line nobody asked for that the game calls for: a question of
   the guest's own in a lull, a nudge, the reaction to the served drink, a remark on a drink
-  thrown out. The reply is the same; such a line is only talk (no order, no request).
+  thrown out; since T033C's round 5 a returning guest's greeting, which orders (a drink
+  offered, by `order_proposal`, or none: a recommendation), and a farewell. The reply is the
+  same; any other such line is only talk (no order, no request).
 - `DialogueResponse` / `ErrorResponse`: the answer on the wire.
 """
 
@@ -52,7 +54,9 @@ MAX_REVELATIONS = 2  # facts one reply may tell
 MAX_OPTIONS = 80  # requests offered to the model about one drink (T033B)
 HANGUL = re.compile(r"[가-힣ㄱ-ㆎ]")  # syllables and compatibility letters
 Hex32 = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]  # uuid4().hex: request and save IDs
-Cue = Literal["reply", "question", "nudge", "reaction", "discarded"]  # what a line is for (T033C)
+Cue = Literal[
+    "reply", "question", "nudge", "reaction", "discarded", "greeting", "farewell"
+]  # T033C
 
 
 class ErrorCode(StrEnum):
@@ -129,6 +133,7 @@ class DialogueRequest(Record):
     can_ask: bool = False
     asked: tuple[Adjustment, ...] = Field(default=(), max_length=MAX_ASKED)
     cue: Cue = "reply"  # T033C: a line the game calls for; an older game sends none
+    last_recipe_id: ID | None = None  # a greeting's: the drink the guest had last visit (T033C)
 
 
 # --- the backend to the model ---
@@ -199,6 +204,7 @@ class DialogueContext(Record):
     ask_options: tuple[AskOption, ...] = Field(default=(), max_length=MAX_OPTIONS)
     asked: tuple[Adjustment, ...] = ()
     cue: Cue = "reply"  # T033C: what this line is for
+    last_drink: str | None = None  # a greeting's: the drink they had last visit, by name
 
 
 # --- what may come back ---

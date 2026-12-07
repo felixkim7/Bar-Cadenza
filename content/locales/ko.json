@@ -108,6 +108,7 @@
   "starter.not_playable": "현재는 개발 시작용 구조이며 플레이 가능한 게임이 아닙니다.",
   "bar.already_served": "{name} 씨에게 음료를 냈습니다.",
   "bar.no_guest": "오늘 밤 손님은 모두 다녀갔습니다. 준비되면 마감하세요.",
+  "bar.arriving": "손님이 곧 들어와요.",
   "bar.guest_left": "{name} 씨가 떠났습니다. 곧 다음 손님이 옵니다.",
   "bar.clear": "바 정리",
   "bar.cleared": "바를 정리했습니다.",

@@ -89,8 +89,10 @@ def test_the_guest_leaves_on_the_ais_cue_only_once_the_drink_is_finished(catalog
     assert v.answer(v.say("Another?", served + S, scripted=False), served + 2 * S, bye)
     assert not v.gone and v.lines[-1].text == "Well, I should go."  # still drinking (B021)
     finished = served + v.script.drink_ms * MS
+    bye = reply("Good night, and thanks.", intent="finish_visit")
     assert v.answer(v.say("Take care.", finished, scripted=False), finished + S, bye)
-    assert v.gone and v.lines[-1].text == v.script.farewell.en  # the farewell stays scripted
+    assert v.gone and v.lines[-1].text == "Good night, and thanks."  # the goodbye (T033C)
+    assert v.script.farewell.en not in [line.text for line in v.lines]
 
 
 # --- the bar ---

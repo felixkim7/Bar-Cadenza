@@ -108,6 +108,7 @@
   "starter.not_playable": "This is a development scaffold, not a playable game.",
   "bar.already_served": "{name} has been served.",
   "bar.no_guest": "Tonight's guests have all been. Close when you're ready.",
+  "bar.arriving": "A guest is on the way in.",
   "bar.guest_left": "{name} has left. The next guest will be in shortly.",
   "bar.clear": "Clear the bar",
   "bar.cleared": "The bar is cleared.",

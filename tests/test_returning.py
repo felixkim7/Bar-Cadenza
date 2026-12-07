@@ -127,6 +127,7 @@ def test_after_a_reload_a_return_whose_reply_fails_keeps_to_the_saved_story(new_
     try:
         app.go(Bar(app))
         bar = app.scene
+        wait_for(app, lambda: bar.visit.arrived)  # her greeting failed: the written one (T033C)
         script = CATALOGUE.visits["margot_hale_return"]
         assert bar.visit.script == script and bar.visit.lines[0].text == script.greeting.pleased.en
         assert (

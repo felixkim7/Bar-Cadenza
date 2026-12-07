@@ -28,7 +28,7 @@ from bar_cadenza.ai.client import (
     reason,
     save_code,
 )
-from bar_cadenza.ai.dialogue import AIError, DialogueRequest
+from bar_cadenza.ai.dialogue import AIError, DialogueReply, DialogueRequest
 from bar_cadenza.ai.jobs import JobRequest, JobResult
 from bar_cadenza.app.audio import KINDS, STEPS
 from bar_cadenza.app.clock import NS_PER_S
@@ -100,6 +100,8 @@ if TYPE_CHECKING:
     from bar_cadenza.systems.results import Result
 
 log = logging.getLogger(__name__)
+# How long a returning guest waits outside for the AI's greeting before the written one (T033C).
+GREETING_WAIT_NS = 8 * 1_000 * NS_PER_MS
 CENTER_X = 640
 PAUSE_EVENTS = {pygame.WINDOWFOCUSLOST, pygame.WINDOWMINIMIZED}  # D022: unseen → paused
 
@@ -871,9 +873,17 @@ class Bar:
     The guest journal (T023, ui/journal.py) is the book's Guests tab, or Ctrl+J: typing stays
     in the chat field, and the facts the guest at the bar reveals show as they are said."""
 
-    def __init__(self, app: App, opened_ns: int | None = None, tab: str | None = None) -> None:
+    def __init__(
+        self,
+        app: App,
+        opened_ns: int | None = None,
+        tab: str | None = None,
+        not_before: int | None = None,
+    ) -> None:
         """The night's next guest comes in (T033): the bar opened at `opened_ns` (its clock
-        goes on), the recipe book still open at its `tab`."""
+        goes on), the recipe book still open at its `tab`; not before `not_before` (game time).
+        With live or mock dialogue a returning guest's greeting is asked of the AI at once and
+        they come in once it is here, or with the written one after GREETING_WAIT_NS (T033C)."""
         self.app = app
         t, session = app.t, app.session
         self._last_ns = app.sim.sim_ns
@@ -897,6 +907,7 @@ class Bar:
                 app.stock,  # what the visit uses is taken off once it is saved (T031)
                 app.progress,  # what the level has opened (T032)
                 app.stage(cid)[0].stage_id,  # how well the guest knows the bartender (T032)
+                arriving=True,  # they come in below, or once their greeting is here (T033C)
             )
         )
         live = app.runner and self.visit
@@ -908,6 +919,19 @@ class Bar:
         self._cue_job: tuple[object, JobRequest] | None = None  # the AI asked for a cue (T033C)
         if app.runner and self.visit:  # a reply to an earlier, abandoned visit never lands here
             app.runner.cancel_encounter(self.visit.encounter.encounter_id)
+        now = app.sim.sim_ns
+        self.arrive_ns = now if not_before is None else not_before  # the guest, at the earliest
+        self.greeted_by = now + GREETING_WAIT_NS  # or with the written greeting (T033C)
+        self._greeting_job: JobRequest | None = None
+        self._greeting: DialogueReply | None = None  # the AI's, once checked
+        if live and script.greeting:  # a return: the greeting chooses their order (T033C)
+            request = build_request(
+                self.visit, now, self.save_id, memory=self.memory, cue="greeting"
+            )
+            eid = self.visit.encounter.encounter_id
+            self._greeting_job = app.runner.submit(eid, 0, "greeting", request)
+        if self.visit and self._greeting_job is None and self.arrive_ns <= now:
+            self.visit.arrive(None, now)
         self.field = TextField()
         placed = app.assets.placed(SCENE)
         self.homes = {a.asset_id: r for a, r in placed}
@@ -960,6 +984,8 @@ class Bar:
         self.book = BookView(app, book, self._live)
         self.book_open = False
         self.notice: str | None = app.ai_notice if self.visit else "bar.no_guest"
+        if self.visit and not self.visit.arrived:
+            self.notice = "bar.arriving"
         self.save_notice: str | None = None
         self.spilled_ul = 0  # the last pour's overflow, for its notice
         self.out_of: str | None = None  # the last item found out of stock (T031, D048)
@@ -1040,8 +1066,8 @@ class Bar:
 
     @property
     def here(self) -> bool:
-        """The guest is at the bar."""
-        return self.visit is not None and not self.visit.gone
+        """The guest is at the bar: come in (T033C) and not gone."""
+        return self.visit is not None and self.visit.arrived and not self.visit.gone
 
     @property
     def encounter(self) -> Encounter | None:
@@ -1627,6 +1653,8 @@ class Bar:
         """Why the drink controls do nothing now, if they don't."""
         if self.visit is None:
             return "bar.no_guest"
+        if not self.visit.arrived:
+            return "bar.arriving"
         if self.visit.gone:
             return self._gone_notice()
         return "bar.already_served" if self.visit.served else None
@@ -1703,8 +1731,9 @@ class Bar:
 
     def _revision(self, encounter_id: str) -> int | None:
         """The live revision of the guest at the bar, for the runner's stale check."""
-        here = self.here and encounter_id == self.visit.encounter.encounter_id
-        return self.visit.encounter.revision if here else None
+        v = self.visit  # the guest at the bar, or coming in (T033C)
+        here = v is not None and not v.gone and encounter_id == v.encounter.encounter_id
+        return v.encounter.revision if here else None
 
     def _answered(self, result: JobResult, revision: int, now: int) -> None:
         """Apply the AI's reply if it answers this message and keeps to the contract, else
@@ -1765,7 +1794,13 @@ class Bar:
         sent = self._cue_job
         if sent is None or result.request.request_id != sent[1].request_id:
             return  # its cue was said or replaced
-        self._cue_job, reply, why = None, None, result.error or ""
+        self._cue_job = None
+        self.visit.cue_said(self._line(result), now)
+
+    def _line(self, result: JobResult) -> DialogueReply | None:
+        """The AI's line in `result` if it keeps to the contract, else None (T033C). A lasting
+        failure turns live dialogue off, as for a reply; only the error's code is logged."""
+        why = result.error or ""
         if result.ok:
             try:
                 reply = accept(result.value, result.request.payload, self.app.catalogue)
@@ -1773,12 +1808,27 @@ class Bar:
                 why = error.code
             else:
                 self.app.ai_state = "ready"
-        if reply is None:
-            log.warning("no AI line for the guest (%s)", why.split(":")[0])
-            if (lasting := reason(why)) in LASTING:
-                self.app.go_offline(f"ai.off.{lasting}")
-                self.notice = self.app.ai_notice
-        self.visit.cue_said(reply, now)
+                return reply
+        log.warning("no AI line for the guest (%s)", why.split(":")[0])
+        if (lasting := reason(why)) in LASTING:
+            self.app.go_offline(f"ai.off.{lasting}")
+            self.notice = self.app.ai_notice
+        return None
+
+    def _arriving(self, now: int) -> None:
+        """The guest coming in (T033C): their greeting from the AI, checked; they come in once
+        it is here and `arrive_ns` has come, or at `greeted_by` with the written one."""
+        job = self._greeting_job
+        for result in self.app.runner.poll(self._revision) if self.app.runner else ():
+            if job and result.request.request_id == job.request_id:
+                self._greeting, self._greeting_job = self._line(result), None
+        if self._greeting_job and (self.app.runner is None or now >= self.greeted_by):
+            if self.app.runner:
+                self.app.runner.cancel(self._greeting_job.request_id)
+            self._greeting_job = None  # too slow, or live dialogue off: the written one
+        if self._greeting_job is None and now >= self.arrive_ns:
+            self.visit.arrive(self._greeting, now)
+            self.notice = self.app.ai_notice
 
     def _choose(self, action: str) -> None:
         """Retry sends the failed request again (the backend gives back a reply it already
@@ -1797,6 +1847,8 @@ class Bar:
 
     def update(self) -> None:
         now = self.app.sim.sim_ns
+        if self.visit and not self.visit.arrived:
+            self._arriving(now)
         if self.here:  # the guest's wait: a draft in the field is an answer coming (T021)
             self.visit.ai_lines = self.app.runner is not None  # their lines nobody asked for
             for result in self.app.runner.poll(self._revision) if self.app.runner else ():
@@ -1816,6 +1868,10 @@ class Bar:
         if self.coming and self.next_ns is None and self.bar_tidy():  # (T033)
             self.next_ns = now + app.catalogue.balance.next_guest_ms * NS_PER_MS
             self.notice = "bar.guest_left"  # the next guest comes in once the bar is clear
+            if app.runner:  # their greeting asked for now, so it is likely here when they are
+                tab = self.book.tab if self.book_open else None
+                self.app.go(Bar(self.app, self.opened_ns, tab, not_before=self.next_ns))
+                return
         if self.next_ns is not None and now >= self.next_ns:  # the night's next guest (T033)
             tab = self.book.tab if self.book_open else None
             self.app.go(Bar(self.app, self.opened_ns, tab))

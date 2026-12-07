@@ -53,7 +53,11 @@ line. With `ai_lines` on (T033C, D057), the lines nobody asked for, a question, 
 the reaction to the drink and a discard remark, wait as `cue` for the bar to have the AI
 write them (`cue_said`); the written line stands in if the AI fails or takes CUE_WAIT_NS,
 or is said at once (a reaction or discard remark) when the player speaks first. The greeting
-and the farewell stay scripted (until T033C's round 5).
+and the farewell come from the AI too (T033C round 5): a returning guest arrives once the
+bar has their greeting (`arrive`), which orders a drink offered or asks for a
+recommendation; at a pause or after the last exchanges the farewell waits for the AI
+(`_go`), and a reply that proposes leaving is the goodbye itself. Closing the bar keeps the
+written farewell.
 
 Returning guests (T028): a guest met before plays their next script (`script_for`),
 greets by how the last visit went and, if its drink pleased them, orders it again by name.
@@ -246,35 +250,33 @@ class Visit:
         stock: Mapping[str, int] | None = None,
         progress: Progress | None = None,
         stage: str | None = None,
+        arriving: bool = False,
     ) -> None:
         """`earlier`: this guest's finished visits in the save, oldest first (T028); `stock`:
         the bar's at the start (µl, or garnish pieces, per ingredient; T031), None for no
         limits; `progress`: what is open at the player's level (T032), None for everything.
         A named order the level has not opened yet is asked as a recommendation. `stage`: the
-        player's relationship stage with the guest (T032), told to the live dialogue."""
+        player's relationship stage with the guest (T032), told to the live dialogue. With
+        `arriving` the guest has not come in yet: they do once the bar calls `arrive`, with
+        the AI's greeting or the written one (T033C)."""
         self.catalogue, self.script, self.shift, self.language = catalogue, script, shift, language
         self.stock = None if stock is None else dict(stock)
         self.guest = catalogue.characters[script.character_id]
         self.encounter = Encounter(encounter_id(shift, self.guest.character_id))
         self.set_progress(progress)
-        eid = self.encounter.encounter_id
         last = earlier[-1] if earlier else None
+        self.last_recipe_id = last.recipe_id if last else None  # for an AI greeting (T033C)
         pleased = last is not None and last.outcome is Outcome.PLEASED
         again = last.recipe_id if pleased and last.recipe_id in self.available else None
         recipe_id = again if script.greeting and again else script.recipe_id
         if recipe_id in catalogue.recipes and recipe_id not in self.available:
             recipe_id = None
-        self.order = Order(
-            order_id=f"{eid}-o1",
-            encounter_id=eid,
-            kind="recommendation" if recipe_id is None else "named",
-            recipe_id=recipe_id,
-            revealed=script.revealed,
-            adjustments=script.adjustments if recipe_id == script.recipe_id else (),
-        )
-        # what the guest asks as they talk is for the drink their script names (T033B)
-        self._asks = self.order.kind == "named" and recipe_id == script.recipe_id
-        self.order.check(catalogue, self.available)
+        self._order(recipe_id, script.adjustments if recipe_id == script.recipe_id else ())
+        # a return greets by how the last visit went (T028)
+        greeting = script.greeting
+        written = (greeting.pleased if pleased else greeting.otherwise) if greeting else None
+        self._greeting = written or self.guest.opening
+        self.arrived = False  # the guest has come in and ordered (T033C)
         # the recipe on the card: pinned by the player only, never on its own (D056, D057)
         self.recipe_id: str | None = None
         self.lines: list[Line] = []
@@ -323,10 +325,43 @@ class Visit:
         self.pour: Pour | Strain | None = None
         self._in_glass: dict[str, int] = {}  # what the served glass held (T031)
         self._clear_counter()
-        # The guest arrives, sits down and orders: a return greets by how the last visit went.
-        greeting = script.greeting
-        opening = (greeting.pleased if pleased else greeting.otherwise) if greeting else None
-        self._guest_says(opening or self.guest.opening)
+        if not arriving:
+            self.arrive(None, now_ns)
+
+    def _order(self, recipe_id: str | None, adjustments: tuple[Adjustment, ...] = ()) -> None:
+        """The guest's order: `recipe_id` named, or None for a recommendation."""
+        eid = self.encounter.encounter_id
+        self.order = Order(
+            order_id=f"{eid}-o1",
+            encounter_id=eid,
+            kind="recommendation" if recipe_id is None else "named",
+            recipe_id=recipe_id,
+            revealed=self.script.revealed,
+            adjustments=adjustments,
+        )
+        # what the guest asks as they talk is for the drink their script names (T033B)
+        self._asks = self.order.kind == "named" and recipe_id == self.script.recipe_id
+        self.order.check(self.catalogue, self.available)
+
+    def arrive(self, greeting: DialogueReply | None, now_ns: int) -> None:
+        """The guest comes in, sits down and orders. With the AI's `greeting` (T033C, already
+        checked: a drink it names is one offered) its line, and its order: that drink, or a
+        recommendation when it names none; the script's lines still ask only about the
+        script's drink. Else the written greeting and the order the script and the last visit
+        decide. Once only."""
+        if self.arrived:
+            return
+        self.arrived, self._now, self._active_ns = True, now_ns, now_ns
+        if greeting is None:
+            self._guest_says(self._greeting, now_ns)
+        else:
+            proposal = greeting.order_proposal
+            named = (
+                proposal.recipe_id if proposal and proposal.recipe_id in self.available else None
+            )
+            self._order(named)
+            mood = greeting.expression_id
+            self._speak(greeting.utterance, greeting.new_revelations, now_ns, mood=mood)
         self.encounter.read_reply()  # the guest's line is on screen; the player's turn
         self.encounter.move(Phase.ORDERING)
 
@@ -542,8 +577,12 @@ class Visit:
         waits = len(self.encounter.turns)
         if reply is None:
             self._reply(now_ns)
-        elif self.finished(now_ns) and (enough or reply.intent == "finish_visit"):
-            self.leave()
+        elif self.finished(now_ns) and reply.intent == "finish_visit":  # its line the goodbye
+            mood = reply.expression_id
+            self._speak(reply.utterance, reply.new_revelations, now_ns, wait=False, mood=mood)
+            self.leave(said=True)
+        elif self.finished(now_ns) and enough:
+            self._go(now_ns)
         else:
             if reply.order_proposal:
                 self._settle_on(reply.order_proposal.recipe_id)
@@ -587,8 +626,8 @@ class Visit:
             self.answer(due[1], now_ns)  # stale if the guest has left
         if seeing:
             self._see(now_ns)
-        if self._paused(now_ns):
-            self.leave()
+        if self._paused(now_ns) and self.cue is None:
+            self._go(now_ns)
 
     def _reply(self, now_ns: int) -> None:
         """The guest's answer: the script's next line for the stage; once those run out, the
@@ -674,13 +713,24 @@ class Visit:
         if self.encounter.talk is Talk.RESPONSE_AVAILABLE:
             self.encounter.read_reply()
 
-    def leave(self) -> VisitRecord:
+    def _go(self, now_ns: int) -> None:
+        """The game ends the visit (T022): at a pause, or after the last exchanges. With
+        `ai_lines` the guest's farewell waits for the AI's words (T033C), and they go once it is
+        said; else the written farewell at once."""
+        if self.ai_lines:
+            self.cue = Cue("farewell", self.script.farewell, None, now_ns)
+        else:
+            self.leave()
+
+    def leave(self, said: bool = False) -> VisitRecord:
         """The guest says goodbye and goes; the visit is over (T022). Closing the bar ends it
-        this way too. A drink not served is thrown out with its glass; a served one's glass
-        stays on the counter, empty, until the bar is cleared (`clear_bar`)."""
+        this way too, with the written farewell. `said`: the goodbye was just said (the AI's,
+        T033C). A drink not served is thrown out with its glass; a served one's glass stays on
+        the counter, empty, until the bar is cleared (`clear_bar`)."""
         if not self.gone:
             self.left_ns, self.cue = self._now, None
-            self._guest_says(self.script.farewell, wait=False)
+            if not said:
+                self._guest_says(self.script.farewell, wait=False)
             self.shake = self.stir = self.pour = self.target = None  # nobody waits
             self.muddle = self.blend_ns = None
             self.put_down()
@@ -1277,6 +1327,8 @@ class Visit:
         self.shaker_top = ShakerTop()  # open: the strainer and cap beside the tin
 
     def _check_open(self) -> None:
+        if not self.arrived:
+            raise InvalidTransition("the guest has not come in yet")  # (T033C)
         if self.served or self.gone:
             raise InvalidTransition("this visit's drink is already served")
 
@@ -1461,7 +1513,14 @@ class Visit:
         cue, self.cue = self.cue, None
         if cue is None or self.gone:
             return False
-        if reply is None:
+        if cue.kind == "farewell":  # said, the guest goes
+            if reply is None:
+                self.leave()
+            else:
+                mood = reply.expression_id
+                self._speak(reply.utterance, reply.new_revelations, now_ns, wait=False, mood=mood)
+                self.leave(said=True)
+        elif reply is None:
             self._guest_says(cue.line, now_ns, mood=cue.mood)
         else:
             mood = cue.mood or reply.expression_id

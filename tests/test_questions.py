@@ -11,7 +11,7 @@ from test_visit import click, offline, pour, send  # noqa: F401 (offline: a fixt
 
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
-from bar_cadenza.domain.encounter import Outcome, VisitRecord
+from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
 from bar_cadenza.systems import progression
 from bar_cadenza.systems.progression import Progress, Unlocks
 from bar_cadenza.systems.shaking import CAP_NS, STRAINER_NS
@@ -25,11 +25,18 @@ def catalogue():
     return load_catalogue(resource_root())
 
 
-def new(catalogue, guest="margot_hale", level=3, stage="stranger", script=None, before=0):
-    """The guest's visit at the player's `level` and `stage`, after `before` earlier ones;
-    their greeting said at 0."""
+def new(catalogue, guest="margot_hale", level=3, stage="stranger", script=None, before=0, heard=()):
+    """The guest's visit at the player's `level` and `stage`, after `before` earlier ones (the
+    first of them with the guest's lines `heard`); their greeting said at 0."""
     earlier = [
-        VisitRecord(f"shift{n}-{guest}", n, guest, None, Outcome.PLEASED, ())
+        VisitRecord(
+            f"shift{n}-{guest}",
+            n,
+            guest,
+            None,
+            Outcome.PLEASED,
+            tuple(Line("guest", text) for text in heard) if n == 1 else (),
+        )  # fmt: skip
         for n in range(1, before + 1)
     ]
     script = catalogue.visits[script or f"{guest}_first_visit"]
@@ -95,7 +102,7 @@ def test_busy_hands_hold_them_off_at_beginner_levels_only(catalogue):
     assert said(v)[-1] == v.script.nudge.en
 
 
-def test_a_reserved_guest_asks_less_and_a_return_asks_by_the_stage_further_on(catalogue):
+def test_a_reserved_guest_asks_less_and_a_guest_never_asks_the_same_twice(catalogue):
     theo = new(catalogue, "theo_park")
     t = exchange(theo, 0)
     theo.update(t + 15 * S)
@@ -103,13 +110,30 @@ def test_a_reserved_guest_asks_less_and_a_return_asks_by_the_stage_further_on(ca
     theo.update(t + 15 * S)  # his curiosity is 1
     assert said(theo)[2:] == asked(catalogue, "theo_park", "stranger", 0) + [said(theo)[3]]
     assert said(theo)[-1] not in [q.en for q in theo.guest.questions["stranger"]]
-    margot = new(catalogue, stage="regular", script="margot_hale_regular", before=2)
+    first = asked(catalogue, "margot_hale", "regular", 0)  # asked on an earlier visit
+    margot = new(catalogue, stage="regular", script="margot_hale_regular", before=2, heard=first)
+    assert margot.asked_before == tuple(first)
     t = exchange(margot, 0)
     margot.update(t + 15 * S)
     t = exchange(margot, t + 16 * S)
-    margot.update(t + 15 * S)  # her third visit: from the second on (2 a visit, 3 in all)
+    margot.update(t + 15 * S)  # only those she has not asked (the user's request 2026-12-07)
     questions = [line for line in said(margot) if line.endswith("?")]
     assert questions[-2:] == asked(catalogue, "margot_hale", "regular", 1, 2)
+
+    all_asked = asked(catalogue, "margot_hale", "stranger", 0, 1, 2)
+    done = new(catalogue, before=1, heard=all_asked)  # every written one asked before
+    t = exchange(done, 0)
+    done.update(t + 15 * S)
+    assert done.open_turn.reply and len(said(done)) == 2  # offline: no question, no repeat
+    done.update(t + 30 * S)
+    assert said(done)[-1] == done.guest.variants["nudge"][0].en  # unanswered: a nudge (visit 2)
+
+    online = new(catalogue, before=1, heard=all_asked)
+    online.ai_lines = True  # the AI writes a new one; nothing written stands in
+    t = exchange(online, 0)
+    online.update(t + 15 * S)
+    assert online.cue.kind == "question" and online.cue.line is None
+    assert not online.cue_said(None, t + 16 * S) and len(said(online)) == 2  # it failed: silence
 
 
 def test_a_question_ends_the_reply_s_wait_so_silence_counts_each_on_its_own(catalogue):

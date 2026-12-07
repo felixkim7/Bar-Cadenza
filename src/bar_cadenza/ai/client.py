@@ -36,6 +36,7 @@ import uuid
 from collections.abc import Callable, Collection, Mapping, Sequence
 
 from bar_cadenza.ai.dialogue import (
+    MAX_ASKED_BEFORE,
     MAX_MEMORIES,
     MAX_MEMORY,
     MAX_SUMMARY,
@@ -174,6 +175,7 @@ def build_request(
         asked=() if greeting else visit.order.adjustments,
         cue=cue,
         last_recipe_id=visit.last_recipe_id if greeting else None,
+        asked_before=tuple(q[:MAX_TURN] for q in visit.asked_before[-MAX_ASKED_BEFORE:]),
     )
 
 

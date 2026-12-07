@@ -97,7 +97,8 @@ class MockGuest:
             return script.discarded
         stage = context.relationship.stage if context.relationship else ""
         asks = self.guests[context.guest.character_id].questions.get(stage, ()) or (script.waiting,)
-        return next((q for q in asks if getattr(q, context.language) not in heard), asks[0])
+        said = heard | set(context.asked_before)  # never one asked before (T033C)
+        return next((q for q in asks if getattr(q, context.language) not in said), asks[0])
 
 
 def mock_backend(catalogue: Catalogue, content_version: int = CONTENT_VERSION):

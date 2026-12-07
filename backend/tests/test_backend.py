@@ -501,7 +501,7 @@ def test_a_line_the_game_calls_for_is_only_talk(catalogue):
         assert fields["intent"]["enum"] == ["chat"] and fields["order_proposal"] == {"type": "null"}
         assert "requests" not in fields and json.loads(render(context)[1])["cue"] == cue
     instructions = render(context)[0]
-    assert PROMPT_VERSION == "customer_dialogue_v7"
+    assert PROMPT_VERSION == "customer_dialogue_v8" and "`asked_before`" in instructions
     cues = ("reply", "question", "nudge", "reaction", "discarded", "greeting", "farewell")
     assert all(f'"{cue}"' in instructions for cue in cues)
     # a returning guest's greeting orders a drink offered, or none; never leaves or asks
@@ -1025,3 +1025,59 @@ def test_live_greetings_choose_the_order_and_farewells_say_goodbye(catalogue):
         answer = post(api, request)
         assert answer.status_code == 200, answer.json()
         print("farewell", lang, accept((200, answer.content), request, catalogue).utterance)
+
+
+@paid
+def test_live_nudges_pick_up_the_talk_and_questions_are_not_asked_again(catalogue):
+    """After the live play 2026-12-07 (the user's request; prompt v8): Margot's and Theo's
+    nudges, after a little talk, in both languages (printed for review: a thread picked up,
+    not "no rush"); then Margot, with three of her questions from earlier visits sent, asks
+    three in a row: none of those, nor one already asked tonight."""
+    env = live_env(OPENAI_API_KEY=os.environ["OPENAI_API_KEY"], DAILY_BUDGET_USD="0.3")
+    env |= {k: os.environ[k] for k in ("LLM_MODEL", "EMBEDDING_MODEL") if k in os.environ}
+    api = TestClient(create_app(env))
+    talk = {
+        "en": ("Evening! Long day?", "Ha, I know that feeling. Mine was all spreadsheets."),
+        "ko": ("어서 오세요! 오늘 하루 길었어요?", "그 기분 알아요. 저는 하루 종일 엑셀만 봤어요."),
+    }
+    before = {
+        "en": (
+            "How has your evening been so far?",
+            "Do you have a favorite way to unwind after a shift?",
+            "What do you enjoy most about working behind the bar?",
+        ),
+        "ko": (
+            "오늘 저녁은 지금까지 어땠어요?",
+            "일 마치고 나면 바텐더님은 어떻게 쉬세요?",
+            "바 뒤에서 일하는 게 제일 좋은 점이 뭐예요?",
+        ),
+    }
+
+    def line(visit, cue):
+        request = build_request(visit, 10**10, uuid.uuid4().hex, cue=cue)
+        answer = post(api, request)
+        assert answer.status_code == 200, answer.json()
+        return accept((200, answer.content), request, catalogue).utterance
+
+    for lang, (hello, more) in talk.items():
+        for script in ("margot_hale_first_visit", "theo_park_first_visit"):
+            visit = Visit(catalogue, catalogue.visits[script], 1, lang, stage="stranger")
+            for n, said in enumerate((hello, more)):
+                visit.say(said, n * 10**9)
+                visit.update(n * 10**9 + 2 * 10**9)  # the written reply
+            print(script.split("_first")[0], lang, "nudge:", line(visit, "nudge"))
+        met = VisitRecord("shift1-margot_hale", 1, "margot_hale", "gimlet", Outcome.PLEASED)
+        casual = catalogue.visits["margot_hale_casual"]
+        visit = Visit(catalogue, casual, 2, lang, 0, [met], stage="stranger")
+        visit.asked_before = before[lang]
+        visit.say(hello, 0)
+        visit.update(2 * 10**9)
+        asked = []
+        for answer in ("Not bad at all, thanks.", "Honestly, a long walk home.", ""):
+            question = line(visit, "question")
+            print("margot", lang, "question:", question)
+            assert question not in (*before[lang], *asked)
+            asked.append(question)
+            visit.lines.append(Line("guest", question))
+            if answer:
+                visit.lines.append(Line("you", answer))

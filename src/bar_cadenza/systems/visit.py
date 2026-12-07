@@ -146,11 +146,12 @@ CUE_WAIT_NS = 10_000 * NS_PER_MS
 @dataclass(frozen=True)
 class Cue:
     """A line nobody asked for that the guest is about to say (T033C): `kind` as the dialogue
-    contract's cue, the written `line` standing in, its `mood` (None: the AI's expression), and
-    since when it waits."""
+    contract's cue, the written `line` standing in (None: nothing is said if the AI fails; a
+    question when the guest's written ones are all asked), its `mood` (None: the AI's
+    expression), and since when it waits."""
 
     kind: str
-    line: Localized
+    line: Localized | None
     mood: str | None
     since_ns: int
 
@@ -301,6 +302,15 @@ class Visit:
         self.lines: list[Line] = []
         # what the guest told in earlier visits (T028): known, never told again
         self.known = tuple(dict.fromkeys(f for v in earlier for f in v.facts))
+        # the questions they asked the bartender before (T033C): never asked again
+        self.asked_before = tuple(
+            dict.fromkeys(
+                line.text
+                for v in earlier
+                for line in v.lines
+                if line.speaker == "guest" and ("?" in line.text or "？" in line.text)
+            )
+        )
         self.meeting = len(earlier) + 1  # how many times the guest has come, this time too
         self.stage = stage
         self.facts: list[str] = []  # the guest's fact IDs told so far in this visit (T023)
@@ -695,8 +705,14 @@ class Visit:
         if self.cue:  # a line already on its way
             return
         b = self.catalogue.balance
-        if turn.reply and turn.silent_ns >= b.question_after_ms * NS_PER_MS:
-            if question := self._question():
+        cap = min(self.guest.curiosity, b.max_questions)
+        if (
+            turn.reply
+            and turn.silent_ns >= b.question_after_ms * NS_PER_MS
+            and self._questions < cap
+        ):
+            question = self._question()  # the AI writes new ones when the written run out
+            if question or self.ai_lines:
                 turn.ended_ns = now_ns
                 self._questions += 1
                 self._unbidden("question", question, now_ns)  # its own wait
@@ -718,14 +734,12 @@ class Visit:
         )
 
     def _question(self) -> Localized | None:
-        """The guest's next question for the bartender (T033C): from their questions for the
-        relationship stage, at most their `curiosity` (and `max_questions`) a visit, each once;
-        each visit starts further on in the list, so a return asks others first."""
+        """The guest's next written question for the bartender (T033C): the first of their
+        questions for the relationship stage they have not asked, on an earlier visit or in this
+        one; None once all are asked (the user's request 2026-12-07: never the same twice)."""
+        said = {*self.asked_before, *(line.text for line in self.lines)}
         pool = self.guest.questions.get(self.stage or "", ())
-        cap = min(self.guest.curiosity, self.catalogue.balance.max_questions, len(pool))
-        if self._questions >= cap:
-            return None
-        return pool[((self.meeting - 1) * cap + self._questions) % len(pool)]
+        return next((q for q in pool if getattr(q, self.language) not in said), None)
 
     def _see(self, now_ns: int) -> None:
         """The newest line is on screen: every line is read, the guest's reply too."""
@@ -1526,14 +1540,18 @@ class Visit:
         return lines[turn % len(lines)]
 
     def _unbidden(
-        self, kind: str, line: Localized, now_ns: int | None = None, mood: str | None = None
+        self,
+        kind: str,
+        line: Localized | None,
+        now_ns: int | None = None,
+        mood: str | None = None,
     ) -> None:
         """A line nobody asked for (T033C): with `ai_lines`, held as `cue` for the bar to have
-        the AI write it; else the written `line` at once."""
+        the AI write it; else the written `line` at once (if there is one)."""
         now_ns = self._now if now_ns is None else now_ns
         if self.ai_lines:
             self.cue = Cue(kind, line, mood, now_ns)
-        else:
+        elif line is not None:
             self._guest_says(line, now_ns, mood=mood)
 
     def cue_said(self, reply: DialogueReply | None, now_ns: int) -> bool:
@@ -1550,6 +1568,8 @@ class Visit:
                 mood = reply.expression_id
                 self._speak(reply.utterance, reply.new_revelations, now_ns, wait=False, mood=mood)
                 self.leave(said=True)
+        elif reply is None and cue.line is None:
+            return False  # no written line: nothing is said
         elif reply is None:
             self._guest_says(cue.line, now_ns, mood=cue.mood)
         else:

@@ -20,7 +20,7 @@ from bar_cadenza.ai.mock import MockGuest, mock_backend
 from bar_cadenza.ai.server import assemble
 from bar_cadenza.app.main import load_catalogue
 from bar_cadenza.app.paths import resource_root
-from bar_cadenza.domain.encounter import Line
+from bar_cadenza.domain.encounter import Line, Outcome, VisitRecord
 from bar_cadenza.systems.progression import Progress, Unlocks
 from bar_cadenza.systems.visit import CUE_WAIT_NS, REPLY_DELAY_NS, Visit
 
@@ -116,6 +116,25 @@ def test_the_contract_carries_the_cue_and_an_older_game_s_request_is_answered(ca
     assert DialogueRequest.model_validate_json(json.dumps(older), strict=True).cue == "reply"
     status, body = mock_backend(catalogue)(json.dumps(older).encode())
     assert status == 200 and "requests" not in json.loads(body)["reply"]
+
+
+def test_her_questions_from_earlier_visits_go_with_every_request(catalogue):
+    """The user's request 2026-12-07: a guest never asks the same question twice. The
+    questions they asked before go to the AI (`asked_before`), and the mock skips them too."""
+    before = ("Do you have a favourite way to unwind?", "How long have you worked here?")
+    lines = (Line("guest", before[0]), Line("guest", "Lovely."), Line("guest", before[1]))
+    earlier = [VisitRecord("shift1-margot_hale", 1, "margot_hale", None, Outcome.PLEASED, lines)]
+    v = Visit(
+        catalogue, catalogue.visits["margot_hale_casual"], 2, "en", 0, earlier, stage="stranger"
+    )
+    assert v.asked_before == before  # her questions, not her other lines
+    request = build_request(v, 0, uuid.uuid4().hex, cue="question")
+    context = assemble(request, catalogue)
+    assert request.asked_before == context.asked_before == before
+    first = v.guest.questions["stranger"][0].en
+    v.asked_before = (first,)
+    request = build_request(v, 0, uuid.uuid4().hex, cue="question")
+    assert MockGuest(catalogue).reply(assemble(request, catalogue)).utterance != first
 
 
 def test_the_mock_answers_each_cue_with_the_written_line(catalogue):

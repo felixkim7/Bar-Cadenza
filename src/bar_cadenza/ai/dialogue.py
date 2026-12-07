@@ -52,6 +52,7 @@ MAX_LISTED = 2_000  # recipe or fact IDs in one request
 MAX_UTTERANCE = 600  # characters in one reply
 MAX_REVELATIONS = 2  # facts one reply may tell
 MAX_OPTIONS = 80  # requests offered to the model about one drink (T033B)
+MAX_ASKED_BEFORE = 20  # the guest's questions from earlier visits sent, the newest (T033C)
 HANGUL = re.compile(r"[가-힣ㄱ-ㆎ]")  # syllables and compatibility letters
 Hex32 = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]  # uuid4().hex: request and save IDs
 Cue = Literal[
@@ -134,6 +135,10 @@ class DialogueRequest(Record):
     asked: tuple[Adjustment, ...] = Field(default=(), max_length=MAX_ASKED)
     cue: Cue = "reply"  # T033C: a line the game calls for; an older game sends none
     last_recipe_id: ID | None = None  # a greeting's: the drink the guest had last visit (T033C)
+    # the questions the guest asked the bartender on earlier visits, never asked again (T033C)
+    asked_before: tuple[Annotated[Text, Field(max_length=MAX_TURN)], ...] = Field(
+        default=(), max_length=MAX_ASKED_BEFORE
+    )
 
 
 # --- the backend to the model ---
@@ -205,6 +210,7 @@ class DialogueContext(Record):
     asked: tuple[Adjustment, ...] = ()
     cue: Cue = "reply"  # T033C: what this line is for
     last_drink: str | None = None  # a greeting's: the drink they had last visit, by name
+    asked_before: tuple[str, ...] = ()  # the guest's questions from earlier visits
 
 
 # --- what may come back ---

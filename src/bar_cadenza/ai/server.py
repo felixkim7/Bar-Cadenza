@@ -42,7 +42,7 @@ from bar_cadenza.domain.session import Language
 from bar_cadenza.systems import progression, requests
 from bar_cadenza.systems.recipe_book import fold
 
-PROMPT_VERSION = "customer_dialogue_v7"  # prompts/<version>.txt; a change is a new version
+PROMPT_VERSION = "customer_dialogue_v8"  # prompts/<version>.txt; a change is a new version
 MAX_BODY = 64 * 1024  # bytes of one request
 MAX_FACTS = 4  # character records per turn (handoff section 5; tune with fixtures)
 MAX_CANDIDATES = 3  # recipe candidates per turn
@@ -268,6 +268,7 @@ def assemble(
         asked=request.asked,
         cue=request.cue,
         last_drink=getattr(catalogue.recipes[last].name, lang) if last else None,
+        asked_before=request.asked_before,
     )
 
 

@@ -261,7 +261,8 @@ def test_the_jigger_is_not_tipped_into_the_shaker_while_its_top_is_on(catalogue)
 def test_she_waits_for_her_drink_and_a_reply_after_she_left_is_dropped(catalogue):
     v = new_visit(catalogue)
     lines = [talk(v, i * 10 * S) for i in range(len(v.script.before_serving) + 2)]
-    assert lines[-2:] == [v.script.waiting.en] * 2
+    waiting = [v.script.waiting.en, *(x.en for x in v.guest.variants["waiting"])]
+    assert lines[-2:] == waiting[:2]  # in turn, never the same twice in a row (T033C)
     v.say("Wait—", 100 * S)
     record = v.leave()  # closing the bar before her reply
     v.update(200 * S)

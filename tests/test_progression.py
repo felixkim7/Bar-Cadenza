@@ -676,10 +676,16 @@ def test_a_returns_stage_is_checked_at_startup(catalogue):
 
     unknown = {**catalogue.visits, story.visit_id: story.model_copy(update={"stage": "pal"})}
     assert with_visits(unknown) == ["visit 'margot_hale_return': unknown stage 'pal'"]
-    alone = {k: v for k, v in catalogue.visits.items() if k != casual}
+    alone = {k: v for k, v in catalogue.visits.items() if k not in (casual, f"{casual}_2")}
     assert with_visits(alone) == [
         f"visit 'margot_hale_{v}': needs {s!r}, but no return needs no stage"
-        for v, s in (("return", "acquaintance"), ("regular", "regular"), ("confidant", "confidant"))
+        for v, s in (
+            ("return", "acquaintance"),
+            ("regular", "regular"),
+            ("confidant", "confidant"),
+            ("everyday", "confidant"),  # (T033C)
+            ("everyday_2", "confidant"),
+        )
     ]
     first = catalogue.visits["margot_hale_first_visit"].model_dump() | {"stage": "acquaintance"}
     with pytest.raises(ValidationError, match="a first visit needs no stage"):

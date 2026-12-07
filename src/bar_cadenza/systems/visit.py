@@ -201,10 +201,13 @@ def script_for(
     bands: Mapping[str, str] | None = None,
 ) -> VisitScript:
     """The guest's script for `shift`: met before in `visits` (the save's), their next
-    script, and the last one again once those run out (T028), of those whose relationship
-    stage the guest has reached (T032: their bond from those visits, each one's conversation
-    band from `bands` by encounter ID, neutral if not there); of a visit's scripts, the one
-    for the highest stage reached."""
+    script (T028), of those whose relationship stage the guest has reached (T032: their bond
+    from those visits, each one's conversation band from `bands` by encounter ID, neutral if
+    not there); of a visit's scripts, the one for the highest stage reached. A return whose
+    story they have told (every fact its lines tell is known from earlier visits) is not
+    played again (T033C, D057): once none is left, their everyday returns (those that tell
+    nothing) for the highest stage reached take turns by the visit's number (the earliest on
+    its own number); a guest with none plays the last one again, as before."""
     before = [v for v in visits if v.shift < shift]
     met = sum(v.character_id == guest for v in before)
     p = catalogue.progression
@@ -216,7 +219,23 @@ def script_for(
         and v.visit <= met + 1
         and progression.needs(p, v.stage) <= points
     ]
-    return max(own, key=lambda v: (v.visit, progression.needs(p, v.stage)))
+
+    def rank(v: VisitScript) -> tuple[int, int]:
+        return v.visit, progression.needs(p, v.stage)
+
+    def tells(v: VisitScript) -> set[str]:
+        return {f for line in (*v.before_serving, *v.after_serving) for f in line.reveals}
+
+    known = {f for v in before if v.character_id == guest for f in v.facts}
+    stories = [v for v in own if v.visit > 1 and tells(v) - known]
+    if met == 0 or stories:
+        return max(stories or own, key=rank)
+    everyday = [v for v in own if v.visit > 1 and not tells(v)]
+    if not everyday:
+        return max(own, key=rank)
+    top = max(progression.needs(p, v.stage) for v in everyday)
+    turns = sorted((v for v in everyday if progression.needs(p, v.stage) == top), key=rank)
+    return turns[(met + 1 - turns[0].visit) % len(turns)]
 
 
 def script_for_shift(
@@ -294,6 +313,7 @@ class Visit:
         self._after = 0  # the player's messages since the drink was finished (T022)
         self._unprompted = 0  # discard remarks said (T022)
         self._nudges = self._questions = 0  # said this visit (T033C)
+        self._said: Counter[str] = Counter()  # each repeated line's uses (`_variant`, T033C)
         self.ai_lines = False  # the AI writes the lines nobody asked for (T033C): the bar's
         self.cue: Cue | None = None  # such a line waiting for the AI's words
         self.expression = "neutral"  # the mood of the guest's newest line
@@ -641,8 +661,10 @@ class Visit:
         elif self._next_line < len(lines):
             self._guest_says(lines[self._next_line])
             self._next_line += 1
+        elif self.served:
+            self._guest_says(self._variant("lingering", self.script.lingering))
         else:
-            self._guest_says(self.script.lingering if self.served else self.script.waiting)
+            self._guest_says(self._variant("waiting", self.script.waiting))
 
     def _paused(self, now_ns: int) -> bool:
         """The drink is finished and the talk has paused for `closing_pause_ms`: no message,
@@ -683,7 +705,7 @@ class Visit:
             turn.nudged = True
             if self._nudges < b.max_nudges:
                 self._nudges += 1
-                self._unbidden("nudge", self.script.nudge, now_ns)
+                self._unbidden("nudge", self._variant("nudge", self.script.nudge), now_ns)
 
     @property
     def _busy_pauses(self) -> bool:
@@ -1279,7 +1301,7 @@ class Visit:
         self.evaluation = evaluate(self.catalogue, self.recipe, drink, self.order, level)
         self.outcome, self.served_ns = self.evaluation.outcome, now_ns
         mood = {Outcome.PLEASED: "pleased", Outcome.UNFINISHED: "concerned"}  # (T033)
-        reaction = getattr(self.script.reactions, self.outcome.value)
+        reaction = self._variant(self.outcome, getattr(self.script.reactions, self.outcome))
         self._unbidden("reaction", reaction, now_ns, mood.get(self.outcome, "disappointed"))
         self._next_line = 0
         self.encounter.move(Phase.VISITING)
@@ -1300,7 +1322,7 @@ class Visit:
         self.drink.glass_id = self.glass_id
         self.encounter.move_drink(DrinkState.DISCARDED)
         self._clear_counter()
-        self._remark(self.script.discarded, now_ns)
+        self._remark(self._variant("discarded", self.script.discarded), now_ns)
         return True
 
     def dump_jigger(self) -> int:
@@ -1494,6 +1516,14 @@ class Visit:
         if self._unprompted < self.catalogue.balance.max_unprompted:
             self._unprompted += 1
             self._unbidden("discarded", line, now_ns)
+
+    def _variant(self, kind: str, line: Localized) -> Localized:
+        """The script's `line`, or one of the guest's other ways to say it (T033C): in turn,
+        each visit starting further on, so the same is never said twice in a row."""
+        lines = (line, *self.guest.variants.get(kind, ()))
+        turn = self.meeting - 1 + self._said[kind]
+        self._said[kind] += 1
+        return lines[turn % len(lines)]
 
     def _unbidden(
         self, kind: str, line: Localized, now_ns: int | None = None, mood: str | None = None

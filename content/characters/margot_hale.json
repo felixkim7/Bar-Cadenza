@@ -86,6 +86,104 @@
           }
         ]
       },
+      "variants": {
+        "waiting": [
+          {
+            "en": "No hurry. I'm enjoying not being on hold.",
+            "ko": "천천히 하세요. 대기음 안 듣는 것만으로도 좋아요."
+          },
+          {
+            "en": "Take your time. I'll people-watch.",
+            "ko": "천천히 하세요. 저는 사람 구경이나 할게요."
+          },
+          {
+            "en": "I'm in no rush. My sofa isn't going anywhere.",
+            "ko": "급할 거 없어요. 집 소파가 어디 가는 것도 아니고요."
+          }
+        ],
+        "lingering": [
+          {
+            "en": "Mm. I'll make this one last.",
+            "ko": "음, 이건 천천히 아껴 마실래요."
+          },
+          {
+            "en": "Give me a minute with this. It's earned it.",
+            "ko": "이거랑 잠깐만 있을게요. 그럴 만한 한 잔이에요."
+          },
+          {
+            "en": "I'm in no hurry to leave tonight.",
+            "ko": "오늘은 서둘러 나가고 싶지 않네요."
+          }
+        ],
+        "nudge": [
+          {
+            "en": "…I've lost you to the bottles, haven't I?",
+            "ko": "…병들한테 그쪽을 뺏겼나 봐요?"
+          },
+          {
+            "en": "Still with me? Or am I talking to the shaker now?",
+            "ko": "듣고 계세요? 아니면 제가 셰이커랑 얘기하는 중인가요?"
+          },
+          {
+            "en": "…Too quiet. Say something, or I'll start on my team's rota.",
+            "ko": "…너무 조용하네요. 뭐라도 말해 주세요, 아니면 우리 팀 근무표 얘기 시작할 거예요."
+          }
+        ],
+        "discarded": [
+          {
+            "en": "Starting over? Good. I'd rather wait for the right one.",
+            "ko": "다시 하시는 거예요? 좋아요. 제대로 된 한 잔이면 기다릴게요."
+          },
+          {
+            "en": "Don't worry. I've redone a hem three times this week.",
+            "ko": "괜찮아요. 저도 이번 주에 치맛단을 세 번이나 다시 박았어요."
+          },
+          {
+            "en": "Second drafts are usually better anyway.",
+            "ko": "원래 두 번째 판이 더 나아요."
+          }
+        ],
+        "pleased": [
+          {
+            "en": "Oh, that's exactly what I needed.",
+            "ko": "아, 딱 이게 필요했어요."
+          },
+          {
+            "en": "Lovely. Bright, and not a hint of bitter.",
+            "ko": "좋네요. 상큼하고, 쓴맛은 하나도 없어요."
+          }
+        ],
+        "poor_fit": [
+          {
+            "en": "It's nicely made. It's just not quite me tonight.",
+            "ko": "잘 만드셨어요. 그냥 오늘 제 입맛엔 조금 안 맞네요."
+          },
+          {
+            "en": "Hm. Not what I'd have picked, but I'll be brave.",
+            "ko": "음, 제가 고를 맛은 아니지만, 용기 내 볼게요."
+          }
+        ],
+        "poorly_made": [
+          {
+            "en": "Something's a little off in the balance. I can't say what.",
+            "ko": "균형이 조금 안 맞는 것 같아요. 뭔지는 모르겠지만요."
+          },
+          {
+            "en": "Hm. It doesn't quite come together, does it?",
+            "ko": "음, 맛이 잘 어우러지지는 않네요?"
+          }
+        ],
+        "unfinished": [
+          {
+            "en": "Is this finished? It tastes like it's missing a step.",
+            "ko": "이거 다 된 거예요? 한 단계가 빠진 맛이에요."
+          },
+          {
+            "en": "It feels a little rushed. Like a hem without the last stitch.",
+            "ko": "좀 급하게 만든 느낌이에요. 마지막 한 땀을 안 뜬 치맛단처럼요."
+          }
+        ]
+      },
       "portrait_id": "character_test_patron_neutral",
       "expressions": {
         "pleased": "character_margot_pleased",
@@ -197,10 +295,11 @@
           "ko": "또 왔어요! 지난번 그 한 잔이 일주일 내내 생각났어요. 지난번이랑 같은 걸로 주세요."
         },
         "otherwise": {
-          "en": "Me again. Let's try something different tonight. Gin, bright, nothing bitter.",
-          "ko": "또 왔어요. 오늘은 다른 걸로 해 볼까요. 진으로, 상큼하게, 쓴맛은 빼고요."
+          "en": "Me again. A Gin Fizz tonight, please. I want bubbles.",
+          "ko": "또 왔어요. 오늘은 진 피즈로 주세요. 탄산이 당기네요."
         }
       },
+      "recipe_id": "gin_fizz",
       "revealed": {
         "likes": [
           "citrus"
@@ -216,6 +315,17 @@
         {
           "en": "Work's the same. Eleven hours in a headset. But I did something brave on Saturday.",
           "ko": "회사는 똑같아요. 열한 시간 내내 헤드셋 끼고요. 그래도 토요일에 용감한 일을 하나 했어요."
+        },
+        {
+          "en": "Easy on the soda, though. I want to taste the lemon.",
+          "ko": "그래도 탄산수는 조금만요. 레몬 맛이 나야 하거든요.",
+          "asks": [
+            {
+              "kind": "amount",
+              "way": "less",
+              "ingredient_id": "soda_water"
+            }
+          ]
         },
         {
           "en": "I put down a deposit on a tiny studio above a tailor's shop. One room, good light, a radiator that clanks.",
@@ -286,10 +396,11 @@
           "ko": "안녕하세요. 지난번 그 한 잔이 딱 좋았어요. 같은 걸로 한 번 더 주세요."
         },
         "otherwise": {
-          "en": "Evening. Let's give it another go. Gin, something bright, nothing bitter.",
-          "ko": "안녕하세요. 한 번 더 해 봐요. 진으로, 상큼한 걸로, 쓴맛은 빼고요."
+          "en": "Evening. A Gimlet, please. Bright and cold.",
+          "ko": "안녕하세요. 김렛 한 잔 주세요. 상큼하고 차갑게요."
         }
       },
+      "recipe_id": "gimlet",
       "revealed": {
         "likes": [
           "citrus"
@@ -305,6 +416,17 @@
         {
           "en": "A quieter week, for once. Only two callers asked for my manager. I am the manager.",
           "ko": "웬일로 조용한 한 주였어요. 상사 바꿔 달라는 전화가 두 번밖에 없었어요. 제가 그 상사인데 말이죠."
+        },
+        {
+          "en": "A little less syrup than usual, if you can. Someone at work brought biscuits.",
+          "ko": "시럽은 평소보다 조금만요. 회사에서 누가 과자를 가져왔거든요.",
+          "asks": [
+            {
+              "kind": "amount",
+              "way": "less",
+              "ingredient_id": "simple_syrup"
+            }
+          ]
         },
         {
           "en": "I've been hemming curtains for my neighbour. She pays in dumplings. It's a fair rate.",
@@ -373,10 +495,11 @@
           "ko": "안녕하세요. 늘 마시던 걸로 주세요. 뭔지 아시죠?"
         },
         "otherwise": {
-          "en": "Evening, you. Surprise me tonight. Gin, bright, nothing bitter. You know me by now.",
-          "ko": "안녕하세요. 오늘은 알아서 놀라게 해 주세요. 진으로, 상큼하게, 쓴맛은 빼고요. 이제 제 입맛 아시잖아요."
+          "en": "Evening, you. A Gin Rickey tonight. Something long; I've got things to tell you.",
+          "ko": "안녕하세요. 오늘은 진 리키로 주세요. 길게 마실 걸로요. 할 얘기가 있거든요."
         }
       },
+      "recipe_id": "gin_rickey",
       "revealed": {
         "likes": [
           "citrus"
@@ -392,6 +515,17 @@
         {
           "en": "I wore my first paid commission to the office today. Nobody guessed. I felt like a spy.",
           "ko": "오늘 처음으로 돈 받고 지은 옷을 입고 출근했어요. 아무도 몰랐어요. 첩보원이 된 기분이었죠."
+        },
+        {
+          "en": "And a splash of syrup in it. I'm not that brave.",
+          "ko": "시럽도 조금 넣어 주세요. 그렇게까지 용감하진 않아서요.",
+          "asks": [
+            {
+              "kind": "addition",
+              "way": "splash",
+              "ingredient_id": "simple_syrup"
+            }
+          ]
         },
         {
           "en": "My mother taught me to sew, you know. She took in hems for half the street. She still says an office job is the only safe life.",
@@ -463,10 +597,11 @@
           "ko": "오늘 계셔서 정말 다행이에요. 늘 마시던 걸로요. 오늘은 꼭 필요해요."
         },
         "otherwise": {
-          "en": "I'm so glad you're here tonight. Gin, something bright, nothing bitter. You choose.",
-          "ko": "오늘 계셔서 정말 다행이에요. 진으로, 상큼하게, 쓴맛은 빼고요. 골라 주세요."
+          "en": "I'm so glad you're here tonight. A Gimlet, please. Something I know.",
+          "ko": "오늘 계셔서 정말 다행이에요. 김렛 주세요. 익숙한 걸로요."
         }
       },
+      "recipe_id": "gimlet",
       "revealed": {
         "likes": [
           "citrus"
@@ -541,6 +676,301 @@
         "ko": "오늘 고마웠어요. 진심이에요. 행운을 빌어 줘요."
       },
       "provenance": "Provisional return (T032, after round 4, D052), Claude's draft for the user to review: played from the guest's fourth visit once their bond reaches Confidant; it tells margot_letter, a private fact no earlier script tells, so the live AI may tell it only in this visit or later. She asks the bartender's advice; her drink lasts 4 minutes of game time."
+    },
+    {
+      "visit_id": "margot_hale_casual_2",
+      "character_id": "margot_hale",
+      "visit": 3,
+      "greeting": {
+        "pleased": {
+          "en": "Evening! Same as last time, please. I've been looking forward to it.",
+          "ko": "안녕하세요! 지난번이랑 같은 걸로요. 기대하고 왔어요."
+        },
+        "otherwise": {
+          "en": "Evening. A Gin Fizz tonight, please. Something with a bit of sparkle.",
+          "ko": "안녕하세요. 오늘은 진 피즈로 주세요. 톡 쏘는 게 당기네요."
+        }
+      },
+      "recipe_id": "gin_fizz",
+      "revealed": {
+        "likes": [
+          "citrus"
+        ],
+        "dislikes": [
+          "bitter"
+        ],
+        "favorite_spirits": [
+          "gin"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "I spent my lunch break in a fabric shop. I bought nothing. It was very restful.",
+          "ko": "점심시간에 원단 가게에 있었어요. 아무것도 안 샀고요. 정말 힐링됐어요."
+        },
+        {
+          "en": "Go light on the sugar, would you? I'm trying to be good this week.",
+          "ko": "설탕은 조금만 넣어 주실래요? 이번 주엔 좀 조심하려고요.",
+          "asks": [
+            {
+              "kind": "amount",
+              "way": "less",
+              "ingredient_id": "simple_syrup"
+            }
+          ]
+        },
+        {
+          "en": "Our headsets got upgraded this week. Now the angry callers are in stereo.",
+          "ko": "이번 주에 헤드셋이 새 걸로 바뀌었어요. 이제 화난 고객 목소리가 스테레오로 들려요."
+        }
+      ],
+      "waiting": {
+        "en": "Take your time. I'm mentally redesigning that lamp.",
+        "ko": "천천히 하세요. 저는 머릿속으로 저 조명이나 다시 디자인할게요."
+      },
+      "discarded": {
+        "en": "Start again if you like. I'll wait for the good one.",
+        "ko": "다시 하셔도 돼요. 제대로 된 걸로 기다릴게요."
+      },
+      "nudge": {
+        "en": "…Hello? I was just getting to the good part.",
+        "ko": "…저기요? 이제 막 재밌는 부분인데요."
+      },
+      "reactions": {
+        "pleased": {
+          "en": "Oh, lovely. Light and bright. Exactly right.",
+          "ko": "어머, 좋아요. 가볍고 상큼해요. 딱 맞아요."
+        },
+        "poor_fit": {
+          "en": "It's nicely done, just not quite what I asked for.",
+          "ko": "잘 만드셨는데, 제가 부탁한 거랑은 조금 달라요."
+        },
+        "poorly_made": {
+          "en": "Hm. Something's off. It doesn't quite sit right.",
+          "ko": "음, 뭔가 안 맞아요. 맛이 자리를 못 잡네요."
+        },
+        "unfinished": {
+          "en": "This doesn't feel finished. Did something get skipped?",
+          "ko": "다 된 것 같지 않아요. 뭔가 빠진 거 아니에요?"
+        }
+      },
+      "after_serving": [
+        {
+          "en": "My neighbour wants a dress for her daughter's graduation. I said I'd think about it. I've already picked the fabric.",
+          "ko": "옆집 분이 딸 졸업식에 입을 드레스를 부탁했어요. 생각해 본다고 했는데, 원단은 벌써 골랐어요."
+        },
+        {
+          "en": "Thank you. This is the nicest part of my week, you know.",
+          "ko": "고마워요. 이게 제 한 주에서 제일 좋은 시간이에요."
+        }
+      ],
+      "lingering": {
+        "en": "I'll finish this slowly. No headset in sight.",
+        "ko": "천천히 마실래요. 헤드셋도 안 보이고요."
+      },
+      "drink_ms": 120000,
+      "farewell": {
+        "en": "Right, the last train. Good night!",
+        "ko": "자, 막차 시간이에요. 좋은 밤 보내세요!"
+      },
+      "provenance": "Claude's draft for the user to review (T033C round 6, D057): a second casual return, played from the guest's third visit when no story return is left for their stage, in turn with the first; it tells nothing new. She asks for less sugar in her Gin Fizz; her drink lasts 2 minutes of game time."
+    },
+    {
+      "visit_id": "margot_hale_everyday",
+      "character_id": "margot_hale",
+      "visit": 5,
+      "stage": "confidant",
+      "greeting": {
+        "pleased": {
+          "en": "There you are. The usual, please.",
+          "ko": "여기 계셨네요. 늘 마시던 걸로요."
+        },
+        "otherwise": {
+          "en": "Hello, you. A Gimlet tonight, please. The classic way.",
+          "ko": "안녕하세요. 오늘은 김렛으로 주세요. 클래식하게요."
+        }
+      },
+      "recipe_id": "gimlet",
+      "revealed": {
+        "likes": [
+          "citrus"
+        ],
+        "dislikes": [
+          "bitter"
+        ],
+        "favorite_spirits": [
+          "gin"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "No big news tonight. I just wanted to sit somewhere friendly.",
+          "ko": "오늘은 별일 없어요. 그냥 편한 데 앉아 있고 싶었어요."
+        },
+        {
+          "en": "An extra lime wedge, if you don't mind. I like a bit more zing.",
+          "ko": "라임 웨지 하나 더 주실래요? 좀 더 상큼하게요.",
+          "asks": [
+            {
+              "kind": "garnish",
+              "way": "extra"
+            }
+          ]
+        },
+        {
+          "en": "I finished a coat this week. Lined it with the brightest silk I could find. Nobody will ever see it but me.",
+          "ko": "이번 주에 코트를 하나 완성했어요. 안감은 제일 화사한 실크로 댔어요. 저 말고는 아무도 못 보겠지만요."
+        }
+      ],
+      "waiting": {
+        "en": "Take your time. I'm comfortable.",
+        "ko": "천천히 하세요. 편해요."
+      },
+      "discarded": {
+        "en": "Again? Don't fuss. I'm not going anywhere.",
+        "ko": "다시요? 너무 신경 쓰지 마세요. 어디 안 가요."
+      },
+      "nudge": {
+        "en": "…You've gone quiet. That's all right. So have I.",
+        "ko": "…조용해지셨네요. 괜찮아요. 저도 그래요."
+      },
+      "reactions": {
+        "pleased": {
+          "en": "Perfect. Like coming home.",
+          "ko": "완벽해요. 집에 온 것 같아요."
+        },
+        "poor_fit": {
+          "en": "It's lovely, it's just not my usual.",
+          "ko": "좋은데, 늘 마시던 맛은 아니네요."
+        },
+        "poorly_made": {
+          "en": "Hm. Not your best, is it? That's all right.",
+          "ko": "음, 오늘은 최고는 아니네요? 괜찮아요."
+        },
+        "unfinished": {
+          "en": "I think this one needs another minute.",
+          "ko": "이건 조금 더 손봐야 할 것 같아요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "It's my turn to listen. How's your week been?",
+          "ko": "이번엔 제가 들을 차례예요. 그쪽은 이번 주 어땠어요?"
+        },
+        {
+          "en": "It's good, having a place like this. Somewhere I don't have to explain myself.",
+          "ko": "이런 데가 있어서 좋아요. 굳이 설명 안 해도 되는 곳이요."
+        }
+      ],
+      "lingering": {
+        "en": "I'll stay a while, if that's all right.",
+        "ko": "괜찮으면 조금 더 있을게요."
+      },
+      "drink_ms": 150000,
+      "farewell": {
+        "en": "Thank you. Same time next week?",
+        "ko": "고마워요. 다음 주 이 시간에 봐요?"
+      },
+      "provenance": "Claude's draft for the user to review (T033C round 6, D057): an everyday return after Confidant, played once the Confidant story has been told, in turn with the other; it tells nothing new and leaves the story's ending open. She asks for an extra lime wedge on her Gimlet; her drink lasts 2.5 minutes of game time."
+    },
+    {
+      "visit_id": "margot_hale_everyday_2",
+      "character_id": "margot_hale",
+      "visit": 6,
+      "stage": "confidant",
+      "greeting": {
+        "pleased": {
+          "en": "Hello again. The same as last time, please. It was perfect.",
+          "ko": "또 왔어요. 지난번이랑 같은 걸로요. 완벽했거든요."
+        },
+        "otherwise": {
+          "en": "Hello again. A Gin Fizz tonight, I think. Something cheerful.",
+          "ko": "또 왔어요. 오늘은 진 피즈가 좋겠어요. 기분 좋아지는 걸로요."
+        }
+      },
+      "recipe_id": "gin_fizz",
+      "revealed": {
+        "likes": [
+          "citrus"
+        ],
+        "dislikes": [
+          "bitter"
+        ],
+        "favorite_spirits": [
+          "gin"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "It rained all the way here. My umbrella gave up halfway. I've decided it's a look.",
+          "ko": "여기 오는 내내 비가 왔어요. 우산이 중간에 포기했고요. 이것도 스타일이라고 치기로 했어요."
+        },
+        {
+          "en": "A little more lemon than usual tonight, please. I need waking up.",
+          "ko": "오늘은 레몬을 평소보다 조금 더 넣어 주세요. 잠 좀 깨야겠어요.",
+          "asks": [
+            {
+              "kind": "amount",
+              "way": "more",
+              "ingredient_id": "lemon_juice"
+            }
+          ]
+        },
+        {
+          "en": "One of my team made a joke at a caller and the caller laughed. We all just stared. Small miracles.",
+          "ko": "우리 팀원 하나가 고객한테 농담을 했는데, 고객이 웃었어요. 다들 멍하니 쳐다봤죠. 작은 기적이에요."
+        }
+      ],
+      "waiting": {
+        "en": "No rush. I'm drying out.",
+        "ko": "천천히 하세요. 저는 옷 말리는 중이에요."
+      },
+      "discarded": {
+        "en": "Start over if you need to. I'll still be damp.",
+        "ko": "다시 하셔도 돼요. 어차피 아직 젖어 있을 거라서요."
+      },
+      "nudge": {
+        "en": "…Still with me? Or is it the rain?",
+        "ko": "…듣고 계세요? 아니면 빗소리 때문인가요?"
+      },
+      "reactions": {
+        "pleased": {
+          "en": "Oh, that's cheerful. Exactly what I asked for.",
+          "ko": "어머, 기분 좋아지네요. 딱 부탁한 대로예요."
+        },
+        "poor_fit": {
+          "en": "It's good, just not quite tonight's mood.",
+          "ko": "좋긴 한데, 오늘 기분이랑은 조금 달라요."
+        },
+        "poorly_made": {
+          "en": "Hm. It's a little flat, isn't it?",
+          "ko": "음, 좀 밋밋하지 않아요?"
+        },
+        "unfinished": {
+          "en": "I think it's missing something. A last step?",
+          "ko": "뭔가 빠진 것 같아요. 마지막 단계요?"
+        }
+      },
+      "after_serving": [
+        {
+          "en": "Do you ever just enjoy an ordinary night? I'm learning to.",
+          "ko": "그냥 평범한 밤을 즐길 때 있어요? 저는 배우는 중이에요."
+        },
+        {
+          "en": "Thank you. You make the rain worth it.",
+          "ko": "고마워요. 덕분에 비 맞고 온 보람이 있네요."
+        }
+      ],
+      "lingering": {
+        "en": "I'll wait out the rain with this.",
+        "ko": "이거 마시면서 비 그치길 기다릴게요."
+      },
+      "drink_ms": 150000,
+      "farewell": {
+        "en": "Right. Umbrella, or what's left of it. Good night!",
+        "ko": "자, 우산, 아니 남은 우산 챙겨서 갈게요. 좋은 밤 보내세요!"
+      },
+      "provenance": "Claude's draft for the user to review (T033C round 6, D057): an everyday return after Confidant, played once the Confidant story has been told, in turn with the other; it tells nothing new and leaves the story's ending open. She asks for more lemon in her Gin Fizz; her drink lasts 2.5 minutes of game time."
     }
   ]
 }

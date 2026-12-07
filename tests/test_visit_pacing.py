@@ -98,8 +98,9 @@ def test_discard_remarks_are_capped_per_visit_and_the_nudge_apart(catalogue):
     for _ in range(cap + 1):
         now = pour(v, "gin", 15_000, now)
         assert v.discard(now)
-    remarks = [line for line in v.lines if line.text == v.script.discarded.en]
-    assert len(remarks) == cap  # the last one is thrown out without a word
+    said = [v.script.discarded.en, *(x.en for x in v.guest.variants["discarded"])]
+    remarks = [line.text for line in v.lines if line.text in said]
+    assert remarks == said[:cap]  # in turn (T033C); the last one thrown out without a word
     now += catalogue.balance.reply_grace_ms * MS
     v.update(now)  # a silence past the grace: her one nudge, capped apart (T033C, D057)
     assert v.open_turn.nudged and v.lines[-1].text == v.script.nudge.en

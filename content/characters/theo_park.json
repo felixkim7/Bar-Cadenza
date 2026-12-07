@@ -86,6 +86,104 @@
           }
         ]
       },
+      "variants": {
+        "waiting": [
+          {
+            "en": "No rush. Well, small rush. Kitchen habits.",
+            "ko": "천천히 하세요. 음, 아주 조금만 서둘러 주시고요. 주방 버릇이라서요."
+          },
+          {
+            "en": "Take your time. I like watching someone work their station.",
+            "ko": "천천히 하세요. 남이 자기 자리에서 일하는 거 보는 게 좋아요."
+          },
+          {
+            "en": "I've got a few minutes. Don't mind me.",
+            "ko": "몇 분은 있어요. 신경 쓰지 마세요."
+          }
+        ],
+        "lingering": [
+          {
+            "en": "I'll just finish this before I run.",
+            "ko": "이것만 다 마시고 뛰어갈게요."
+          },
+          {
+            "en": "One more sip, then the bus.",
+            "ko": "한 모금만 더 하고 버스 타러 갈게요."
+          },
+          {
+            "en": "This is the good part of the night.",
+            "ko": "지금이 오늘 밤 제일 좋은 시간이에요."
+          }
+        ],
+        "nudge": [
+          {
+            "en": "…Busy back there? I know the feeling.",
+            "ko": "…그쪽도 바쁘죠? 그 기분 알아요."
+          },
+          {
+            "en": "Hey, still with me? I'm on a timer here.",
+            "ko": "저기요, 듣고 계세요? 저 시간 재는 중이거든요."
+          },
+          {
+            "en": "…Quiet one tonight, huh?",
+            "ko": "…오늘은 조용하시네요?"
+          }
+        ],
+        "discarded": [
+          {
+            "en": "Bin it, start again. That's how I'd do it.",
+            "ko": "버리고 다시 하는 거죠. 저라도 그랬을 거예요."
+          },
+          {
+            "en": "No shame in a re-fire. Happens every service.",
+            "ko": "다시 만드는 건 창피한 게 아니에요. 영업 때마다 있는 일이에요."
+          },
+          {
+            "en": "Second try's always faster.",
+            "ko": "두 번째는 원래 더 빨라요."
+          }
+        ],
+        "pleased": [
+          {
+            "en": "Yes. That's tight. Properly sharp.",
+            "ko": "네, 이거예요. 딱 맞고 제대로 새콤해요."
+          },
+          {
+            "en": "Now that's balanced. I'd put that on a menu.",
+            "ko": "이거 균형 좋네요. 메뉴에 올려도 되겠어요."
+          }
+        ],
+        "poor_fit": [
+          {
+            "en": "It's well made, just a bit sweet for me.",
+            "ko": "잘 만드셨는데, 저한텐 좀 달아요."
+          },
+          {
+            "en": "Not my usual, but I respect the call.",
+            "ko": "제 스타일은 아니지만, 그 선택은 존중해요."
+          }
+        ],
+        "poorly_made": [
+          {
+            "en": "Something's out of tune in here. The ratios, maybe.",
+            "ko": "뭔가 음이 안 맞네요. 비율 문제인 것 같아요."
+          },
+          {
+            "en": "Hm. Tastes a bit muddled. Happens to the best of us.",
+            "ko": "음, 맛이 좀 흐릿해요. 누구나 그럴 때 있죠."
+          }
+        ],
+        "unfinished": [
+          {
+            "en": "Feels like it came off the pass too early.",
+            "ko": "패스에서 너무 일찍 나온 느낌이에요."
+          },
+          {
+            "en": "Is that done? It's missing its last step.",
+            "ko": "이거 다 된 거예요? 마지막 단계가 빠졌어요."
+          }
+        ]
+      },
       "portrait_id": "character_theo_neutral",
       "expressions": {
         "pleased": "character_theo_pleased",
@@ -531,6 +629,279 @@
         "ko": "행운을 빌어 줘요, 셰프. 어떻게 됐는지 말해 줄게요."
       },
       "provenance": "Provisional return (T032, after round 4, D052), Claude's draft for the user to review: played from the guest's fourth visit once their bond reaches Confidant; it tells theo_invite, a private fact no earlier script tells, so the live AI may tell it only in this visit or later. He asks the bartender's advice; his drink lasts 2 minutes of game time. T033B (D054): the line asking for more lime is Claude's draft, for review."
+    },
+    {
+      "visit_id": "theo_park_casual_2",
+      "character_id": "theo_park",
+      "visit": 3,
+      "greeting": {
+        "pleased": {
+          "en": "Hey! Same again, please. That one was spot on.",
+          "ko": "안녕하세요! 지난번이랑 같은 걸로요. 딱 맞았어요."
+        },
+        "otherwise": {
+          "en": "Hey. A daiquiri, please. Classic, tart. I've got twenty minutes.",
+          "ko": "안녕하세요. 다이키리 주세요. 클래식하게, 새콤하게요. 이십 분 있어요."
+        }
+      },
+      "recipe_id": "daiquiri",
+      "revealed": {
+        "likes": [
+          "sour"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "We ran out of soup tonight. Somebody forgot the stock on the stove. Not me. Mostly.",
+          "ko": "오늘 수프가 다 떨어졌어요. 누가 육수를 불에 올려놓고 잊어버렸거든요. 저는 아니에요. 대체로는요."
+        },
+        {
+          "en": "Extra lime, if you can. I've been tasting sauces for hours.",
+          "ko": "라임 좀 더 넣어 주세요. 몇 시간째 소스만 맛봤거든요.",
+          "asks": [
+            {
+              "kind": "amount",
+              "way": "more",
+              "ingredient_id": "lime_juice"
+            }
+          ]
+        },
+        {
+          "en": "The dish is holding up. Regulars order it now. Chef pretends she isn't proud.",
+          "ko": "제 요리는 잘 버티고 있어요. 이제 단골들도 시켜요. 셰프님은 안 뿌듯한 척하세요."
+        }
+      ],
+      "waiting": {
+        "en": "No rush. Well. Some rush.",
+        "ko": "천천히 하세요. 음, 조금은 서둘러 주시고요."
+      },
+      "discarded": {
+        "en": "Re-fire? Respect. Better than sending it out wrong.",
+        "ko": "다시 만드세요? 존중해요. 잘못 내보내는 것보단 낫죠."
+      },
+      "nudge": {
+        "en": "…Still there? My bus has opinions.",
+        "ko": "…거기 계세요? 제 버스가 할 말이 많대요."
+      },
+      "reactions": {
+        "pleased": {
+          "en": "That's it. Tart, clean, cold. Perfect.",
+          "ko": "이거예요. 새콤하고 깔끔하고 차갑고. 완벽해요."
+        },
+        "poor_fit": {
+          "en": "Nicely done, but not what I asked for.",
+          "ko": "잘 만드셨는데, 제가 시킨 건 아니네요."
+        },
+        "poorly_made": {
+          "en": "Hm. The balance is off. Too much of something.",
+          "ko": "음, 균형이 안 맞아요. 뭔가 너무 많이 들어갔어요."
+        },
+        "unfinished": {
+          "en": "That's not finished, is it? Something's missing.",
+          "ko": "이거 덜 됐죠? 뭔가 빠졌어요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "Right, I can taste my own tongue again. Thanks.",
+          "ko": "자, 이제 제 혀 맛이 다시 느껴지네요. 고마워요."
+        }
+      ],
+      "lingering": {
+        "en": "Last sip, then I run.",
+        "ko": "마지막 한 모금 하고 뛰어갈게요."
+      },
+      "drink_ms": 90000,
+      "farewell": {
+        "en": "Gotta go, bus. Thanks, see you!",
+        "ko": "가 볼게요, 버스 시간이라. 고마워요, 또 봐요!"
+      },
+      "provenance": "Claude's draft for the user to review (T033C round 6, D057): a second casual return, played from the guest's third visit when no story return is left for their stage, in turn with the first; it tells nothing new. He asks for more lime in his Daiquiri; his drink lasts 1.5 minutes of game time."
+    },
+    {
+      "visit_id": "theo_park_everyday",
+      "character_id": "theo_park",
+      "visit": 5,
+      "stage": "confidant",
+      "greeting": {
+        "pleased": {
+          "en": "Evening! The usual, please. You know how I like it.",
+          "ko": "안녕하세요! 늘 마시던 걸로요. 제 입맛 아시잖아요."
+        },
+        "otherwise": {
+          "en": "Evening! A daiquiri, please. Sharp as you like.",
+          "ko": "안녕하세요! 다이키리 주세요. 최대한 새콤하게요."
+        }
+      },
+      "recipe_id": "daiquiri",
+      "revealed": {
+        "likes": [
+          "sour"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "Slow Tuesday. I reorganised the walk-in for fun. Don't tell anyone.",
+          "ko": "한가한 화요일이었어요. 재미로 냉장 창고를 정리했어요. 아무한테도 말하지 마세요."
+        },
+        {
+          "en": "On the rocks tonight, if that's all right. I want it to last.",
+          "ko": "오늘은 얼음 넣어서 주세요. 오래 마시고 싶어서요.",
+          "asks": [
+            {
+              "kind": "ice",
+              "way": "rocks"
+            }
+          ]
+        },
+        {
+          "en": "The new kid nailed his brunoise today. Perfect little cubes. I nearly cried again.",
+          "ko": "신입이 오늘 브뤼누아즈를 완벽하게 해냈어요. 작고 반듯한 정육면체요. 저 또 울 뻔했어요."
+        }
+      ],
+      "waiting": {
+        "en": "No rush tonight. Honestly.",
+        "ko": "오늘은 진짜 천천히 하셔도 돼요."
+      },
+      "discarded": {
+        "en": "Start again? Fair. Prep is everything.",
+        "ko": "다시 하세요? 맞아요. 준비가 반이죠."
+      },
+      "nudge": {
+        "en": "…Quiet night for you too, huh?",
+        "ko": "…그쪽도 조용한 밤이네요?"
+      },
+      "reactions": {
+        "pleased": {
+          "en": "Yes. That's the one. Thank you.",
+          "ko": "네, 바로 이거예요. 고마워요."
+        },
+        "poor_fit": {
+          "en": "It's good, it's just not my daiquiri.",
+          "ko": "맛있긴 한데, 제 다이키리는 아니네요."
+        },
+        "poorly_made": {
+          "en": "Hm. A bit off tonight. Happens.",
+          "ko": "음, 오늘은 살짝 어긋났네요. 그럴 수 있죠."
+        },
+        "unfinished": {
+          "en": "Feels unfinished. Like a plate missing its sauce.",
+          "ko": "덜 된 것 같아요. 소스 빠진 접시처럼요."
+        }
+      },
+      "after_serving": [
+        {
+          "en": "Chef let me write the specials board this week. My handwriting is a crime, but the food's good.",
+          "ko": "이번 주엔 셰프님이 오늘의 메뉴 칠판을 저한테 맡기셨어요. 글씨는 범죄 수준인데, 음식은 맛있어요."
+        },
+        {
+          "en": "Anyway. It's good to just sit for once.",
+          "ko": "아무튼. 가끔은 이렇게 그냥 앉아 있는 게 좋네요."
+        }
+      ],
+      "lingering": {
+        "en": "I'm not even watching the clock tonight. Almost.",
+        "ko": "오늘은 시계도 안 보고 있어요. 거의요."
+      },
+      "drink_ms": 120000,
+      "farewell": {
+        "en": "Right, early prep tomorrow. Thanks, see you soon.",
+        "ko": "자, 내일 아침 준비가 있어서요. 고마워요, 또 봐요."
+      },
+      "provenance": "Claude's draft for the user to review (T033C round 6, D057): an everyday return after Confidant, played once the Confidant story has been told, in turn with the other; it tells nothing new and leaves the story's ending open. He asks for his Daiquiri on the rocks; his drink lasts 2 minutes of game time."
+    },
+    {
+      "visit_id": "theo_park_everyday_2",
+      "character_id": "theo_park",
+      "visit": 6,
+      "stage": "confidant",
+      "greeting": {
+        "pleased": {
+          "en": "Hey! Same as last time, please. It was perfect.",
+          "ko": "안녕하세요! 지난번이랑 같은 걸로요. 완벽했어요."
+        },
+        "otherwise": {
+          "en": "Hey! Daiquiri, please. The usual way.",
+          "ko": "안녕하세요! 다이키리 주세요. 늘 하던 대로요."
+        }
+      },
+      "recipe_id": "daiquiri",
+      "revealed": {
+        "likes": [
+          "sour"
+        ]
+      },
+      "before_serving": [
+        {
+          "en": "I cooked staff meal tonight. Fried rice with everything left over. They clapped. I'm framing it, mentally.",
+          "ko": "오늘 직원 식사를 제가 만들었어요. 남은 재료 다 넣은 볶음밥이요. 다들 박수 쳤어요. 마음속 액자에 걸어 둘 거예요."
+        },
+        {
+          "en": "Go easy on the syrup tonight. I want it bracing.",
+          "ko": "오늘은 시럽 조금만 넣어 주세요. 정신 번쩍 들게요.",
+          "asks": [
+            {
+              "kind": "amount",
+              "way": "less",
+              "ingredient_id": "simple_syrup"
+            }
+          ]
+        },
+        {
+          "en": "I've started a notebook of dishes I want to cook one day. It's mostly crossed out.",
+          "ko": "언젠가 만들고 싶은 요리를 적는 공책을 시작했어요. 대부분 줄 그어져 있지만요."
+        }
+      ],
+      "waiting": {
+        "en": "Take your time. I'm off the clock, for once.",
+        "ko": "천천히 하세요. 웬일로 퇴근했거든요."
+      },
+      "discarded": {
+        "en": "Bin it. I'd do the same.",
+        "ko": "버리세요. 저라도 그랬을 거예요."
+      },
+      "nudge": {
+        "en": "…Hey. Still with me?",
+        "ko": "…저기요. 듣고 계세요?"
+      },
+      "reactions": {
+        "pleased": {
+          "en": "Bang on. Thank you.",
+          "ko": "딱이에요. 고마워요."
+        },
+        "poor_fit": {
+          "en": "Good, but not quite what I ordered.",
+          "ko": "좋은데, 제가 시킨 거랑은 조금 달라요."
+        },
+        "poorly_made": {
+          "en": "Hm. Something's not balanced tonight.",
+          "ko": "음, 오늘은 뭔가 균형이 안 맞네요."
+        },
+        "unfinished": {
+          "en": "Not quite there yet, is it?",
+          "ko": "아직 덜 된 것 같죠?"
+        }
+      },
+      "after_serving": [
+        {
+          "en": "What's the best thing you ate this week? I'm collecting answers.",
+          "ko": "이번 주에 먹은 것 중에 제일 맛있었던 게 뭐예요? 답 모으는 중이에요."
+        },
+        {
+          "en": "Thanks. Good drink, good company. That's a night.",
+          "ko": "고마워요. 좋은 술, 좋은 사람. 그럼 된 밤이죠."
+        }
+      ],
+      "lingering": {
+        "en": "One more sip. Then home.",
+        "ko": "한 모금만 더요. 그리고 집에 갈게요."
+      },
+      "drink_ms": 120000,
+      "farewell": {
+        "en": "Thanks! Off I go. See you next time.",
+        "ko": "고마워요! 가 볼게요. 다음에 봐요."
+      },
+      "provenance": "Claude's draft for the user to review (T033C round 6, D057): an everyday return after Confidant, played once the Confidant story has been told, in turn with the other; it tells nothing new and leaves the story's ending open. He asks for less syrup in his Daiquiri; his drink lasts 2 minutes of game time."
     }
   ]
 }

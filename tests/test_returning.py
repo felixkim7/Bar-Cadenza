@@ -54,7 +54,7 @@ def test_a_return_greets_by_the_last_visit_and_orders_a_pleasing_drink_again(lan
     assert (pleased.order.kind, pleased.order.recipe_id) == ("named", "bees_knees")
     let_down = Visit(CATALOGUE, script, 3, lang, earlier=[first(Outcome.POOR_FIT)])
     assert let_down.lines[0].text == getattr(script.greeting.otherwise, lang)
-    assert let_down.order.kind == "recommendation"  # as her script says
+    assert (let_down.order.kind, let_down.order.recipe_id) == ("named", "gin_fizz")  # (T033C)
 
 
 def test_what_was_told_before_is_known_and_the_memory_goes_with_the_request():

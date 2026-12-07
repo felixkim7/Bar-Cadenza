@@ -109,7 +109,7 @@ def test_the_mock_greets_as_the_script_does(catalogue):
         said = guest.reply(assemble(request, catalogue))
         assert said.utterance == getattr(v.script.greeting, written).en
         ordered = said.order_proposal.recipe_id if said.order_proposal else None
-        assert ordered == ("gimlet" if outcome is Outcome.PLEASED else None)  # hers: none
+        assert ordered == ("gimlet" if outcome is Outcome.PLEASED else "gin_fizz")  # her script's
 
 
 def returns(app):

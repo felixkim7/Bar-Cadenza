@@ -259,6 +259,13 @@ class Preferences(Record):
     avoid: tuple[ID, ...] = ()  # ingredients the guest will not drink
 
 
+# the lines a visit repeats, which a guest may say in other words (T033C): the script's
+# `waiting`, `lingering`, `nudge` and `discarded`, and its reactions by outcome
+VARIANTS = Literal[
+    "waiting", "lingering", "nudge", "discarded", "pleased", "poor_fit", "poorly_made", "unfinished"
+]
+
+
 class CharacterProfile(Record):
     character_id: ID
     name: Localized
@@ -277,6 +284,9 @@ class CharacterProfile(Record):
     # the most they ask in a visit (within `Balance.max_questions`): a reserved guest asks less
     curiosity: int = Field(default=0, ge=0)
     questions: dict[ID, tuple[Localized, ...]] = {}
+    # the guest's other ways to say the lines a visit repeats (T033C, D057), by the script's
+    # field: said in turn after the script's own, never the same twice in a row
+    variants: dict[VARIANTS, tuple[Localized, ...]] = {}
     portrait_id: ID  # the neutral portrait
     expressions: dict[Expression, ID] = {}  # other expressions' portraits, when supplied
     provenance: Text

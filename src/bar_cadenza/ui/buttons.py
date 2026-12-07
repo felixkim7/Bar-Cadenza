@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pygame
 
-from bar_cadenza.ui.palette import BURNT_COFFEE, CHAMPAGNE, HONEY_GARLIC, WHISKEY_SOUR
+from bar_cadenza.ui.palette import BRASS, GOLD, IVORY, LIGHT_WALNUT, WALNUT
 
 _NEXT = {pygame.K_DOWN, pygame.K_TAB}
 _ACTIVATE = {pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE}
@@ -62,16 +62,16 @@ class ButtonList:
 
     def draw(self, screen: pygame.Surface, font: pygame.font.Font, active: bool = True) -> None:
         """`active` False hides the keyboard marker while keyboard focus is elsewhere; the
-        button under the pointer still lights up, so it reads as clickable."""
+        button under the pointer still lights up, so it reads as clickable. Drawn as the
+        recipe book's buttons (D058): walnut on a brass line; lit, light walnut on gold."""
         mouse = pygame.mouse.get_pos()
         for i, (rect, (_, label)) in enumerate(zip(self.rects(), self.items)):
             focused = active and i == self.focus
             lit = focused or rect.collidepoint(mouse)
-            pygame.draw.rect(screen, BURNT_COFFEE, rect, border_radius=6)
-            border = WHISKEY_SOUR if lit else HONEY_GARLIC
-            pygame.draw.rect(screen, border, rect, 4 if lit else 2, border_radius=6)
-            text = font.render(label, True, CHAMPAGNE)
+            pygame.draw.rect(screen, LIGHT_WALNUT if lit else WALNUT, rect, border_radius=4)
+            pygame.draw.rect(screen, GOLD if lit else BRASS, rect, 2 if lit else 1, 4)
+            text = font.render(label, True, IVORY)
             screen.blit(text, text.get_rect(center=rect.center))
             if focused:
                 x, y = rect.x + 8, rect.centery  # clear of a centered label
-                pygame.draw.polygon(screen, WHISKEY_SOUR, [(x, y - 9), (x, y + 9), (x + 12, y)])
+                pygame.draw.polygon(screen, GOLD, [(x, y - 9), (x, y + 9), (x + 12, y)])

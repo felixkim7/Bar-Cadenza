@@ -23,7 +23,7 @@ Primary: oxblood, burgundy, navy blue, charcoal, supporting dark wood tones. Hig
 | Burnt Coffee | #34150F | Booth upholstery and menu panels |
 | Balsamico | #150C0C | Deep shadows and printed lettering |
 
-The recipe book has its own palette, supplied by the user (2026-12-02, D032): walnut, parchment, cognac, aged brass and the flavor tags' colors, listed in src/bar_cadenza/ui/recipe_book.py.
+The recipe book has its own palette, supplied by the user (2026-12-02, D032): walnut, parchment, cognac, aged brass and the flavor tags' colors. Since D058 it dresses the whole interface (buttons, panels, the typing field, labels); it is listed in src/bar_cadenza/ui/palette.py, the flavor tags' colors in src/bar_cadenza/ui/recipe_book.py.
 
 Exact added colors are open until the visual gate. Use named roles; do not label an invented hex as approved. Skin tones, hair, clothing and ingredients may vary naturally while remaining harmonized.
 

@@ -34,12 +34,12 @@ from bar_cadenza.scenes.shell import (
     Bar,
     PreShift,
     Results,
+    _draw_frame,
     result_width,
 )
 from bar_cadenza.systems.evaluation import Evaluation, Finding
 from bar_cadenza.systems.rapport import Rapport, assess, not_judged
 from bar_cadenza.systems.results import Result, from_row, to_row
-from bar_cadenza.ui.palette import BALSAMICO
 
 EID = "shift1-margot_hale"
 LINES = (
@@ -317,12 +317,19 @@ def test_closing_the_bar_keeps_the_served_drinks_evaluation(new_app):
     assert result.drink == v.evaluation and result.rapport == not_judged("offline")
 
 
-def nothing_below(screen, panel) -> bool:
-    """No row is drawn past the panel's bottom edge (right of the save's notice)."""
+def nothing_below(app, screen, panel) -> bool:
+    """No row is drawn past the panel's bottom edge (right of the save's notice): only the
+    menus' painting shows there (D058), give or take a level of rounding where a faint edge
+    blends into it (a row of text differs by far more)."""
+    back = pygame.Surface(screen.get_size())
+    _draw_frame(app, back, "")
     strip = [
         (x, y) for x in range(800, panel.right - 60) for y in range(panel.bottom, panel.bottom + 6)
     ]
-    return all(screen.get_at(at)[:3] == BALSAMICO for at in strip)
+    return all(
+        max(abs(a - b) for a, b in zip(screen.get_at(at)[:3], back.get_at(at)[:3])) <= 2
+        for at in strip
+    )
 
 
 @pytest.mark.parametrize("lang", ["en", "ko"])
@@ -347,10 +354,10 @@ def test_the_screen_fits_its_panels_and_scrolls_a_long_judgement(new_app, lang):
             name, _, amount = row.partition("\t")
             assert font.size(name)[0] + font.size(amount)[0] <= result_width(panel), row
     assert ("talk", 1) in app.scene.arrows and ("talk", -1) not in app.scene.arrows
-    assert nothing_below(screen, TALK_PANEL)
+    assert nothing_below(app, screen, TALK_PANEL)
     app.frame([E(pygame.MOUSEMOTION, pos=TALK_PANEL.center, rel=(0, 0), buttons=(0, 0, 0))], 0)
     for _ in range(20):
         app.frame([E(pygame.MOUSEWHEEL, x=0, y=-1, flipped=False)], 0)
     assert app.scene.scroll["talk"] > 0 and ("talk", 1) not in app.scene.arrows
-    assert nothing_below(screen, TALK_PANEL)
+    assert nothing_below(app, screen, TALK_PANEL)
     assert screen.get_at(TALK_PANEL.center)  # drawn without error
